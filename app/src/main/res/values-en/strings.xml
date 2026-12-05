@@ -2,7 +2,7 @@
 <resources>
 
     <!-- Header and navigation -->
-    <string name="app_header_title">zyn</string>
+    <string name="app_header_title">Music</string>
     <string name="search_placeholder">Search songs or artists…</string>
     <string name="tab_home">Home</string>
     <string name="tab_explore">Explore</string>

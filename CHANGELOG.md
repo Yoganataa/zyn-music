@@ -5,6 +5,24 @@ All notable changes to Zyn are recorded in this file.
 The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/),
 and versions follow [Semantic Versioning](https://semver.org/).
 
+## [Unreleased]
+
+### Changed
+
+- The Home header now shows a music-note mark and "Music" instead of the Zyn
+  wordmark, and the search and settings icons use the outlined style.
+- Quick access labels are vertically centered in their cards.
+- The selected mood or quick-mix shelf now appears directly below the quick
+  access grid, so tapping "Chill Mix" or "Pop Indonesia today" shows results
+  immediately.
+- Collection sections opened from Home return to Home on the back arrow and
+  system back; sections opened from the Collection tab still return to the hub.
+
+### Fixed
+
+- The bottom navigation ripple now stays inside the active-tab pill instead of
+  covering the whole tab.
+
 ## [0.1.0] - 2026-12-05
 
 First public release.
@@ -44,3 +62,4 @@ First public release.
   not match.
 
 [0.1.0]: https://github.com/Yoganataa/zyn/releases/tag/v0.1.0
+[Unreleased]: https://github.com/Yoganataa/zyn/compare/v0.1.0...HEAD

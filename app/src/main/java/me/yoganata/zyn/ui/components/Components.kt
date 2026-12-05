@@ -1,6 +1,5 @@
 package me.yoganata.zyn.ui.components
 
-import androidx.compose.foundation.Canvas
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
@@ -46,10 +45,6 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.graphics.Color
-import androidx.compose.ui.graphics.Path
-import androidx.compose.ui.graphics.StrokeCap
-import androidx.compose.ui.graphics.StrokeJoin
-import androidx.compose.ui.graphics.drawscope.Stroke
 import androidx.compose.ui.layout.ContentScale
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.LocalDensity
@@ -70,29 +65,22 @@ import me.yoganata.zyn.util.Formatters
 import kotlin.math.roundToInt
 
 /**
- * **Zyn** logo from the design: an accent circle with a dark Z.
- * Drawn with Canvas so it adds no bitmap asset.
+ * Accent circle with a music note, used as the app header mark.
  */
 @Composable
-fun BrandLogo(modifier: Modifier = Modifier, size: Dp = 30.dp) {
-    Canvas(modifier = modifier.size(size)) {
-        drawCircle(color = AppColors.Primary)
-        val w = this.size.width
-        val h = this.size.height
-        val path = Path().apply {
-            moveTo(w * 0.32f, h * 0.33f)
-            lineTo(w * 0.68f, h * 0.33f)
-            lineTo(w * 0.32f, h * 0.67f)
-            lineTo(w * 0.68f, h * 0.67f)
-        }
-        drawPath(
-            path = path,
-            color = AppColors.OnPrimary,
-            style = Stroke(
-                width = 2.6.dp.toPx(),
-                cap = StrokeCap.Round,
-                join = StrokeJoin.Round
-            )
+fun MusicBadge(modifier: Modifier = Modifier, size: Dp = 30.dp) {
+    Box(
+        modifier = modifier
+            .size(size)
+            .clip(CircleShape)
+            .background(AppColors.Primary),
+        contentAlignment = Alignment.Center
+    ) {
+        Icon(
+            imageVector = Icons.Default.MusicNote,
+            contentDescription = null,
+            tint = AppColors.OnPrimary,
+            modifier = Modifier.size(size * 0.58f)
         )
     }
 }

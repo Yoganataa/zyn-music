@@ -1,8 +1,11 @@
 package me.yoganata.zyn.ui
 
+import androidx.activity.compose.BackHandler
 import androidx.activity.compose.LocalActivity
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
+import androidx.compose.foundation.indication
+import androidx.compose.foundation.interaction.MutableInteractionSource
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
@@ -47,10 +50,10 @@ import androidx.compose.material.icons.filled.MoreVert
 import androidx.compose.material.icons.filled.Pause
 import androidx.compose.material.icons.filled.PersonOff
 import androidx.compose.material.icons.filled.PlayArrow
-import androidx.compose.material.icons.filled.Search
-import androidx.compose.material.icons.filled.Settings
 import androidx.compose.material.icons.filled.SkipNext
 import androidx.compose.material.icons.filled.ThumbDown
+import androidx.compose.material.icons.outlined.Search
+import androidx.compose.material.icons.outlined.Settings
 import androidx.compose.material3.Button
 import androidx.compose.material3.CircularProgressIndicator
 import androidx.compose.material3.DropdownMenu
@@ -69,6 +72,7 @@ import androidx.compose.material3.SnackbarHostState
 import androidx.compose.material3.SnackbarResult
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
+import androidx.compose.material3.ripple
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.runtime.LaunchedEffect
@@ -108,12 +112,13 @@ import me.yoganata.zyn.data.local.HiddenRecommendationType
 import me.yoganata.zyn.data.local.PlaylistWithSongs
 import me.yoganata.zyn.data.local.toSong
 import me.yoganata.zyn.data.model.HomeChip
+import me.yoganata.zyn.data.model.HomeChipMapper
 import me.yoganata.zyn.data.model.PersonalRow
 import me.yoganata.zyn.data.model.PersonalRowIds
 import me.yoganata.zyn.data.model.Song
 import me.yoganata.zyn.ui.components.SectionEmptyState
 import me.yoganata.zyn.ui.components.SongRow
-import me.yoganata.zyn.ui.components.BrandLogo
+import me.yoganata.zyn.ui.components.MusicBadge
 import me.yoganata.zyn.ui.components.FilterPill
 import me.yoganata.zyn.ui.components.SectionHeader
 import me.yoganata.zyn.ui.components.SongThumbnail
@@ -187,6 +192,7 @@ fun MainScreen(viewModel: MainViewModel) {
 
     var selectedTab by rememberSaveable { mutableIntStateOf(TAB_HOME) }
     var collectionSection by rememberSaveable { mutableIntStateOf(SECTION_HUB) }
+    var collectionFromHome by rememberSaveable { mutableStateOf(false) }
     var selectedPlaylistId by rememberSaveable { mutableLongStateOf(-1L) }
     var exploreQuery by rememberSaveable { mutableStateOf("") }
     var submittedQuery by rememberSaveable { mutableStateOf("") }
@@ -267,7 +273,10 @@ fun MainScreen(viewModel: MainViewModel) {
                         }
                         BottomNavigationBar(
                             selectedTab = selectedTab,
-                            onSelect = { selectedTab = it }
+                            onSelect = { tab ->
+                                collectionFromHome = false
+                                selectedTab = tab
+                            }
                         )
                     }
                 }
@@ -297,6 +306,7 @@ fun MainScreen(viewModel: MainViewModel) {
                             onOpenSettings = { showSettings = true },
                             onOpenExplore = { selectedTab = TAB_EXPLORE },
                             onOpenCollection = { section ->
+                                collectionFromHome = true
                                 selectedTab = TAB_COLLECTION
                                 collectionSection = section
                                 selectedPlaylistId = -1L
@@ -336,8 +346,16 @@ fun MainScreen(viewModel: MainViewModel) {
                             offlineIds = offlineIds,
                             downloadProgress = downloadProgress,
                             onSectionChange = { section ->
+                                collectionFromHome = false
                                 collectionSection = section
                                 selectedPlaylistId = -1L
+                            },
+                            onBack = {
+                                val returnHome = collectionFromHome
+                                collectionFromHome = false
+                                selectedPlaylistId = -1L
+                                collectionSection = SECTION_HUB
+                                if (returnHome) selectedTab = TAB_HOME
                             },
                             onSelectPlaylist = { id ->
                                 collectionSection = SECTION_PLAYLISTS
@@ -348,6 +366,20 @@ fun MainScreen(viewModel: MainViewModel) {
                             onAddToPlaylist = { songForPlaylistDialog = it }
                         )
                     }
+                }
+            }
+
+            BackHandler(enabled = selectedTab != TAB_HOME) {
+                when {
+                    selectedTab != TAB_COLLECTION -> selectedTab = TAB_HOME
+                    selectedPlaylistId != -1L -> selectedPlaylistId = -1L
+                    collectionSection != SECTION_HUB -> {
+                        val returnHome = collectionFromHome
+                        collectionFromHome = false
+                        collectionSection = SECTION_HUB
+                        if (returnHome) selectedTab = TAB_HOME
+                    }
+                    else -> selectedTab = TAB_HOME
                 }
             }
 
@@ -558,7 +590,7 @@ private fun HomeTab(
             icon = Icons.Default.LocalFireDepartment,
             colors = PopGradient
         ) {
-            openMix(HomeChip(id = "Pop Indonesia", label = "Pop Indonesia", query = "pop indonesia terbaru"))
+            openMix(HomeChipMapper.popIndonesiaChip())
         },
         QuickAccessItem(
             title = stringResource(R.string.home_quick_playlist),
@@ -632,66 +664,6 @@ private fun HomeTab(
             }
         }
 
-        if (personalizationEnabled && personalRows.isEmpty() && isLoadingPersonal) {
-            item(key = "home_personal_loading") {
-                Row(
-                    modifier = Modifier
-                        .fillMaxWidth()
-                        .padding(horizontal = 20.dp, vertical = 10.dp),
-                    verticalAlignment = Alignment.CenterVertically,
-                    horizontalArrangement = Arrangement.spacedBy(10.dp)
-                ) {
-                    CircularProgressIndicator(
-                        modifier = Modifier.size(16.dp),
-                        strokeWidth = 2.dp
-                    )
-                    Text(
-                        text = stringResource(R.string.personal_loading),
-                        style = MaterialTheme.typography.bodySmall,
-                        color = MaterialTheme.colorScheme.onSurfaceVariant
-                    )
-                }
-            }
-        }
-
-        personalRows.forEach { row ->
-            item(key = "personal_header_${row.id}_${row.artist.orEmpty()}") {
-                val rowTitle = personalRowTitle(row)
-                SectionHeader(
-                    title = rowTitle,
-                    actionLabel = if (row.songs.isNotEmpty()) {
-                        stringResource(R.string.personal_play)
-                    } else {
-                        null
-                    },
-                    onAction = if (row.songs.isNotEmpty()) {
-                        { viewModel.playAll(row.songs, rowTitle) }
-                    } else {
-                        null
-                    },
-                    modifier = Modifier.padding(horizontal = 20.dp, vertical = 8.dp)
-                )
-            }
-            item(key = "personal_row_${row.id}_${row.artist.orEmpty()}") {
-                val rowTitle = personalRowTitle(row)
-                LazyRow(
-                    contentPadding = PaddingValues(horizontal = 20.dp),
-                    horizontalArrangement = Arrangement.spacedBy(14.dp)
-                ) {
-                    items(items = row.songs, key = { "personal_${row.id}_${it.videoId}" }) { song ->
-                        PersonalSongCard(
-                            song = song,
-                            onClick = {
-                                viewModel.playSongFromList(song, row.songs, rowTitle)
-                            },
-                            onDislike = { viewModel.hideSong(song) },
-                            onHideArtist = { viewModel.hideArtist(song.artist) }
-                        )
-                    }
-                }
-            }
-        }
-
         if (selectedChip != null && mixTitle != null) {
             item(key = "home_mix_header") {
                 SectionHeader(
@@ -749,6 +721,66 @@ private fun HomeTab(
                                 }
                             )
                         }
+                    }
+                }
+            }
+        }
+
+        if (personalizationEnabled && personalRows.isEmpty() && isLoadingPersonal) {
+            item(key = "home_personal_loading") {
+                Row(
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .padding(horizontal = 20.dp, vertical = 10.dp),
+                    verticalAlignment = Alignment.CenterVertically,
+                    horizontalArrangement = Arrangement.spacedBy(10.dp)
+                ) {
+                    CircularProgressIndicator(
+                        modifier = Modifier.size(16.dp),
+                        strokeWidth = 2.dp
+                    )
+                    Text(
+                        text = stringResource(R.string.personal_loading),
+                        style = MaterialTheme.typography.bodySmall,
+                        color = MaterialTheme.colorScheme.onSurfaceVariant
+                    )
+                }
+            }
+        }
+
+        personalRows.forEach { row ->
+            item(key = "personal_header_${row.id}_${row.artist.orEmpty()}") {
+                val rowTitle = personalRowTitle(row)
+                SectionHeader(
+                    title = rowTitle,
+                    actionLabel = if (row.songs.isNotEmpty()) {
+                        stringResource(R.string.personal_play)
+                    } else {
+                        null
+                    },
+                    onAction = if (row.songs.isNotEmpty()) {
+                        { viewModel.playAll(row.songs, rowTitle) }
+                    } else {
+                        null
+                    },
+                    modifier = Modifier.padding(horizontal = 20.dp, vertical = 8.dp)
+                )
+            }
+            item(key = "personal_row_${row.id}_${row.artist.orEmpty()}") {
+                val rowTitle = personalRowTitle(row)
+                LazyRow(
+                    contentPadding = PaddingValues(horizontal = 20.dp),
+                    horizontalArrangement = Arrangement.spacedBy(14.dp)
+                ) {
+                    items(items = row.songs, key = { "personal_${row.id}_${it.videoId}" }) { song ->
+                        PersonalSongCard(
+                            song = song,
+                            onClick = {
+                                viewModel.playSongFromList(song, row.songs, rowTitle)
+                            },
+                            onDislike = { viewModel.hideSong(song) },
+                            onHideArtist = { viewModel.hideArtist(song.artist) }
+                        )
                     }
                 }
             }
@@ -882,7 +914,7 @@ private fun ExploreTab(
                 placeholder = { Text(stringResource(R.string.search_placeholder)) },
                 singleLine = true,
                 leadingIcon = {
-                    Icon(Icons.Default.Search, contentDescription = null)
+                    Icon(Icons.Outlined.Search, contentDescription = null)
                 },
                 trailingIcon = {
                     if (query.isNotEmpty()) {
@@ -991,6 +1023,7 @@ private fun CollectionTab(
     offlineIds: Set<String>,
     downloadProgress: Map<String, Float>,
     onSectionChange: (Int) -> Unit,
+    onBack: () -> Unit,
     onSelectPlaylist: (Long) -> Unit,
     onNewPlaylist: () -> Unit,
     onOpenSettings: () -> Unit,
@@ -1016,7 +1049,7 @@ private fun CollectionTab(
             if (active == null) {
                 PlaylistListContent(
                     playlists = playlists,
-                    onBack = { onSectionChange(SECTION_HUB) },
+                    onBack = onBack,
                     onOpenPlaylist = onSelectPlaylist,
                     onNewPlaylist = onNewPlaylist,
                     onDeletePlaylist = viewModel::deletePlaylist
@@ -1057,7 +1090,7 @@ private fun CollectionTab(
             offlineIds = offlineIds,
             downloadProgress = downloadProgress,
             showDownload = true,
-            onBack = { onSectionChange(SECTION_HUB) },
+            onBack = onBack,
             onPlayAll = { songs -> viewModel.playAll(songs, favoritesLabel) },
             onDownloadAll = viewModel::downloadAllSongs,
             onPlaySong = { song, songs ->
@@ -1078,7 +1111,7 @@ private fun CollectionTab(
             offlineIds = offlineIds,
             downloadProgress = downloadProgress,
             showDownload = false,
-            onBack = { onSectionChange(SECTION_HUB) },
+            onBack = onBack,
             onPlayAll = { songs -> viewModel.playAll(songs, offlineLabel) },
             onDownloadAll = null,
             onPlaySong = { song, songs ->
@@ -1099,7 +1132,7 @@ private fun CollectionTab(
             offlineIds = offlineIds,
             downloadProgress = downloadProgress,
             showDownload = false,
-            onBack = { onSectionChange(SECTION_HUB) },
+            onBack = onBack,
             onPlayAll = { songs -> viewModel.playAll(songs, historyLabel) },
             onDownloadAll = null,
             onPlaySong = { song, songs ->
@@ -1427,7 +1460,7 @@ private fun BrandHeader(
             verticalAlignment = Alignment.CenterVertically,
             horizontalArrangement = Arrangement.spacedBy(10.dp)
         ) {
-            BrandLogo(size = 30.dp)
+            MusicBadge(size = 30.dp)
             Text(
                 text = stringResource(R.string.app_header_title),
                 style = MaterialTheme.typography.titleLarge,
@@ -1436,13 +1469,13 @@ private fun BrandHeader(
         }
         if (onSearch != null) {
             HeaderIcon(
-                icon = Icons.Default.Search,
+                icon = Icons.Outlined.Search,
                 contentDescription = stringResource(R.string.content_search),
                 onClick = onSearch
             )
         }
         HeaderIcon(
-            icon = Icons.Default.Settings,
+            icon = Icons.Outlined.Settings,
             contentDescription = stringResource(R.string.content_settings),
             onClick = onSettings
         )
@@ -1511,11 +1544,15 @@ private fun BottomNavigationItem(
     onClick: () -> Unit,
     modifier: Modifier = Modifier
 ) {
+    val interactionSource = remember { MutableInteractionSource() }
     Column(
         modifier = modifier
             .fillMaxHeight()
-            .clip(RoundedCornerShape(16.dp))
-            .clickable(onClick = onClick),
+            .clickable(
+                interactionSource = interactionSource,
+                indication = null,
+                onClick = onClick
+            ),
         horizontalAlignment = Alignment.CenterHorizontally,
         verticalArrangement = Arrangement.Center
     ) {
@@ -1526,6 +1563,10 @@ private fun BottomNavigationItem(
                 .clip(RoundedCornerShape(14.dp))
                 .background(
                     if (selected) AppColors.SurfaceStrong else Color.Transparent
+                )
+                .indication(
+                    interactionSource = interactionSource,
+                    indication = ripple(color = AppColors.Primary.copy(alpha = 0.28f))
                 ),
             contentAlignment = Alignment.Center
         ) {
@@ -1820,7 +1861,8 @@ private fun QuickAccessCard(
             .height(56.dp)
             .clip(RoundedCornerShape(12.dp))
             .background(MaterialTheme.colorScheme.surface)
-            .clickable(onClick = item.onClick)
+            .clickable(onClick = item.onClick),
+        verticalAlignment = Alignment.CenterVertically
     ) {
         Box(
             modifier = Modifier
