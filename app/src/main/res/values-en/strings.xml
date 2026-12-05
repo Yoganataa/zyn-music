@@ -107,14 +107,14 @@
     <string name="mood_energetic">Energetic</string>
     <string name="mood_heartbreak">Heartbreak</string>
     <string name="mood_focus">Focus</string>
-    <string name="mood_dangdut">Dangdut</string>
+    <string name="mood_trending">Trending</string>
     <string name="home_recent_title">Recently played</string>
     <string name="home_picks_title">Picked for you</string>
     <string name="home_see_all">All</string>
     <string name="home_quick_favorites">Liked songs</string>
     <string name="home_quick_mix">Chill Mix</string>
     <string name="home_quick_offline">Saved offline</string>
-    <string name="home_quick_pop">Pop Indonesia today</string>
+    <string name="home_quick_pop">Trending today</string>
     <string name="home_quick_playlist">Local playlists</string>
     <string name="home_quick_history">Play history</string>
     <string name="home_mix_title">%1$s Mix</string>

@@ -16,6 +16,9 @@ built with **InnerTube**, **Jetpack Compose**, **Media3**, **Room**, and
   history, picks), Explore (search + radio feed), and Collection (playlists,
   favorites, offline, history). Player and Settings open as full-screen
   overlays.
+- **Locale-aware catalog**: InnerTube `hl`/`gl` follow the device locale and
+  are validated against YouTube's supported values, so Home chips, mixes,
+  search, and radio adapt for users outside Indonesia.
 - **Karaoke**: synchronized LRCLIB lyrics are parsed into timed lines, the
   active line is highlighted, the list scrolls automatically, and tapping a line
   seeks to it. Lite mode keeps karaoke with a solid line highlight and no
@@ -57,9 +60,9 @@ built with **InnerTube**, **Jetpack Compose**, **Media3**, **Room**, and
   no DI, repository, or navigation layer.
 - `PlaybackService` is only a `MediaSessionService` around one ExoPlayer. Pure
   queue rules live in `QueueNavigator` and `QueueOps`; `QueueStore` keeps the
-  snapshot, `HomeFeedCache` keeps the v2 Home feed, `PersonalHomeCache` keeps
-  personal rows, and `HomeChipMapper` maps five display moods to real YouTube
-  chips.
+  snapshot, `HomeFeedCache` keeps the v3 Home feed, `PersonalHomeCache` keeps
+  personal rows, and `HomeChipMapper` trims YouTube's own chips and provides
+  locale-aware search fallbacks.
 - Karaoke uses the `Lyrics`/`LyricLine` models, the pure `LrcParser`, and
   `KaraokeTiming`; `FullPlayerSheet.kt` only handles position polling,
   auto-scroll, and presentation.
@@ -77,7 +80,7 @@ built with **InnerTube**, **Jetpack Compose**, **Media3**, **Room**, and
 ## Build and test
 
 ```bash
-./gradlew testGithubDebugUnitTest      # 54 JVM unit tests
+./gradlew testGithubDebugUnitTest      # 63 JVM unit tests
 ./gradlew assembleGithubDebug          # build with in-app updates
 ./gradlew assembleFdroidDebug          # build without install permission
 ./gradlew assembleGithubRelease        # R8 + resource shrinking

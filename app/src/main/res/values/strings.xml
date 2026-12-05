@@ -106,14 +106,14 @@
     <string name="mood_energetic">Semangat</string>
     <string name="mood_heartbreak">Galau</string>
     <string name="mood_focus">Fokus</string>
-    <string name="mood_dangdut">Dangdut</string>
+    <string name="mood_trending">Trending</string>
     <string name="home_recent_title">Baru saja diputar</string>
     <string name="home_picks_title">Pilihan untukmu</string>
     <string name="home_see_all">Semua</string>
     <string name="home_quick_favorites">Lagu yang disukai</string>
     <string name="home_quick_mix">Mix Santai</string>
     <string name="home_quick_offline">Tersimpan offline</string>
-    <string name="home_quick_pop">Pop Indonesia hari ini</string>
+    <string name="home_quick_pop">Trending hari ini</string>
     <string name="home_quick_playlist">Playlist lokal</string>
     <string name="home_quick_history">Riwayat putar</string>
     <string name="home_mix_title">Mix %1$s</string>

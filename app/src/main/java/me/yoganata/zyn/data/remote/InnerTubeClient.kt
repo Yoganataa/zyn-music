@@ -231,8 +231,8 @@ class InnerTubeClient {
         put("client", JSONObject().apply {
             put("clientName", "WEB_REMIX")
             put("clientVersion", "1.20241127.01.00")
-            put("hl", "id")
-            put("gl", "ID")
+            put("hl", ContentLocale.language())
+            put("gl", ContentLocale.country())
         })
     }
 
@@ -246,8 +246,8 @@ class InnerTubeClient {
             put("deviceModel", "RealityDevice17,1")
             put("platform", "MOBILE")
             put("clientScreen", "WATCH")
-            put("hl", "id")
-            put("gl", "ID")
+            put("hl", ContentLocale.language())
+            put("gl", ContentLocale.country())
             if (!visitor.isNullOrBlank()) put("visitorData", visitor)
         })
     }

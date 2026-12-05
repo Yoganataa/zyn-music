@@ -48,6 +48,7 @@ import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.layout.ContentScale
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.LocalDensity
+import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.text.style.TextOverflow
@@ -65,10 +66,13 @@ import me.yoganata.zyn.util.Formatters
 import kotlin.math.roundToInt
 
 /**
- * Accent circle with a music note, used as the app header mark.
+ * Zyn brand mark: the launcher's Z + play glyph tinted inside an accent circle.
+ *
+ * The monochrome launcher vector is reused so the in-app mark always matches
+ * the installed app icon without adding another bitmap.
  */
 @Composable
-fun MusicBadge(modifier: Modifier = Modifier, size: Dp = 30.dp) {
+fun BrandLogo(modifier: Modifier = Modifier, size: Dp = 30.dp) {
     Box(
         modifier = modifier
             .size(size)
@@ -77,10 +81,10 @@ fun MusicBadge(modifier: Modifier = Modifier, size: Dp = 30.dp) {
         contentAlignment = Alignment.Center
     ) {
         Icon(
-            imageVector = Icons.Default.MusicNote,
+            painter = painterResource(R.drawable.ic_launcher_monochrome),
             contentDescription = null,
             tint = AppColors.OnPrimary,
-            modifier = Modifier.size(size * 0.58f)
+            modifier = Modifier.size(size * 1.3f)
         )
     }
 }

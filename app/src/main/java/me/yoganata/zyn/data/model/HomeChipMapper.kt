@@ -1,43 +1,50 @@
 package me.yoganata.zyn.data.model
 
 /**
- * Maps YouTube Home chips (for example "Chill", "Energize") to the five chips
- * shown in the Zyn design. A chip that is not mapped still has [HomeChip.query]
- * as a search fallback, so the mood row is never empty.
+ * Home chip helpers.
+ *
+ * The chips themselves come from YouTube Music's Home feed, so their labels,
+ * browse params, and feeds already follow the user's content language and
+ * region. This mapper only trims the cloud for display and provides search
+ * fallbacks for the few moments when the feed has not arrived yet.
  */
 object HomeChipMapper {
 
-    private data class DisplayMood(
-        val label: String,
-        val keywords: List<String>,
-        val query: String
-    )
+    /** The Home chip cloud can be long; keep the row scannable. */
+    const val DISPLAY_LIMIT = 6
 
-    private val moods = listOf(
-        DisplayMood("Santai", listOf("bersantai", "santai", "relaksasi"), "lagu santai indonesia"),
-        DisplayMood("Semangat", listOf("energi", "semangat", "olahraga", "pesta"), "lagu semangat indonesia"),
-        DisplayMood("Galau", listOf("sedih", "galau", "romansa"), "lagu galau indonesia"),
-        DisplayMood("Fokus", listOf("fokus", "belajar"), "musik fokus"),
-        DisplayMood("Dangdut", listOf("dangdut"), "dangdut terbaru")
-    )
+    /**
+     * Keeps YouTube's own chips in their original order. Duplicate labels with
+     * the same params are already removed by the parser.
+     */
+    fun forDisplay(source: List<HomeChip>): List<HomeChip> = source
+        .asSequence()
+        .filter { it.label.isNotBlank() }
+        .distinctBy { it.id }
+        .take(DISPLAY_LIMIT)
+        .toList()
 
-    fun toDisplayChips(source: List<HomeChip>): List<HomeChip> = moods.map { mood ->
-        val match = source.firstOrNull { chip ->
-            mood.keywords.any { keyword -> chip.label.contains(keyword, ignoreCase = true) }
-        }
-        HomeChip(
-            id = mood.label,
-            label = mood.label,
-            browseId = match?.browseId,
-            params = match?.params,
-            query = if (match?.params.isNullOrBlank()) mood.query else null
-        )
-    }
+    /** Fallback search for the "chill" quick mix when the feed is not ready. */
+    fun chillQuery(language: String): String =
+        if (isIndonesian(language)) "lagu santai" else "chill songs"
 
-    /** Extra chip for the "Indonesian pop today" quick action. */
-    fun popIndonesiaChip(): HomeChip = HomeChip(
-        id = "Pop Indonesia",
-        label = "Pop Indonesia",
-        query = "pop indonesia terbaru"
-    )
+    /** Fallback search for the "energetic" mood. */
+    fun energeticQuery(language: String): String =
+        if (isIndonesian(language)) "lagu semangat" else "energetic songs"
+
+    /** Fallback search for the "heartbreak" mood. */
+    fun heartbreakQuery(language: String): String =
+        if (isIndonesian(language)) "lagu galau" else "heartbreak songs"
+
+    /** Fallback search for the "focus" mood. */
+    fun focusQuery(language: String): String =
+        if (isIndonesian(language)) "musik fokus" else "focus music"
+
+    /** Fallback search for the "trending" quick mix. */
+    fun trendingQuery(language: String): String =
+        if (isIndonesian(language)) "musik trending" else "trending music"
+
+    private fun isIndonesian(language: String): Boolean =
+        language == "id" || language == "in" ||
+            language.startsWith("id-") || language.startsWith("in-")
 }

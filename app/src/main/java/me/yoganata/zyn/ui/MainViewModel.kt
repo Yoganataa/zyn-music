@@ -59,6 +59,7 @@ import me.yoganata.zyn.data.model.Song
 import me.yoganata.zyn.data.personalization.RecommendationCandidate
 import me.yoganata.zyn.data.personalization.RecommendationEngine
 import me.yoganata.zyn.data.personalization.RecommendationSeed
+import me.yoganata.zyn.data.remote.ContentLocale
 import me.yoganata.zyn.data.update.UpdateChecker
 import me.yoganata.zyn.data.update.UpdateDownloader
 import me.yoganata.zyn.data.update.UpdateInfo
@@ -342,6 +343,7 @@ class MainViewModel(application: Application) : AndroidViewModel(application) {
                         _searchResults.value = cached.songs
                     }
                     hasFreshCache = cached.isFresh(HOME_CACHE_TTL_MS) &&
+                        cached.contentLocale == ContentLocale.cacheKey() &&
                         cached.songs.isNotEmpty() &&
                         cached.chips.isNotEmpty()
                 }
@@ -358,7 +360,7 @@ class MainViewModel(application: Application) : AndroidViewModel(application) {
                     }
                 }
                 if (feed.chips.isNotEmpty()) {
-                    _homeChips.value = HomeChipMapper.toDisplayChips(feed.chips)
+                    _homeChips.value = HomeChipMapper.forDisplay(feed.chips)
                 }
                 saveHomeCache()
             } catch (e: Exception) {
@@ -448,7 +450,8 @@ class MainViewModel(application: Application) : AndroidViewModel(application) {
             chips = _homeChips.value,
             selectedChipId = selected?.id,
             chipSongs = _chipSongs.value.take(CHIP_FEED_LIMIT),
-            savedAt = System.currentTimeMillis()
+            savedAt = System.currentTimeMillis(),
+            contentLocale = ContentLocale.cacheKey()
         )
         viewModelScope.launch(Dispatchers.IO) { app.homeFeedCache.save(cached) }
     }

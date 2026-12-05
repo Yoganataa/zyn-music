@@ -116,9 +116,10 @@ import me.yoganata.zyn.data.model.HomeChipMapper
 import me.yoganata.zyn.data.model.PersonalRow
 import me.yoganata.zyn.data.model.PersonalRowIds
 import me.yoganata.zyn.data.model.Song
+import me.yoganata.zyn.data.remote.ContentLocale
 import me.yoganata.zyn.ui.components.SectionEmptyState
 import me.yoganata.zyn.ui.components.SongRow
-import me.yoganata.zyn.ui.components.MusicBadge
+import me.yoganata.zyn.ui.components.BrandLogo
 import me.yoganata.zyn.ui.components.FilterPill
 import me.yoganata.zyn.ui.components.SectionHeader
 import me.yoganata.zyn.ui.components.SongThumbnail
@@ -533,23 +534,42 @@ private fun HomeTab(
     val animations = LocalAnimations.current
     val picksLabel = stringResource(R.string.home_picks_title)
     val recentLabel = stringResource(R.string.home_recent_title)
-    val moodLabels = mapOf(
-        "Santai" to stringResource(R.string.mood_chill),
-        "Semangat" to stringResource(R.string.mood_energetic),
-        "Galau" to stringResource(R.string.mood_heartbreak),
-        "Fokus" to stringResource(R.string.mood_focus),
-        "Dangdut" to stringResource(R.string.mood_dangdut)
-    )
+    val contentLanguage = ContentLocale.language()
     val mixTitle = selectedChip?.let {
-        stringResource(R.string.home_mix_title, moodLabels[it.id] ?: it.label)
+        stringResource(R.string.home_mix_title, it.label)
     }
 
     val recent = remember(history) { history.distinctBy { it.videoId }.take(8) }
     val picks = remember(homeSongs) { homeSongs.distinctBy { it.videoId }.take(10) }
     val mixSongs = remember(chipSongs) { chipSongs.distinctBy { it.videoId }.take(10) }
-    val moods = (if (homeChips.isEmpty()) fallbackMoods() else homeChips).map {
-        it.copy(label = moodLabels[it.id] ?: it.label)
-    }
+    val fallbackMoods = listOf(
+        HomeChip(
+            id = "chill",
+            label = stringResource(R.string.mood_chill),
+            query = HomeChipMapper.chillQuery(contentLanguage)
+        ),
+        HomeChip(
+            id = "energetic",
+            label = stringResource(R.string.mood_energetic),
+            query = HomeChipMapper.energeticQuery(contentLanguage)
+        ),
+        HomeChip(
+            id = "heartbreak",
+            label = stringResource(R.string.mood_heartbreak),
+            query = HomeChipMapper.heartbreakQuery(contentLanguage)
+        ),
+        HomeChip(
+            id = "focus",
+            label = stringResource(R.string.mood_focus),
+            query = HomeChipMapper.focusQuery(contentLanguage)
+        ),
+        HomeChip(
+            id = "trending",
+            label = stringResource(R.string.mood_trending),
+            query = HomeChipMapper.trendingQuery(contentLanguage)
+        )
+    )
+    val moods = if (homeChips.isEmpty()) fallbackMoods else homeChips
 
     val greeting = stringResource(
         when (Calendar.getInstance().get(Calendar.HOUR_OF_DAY)) {
@@ -567,6 +587,16 @@ private fun HomeTab(
         }
     }
 
+    val chillChip = HomeChip(
+        id = "chill",
+        label = stringResource(R.string.mood_chill),
+        query = HomeChipMapper.chillQuery(contentLanguage)
+    )
+    val trendingChip = HomeChip(
+        id = "trending",
+        label = stringResource(R.string.mood_trending),
+        query = HomeChipMapper.trendingQuery(contentLanguage)
+    )
     val quickItems = listOf(
         QuickAccessItem(
             title = stringResource(R.string.home_quick_favorites),
@@ -578,7 +608,7 @@ private fun HomeTab(
             icon = Icons.Default.AutoAwesome,
             colors = MixGradient
         ) {
-            openMix(HomeChip(id = "Santai", label = "Santai", query = "lagu santai indonesia"))
+            openMix(chillChip)
         },
         QuickAccessItem(
             title = stringResource(R.string.home_quick_offline),
@@ -590,7 +620,7 @@ private fun HomeTab(
             icon = Icons.Default.LocalFireDepartment,
             colors = PopGradient
         ) {
-            openMix(HomeChipMapper.popIndonesiaChip())
+            openMix(trendingChip)
         },
         QuickAccessItem(
             title = stringResource(R.string.home_quick_playlist),
@@ -1460,7 +1490,7 @@ private fun BrandHeader(
             verticalAlignment = Alignment.CenterVertically,
             horizontalArrangement = Arrangement.spacedBy(10.dp)
         ) {
-            MusicBadge(size = 30.dp)
+            BrandLogo(size = 30.dp)
             Text(
                 text = stringResource(R.string.app_header_title),
                 style = MaterialTheme.typography.titleLarge,
@@ -2200,29 +2230,19 @@ private fun InlineEmptyState(message: String) {
     }
 }
 
-/** Fallback mood chips when Home has not loaded YouTube chips yet or failed to load them. */
+/**
+ * Artist suggestions come from the loaded feed, history, and favorites, so the
+ * onboarding list follows the user's content region instead of a fixed list.
+ */
 private fun artistSuggestions(
     homeSongs: List<Song>,
     history: List<Song>,
     favorites: List<Song>
 ): List<String> {
-    val curated = listOf(
-        "Tulus", "Nadin Amizah", "Pamungkas", "Bernadya", "Hindia",
-        "Sheila On 7", "Dewa 19", "Raisa", "Mahalini", "Rizky Febian",
-        "Feast", "Juicy Luicy", "Fourtwnty", "Payung Teduh", "Efek Rumah Kaca"
-    )
     val fromData = (favorites + history + homeSongs)
         .map { it.artist.trim() }
         .filter { it.isNotEmpty() }
-    return (fromData + curated)
+    return fromData
         .distinctBy { it.lowercase() }
         .take(32)
 }
-
-private fun fallbackMoods(): List<HomeChip> = listOf(
-    HomeChip(id = "Santai", label = "Santai", query = "lagu santai indonesia"),
-    HomeChip(id = "Semangat", label = "Semangat", query = "lagu semangat indonesia"),
-    HomeChip(id = "Galau", label = "Galau", query = "lagu galau indonesia"),
-    HomeChip(id = "Fokus", label = "Fokus", query = "musik fokus"),
-    HomeChip(id = "Dangdut", label = "Dangdut", query = "dangdut terbaru")
-)

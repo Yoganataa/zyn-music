@@ -30,11 +30,11 @@ APK under `META-INF`.
 
 ## Design inspiration
 
-Product flows and some interaction patterns were studied from open-source music
-players such as **Mochy**, **Metrolist**, and **InnerTune**. Those projects are
-licensed under GPL-3.0, and no code, assets, or text from them were copied into
-Zyn. The Zyn implementation was written from scratch to fit the 2–3 GB RAM and
-no-login constraints.
+Product flows, locale-aware InnerTube handling, and some interaction patterns
+were studied from open-source music players such as **Mochy**, **Metrolist**,
+and **InnerTune**. Those projects are licensed under GPL-3.0, and no code,
+assets, or text from them were copied into Zyn. The Zyn implementation was
+written from scratch to fit the 2–3 GB RAM and no-login constraints.
 
 ## Tooling
 

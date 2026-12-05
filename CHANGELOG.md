@@ -9,14 +9,25 @@ and versions follow [Semantic Versioning](https://semver.org/).
 
 ### Changed
 
-- The Home header now shows a music-note mark and "Music" instead of the Zyn
-  wordmark, and the search and settings icons use the outlined style.
+- The Home header reads "Music" and uses the Zyn launcher mark (Z + play)
+  instead of a generic music note; search and settings icons use the outlined
+  style.
+- Home now shows YouTube's own mood chips and uses their browse params, so chip
+  labels, mixes, and songs follow the content locale instead of a fixed
+  Indonesian mood list.
+- InnerTube `hl`/`gl` follow the device locale, validated against YouTube's
+  supported languages and regions with `en`/`US` fallbacks.
+- The quick access tiles use locale-aware queries, and "Pop Indonesia today"
+  became "Trending today".
+- Onboarding artist suggestions come from the loaded feed, history, and
+  favorites instead of a fixed Indonesian artist list.
 - Quick access labels are vertically centered in their cards.
 - The selected mood or quick-mix shelf now appears directly below the quick
-  access grid, so tapping "Chill Mix" or "Pop Indonesia today" shows results
-  immediately.
+  access grid, so tapping a chip or mix tile shows results immediately.
 - Collection sections opened from Home return to Home on the back arrow and
   system back; sections opened from the Collection tab still return to the hub.
+- `HomeFeedCache` is version 3, stores the content locale, and drops the old
+  app-mapped chips.
 
 ### Fixed
 

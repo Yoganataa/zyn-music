@@ -12,7 +12,8 @@ data class CachedHome(
     val chips: List<HomeChip>,
     val selectedChipId: String?,
     val chipSongs: List<Song>,
-    val savedAt: Long
+    val savedAt: Long,
+    val contentLocale: String? = null
 ) {
     /** True when the cache is fresh enough to use without a network refresh. */
     fun isFresh(maxAgeMs: Long): Boolean =
@@ -23,9 +24,11 @@ data class CachedHome(
  * Home cache so the app is populated immediately on launch and then refreshed
  * in the background by a network request.
  *
- * Version 2 stores mood chips and the last chip feed, not just the song list.
- * Old data (the `songs` key) is still read as a fallback so existing installs
- * do not lose Home when first opening the new version.
+ * Version 3 stores YouTube's own chips (labels and browse params), the content
+ * locale that produced them, and the last chip feed. Version 2 cached
+ * app-mapped chips, so it is discarded to avoid showing stale country-specific
+ * moods. Old data (the `songs` key) is still read as a fallback so existing
+ * installs do not lose Home entirely.
  */
 class HomeFeedCache(context: Context) {
 
@@ -78,6 +81,7 @@ class HomeFeedCache(context: Context) {
             }
         )
         cached.selectedChipId?.let { put("selectedChipId", it) }
+        cached.contentLocale?.let { put("contentLocale", it) }
         put("chipSongs", SongJson.toJsonArray(cached.chipSongs))
         put("savedAt", cached.savedAt)
     }.toString()
@@ -107,7 +111,8 @@ class HomeFeedCache(context: Context) {
             chips = chips,
             selectedChipId = json.optString("selectedChipId").takeIf { it.isNotBlank() },
             chipSongs = SongJson.listFromJson(json.optJSONArray("chipSongs")),
-            savedAt = json.optLong("savedAt", 0L)
+            savedAt = json.optLong("savedAt", 0L),
+            contentLocale = json.optString("contentLocale").takeIf { it.isNotBlank() }
         )
     }.getOrNull()
 
@@ -115,6 +120,6 @@ class HomeFeedCache(context: Context) {
         const val PREFS_NAME = "zyn_home_cache"
         const val KEY_HOME_V2 = "home_v2"
         const val KEY_LEGACY_SONGS = "songs"
-        const val VERSION = 2
+        const val VERSION = 3
     }
 }
