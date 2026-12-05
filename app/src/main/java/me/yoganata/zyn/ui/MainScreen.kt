@@ -61,6 +61,7 @@ import androidx.compose.material3.DropdownMenuItem
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
 import androidx.compose.material3.LinearProgressIndicator
+import androidx.compose.material3.LocalContentColor
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.OutlinedButton
 import androidx.compose.material3.OutlinedTextField
@@ -386,41 +387,48 @@ fun MainScreen(viewModel: MainViewModel) {
 
             val currentSong = playerState.currentSong
             if (showPlayer && currentSong != null) {
-                PlayerScreen(
-                    song = currentSong,
-                    state = playerState,
-                    positionProvider = viewModel::currentPositionMs,
-                    isFavorite = currentSong.videoId in favoriteIds,
-                    isOffline = currentSong.videoId in offlineIds,
-                    downloadProgress = downloadProgress[currentSong.videoId],
-                    lyricsState = lyricsState,
-                    relatedSongs = relatedSongs,
-                    isLoadingRelated = isLoadingRelated,
-                    queueUndo = queueUndo,
-                    onSeek = viewModel::seekTo,
-                    onTogglePlayPause = viewModel::togglePlayPause,
-                    onPrevious = viewModel::playPrevious,
-                    onNext = { viewModel.playNext(false) },
-                    onToggleFavorite = { viewModel.toggleFavorite(currentSong) },
-                    onToggleOffline = { viewModel.toggleOfflineDownload(currentSong) },
-                    onToggleShuffle = viewModel::toggleShuffle,
-                    onCycleRepeat = viewModel::cycleRepeatMode,
-                    onSetSleepTimer = viewModel::setSleepTimer,
-                    onLoadLyrics = viewModel::loadLyricsForCurrent,
-                    onLoadRelated = viewModel::loadRelated,
-                    onJumpQueue = viewModel::jumpToQueueIndex,
-                    onRemoveQueue = viewModel::removeQueueItems,
-                    onUndoRemove = viewModel::undoQueueRemoval,
-                    onClearUndo = viewModel::clearQueueUndo,
-                    onMoveQueue = viewModel::moveQueueItem,
-                    onAddToPlaylist = { songForPlaylistDialog = currentSong },
-                    onDislikeSong = { viewModel.hideSong(currentSong) },
-                    onHideArtist = { viewModel.hideArtist(currentSong.artist) },
-                    onPlayRelated = { song ->
-                        viewModel.playSongFromList(song, relatedSongs, relatedLabel)
-                    },
-                    onClose = { showPlayer = false }
-                )
+                // The player is hosted outside the Scaffold, so it must set the
+                // content color itself; the default is black on the artwork
+                // gradient.
+                CompositionLocalProvider(
+                    LocalContentColor provides MaterialTheme.colorScheme.onBackground
+                ) {
+                    PlayerScreen(
+                        song = currentSong,
+                        state = playerState,
+                        positionProvider = viewModel::currentPositionMs,
+                        isFavorite = currentSong.videoId in favoriteIds,
+                        isOffline = currentSong.videoId in offlineIds,
+                        downloadProgress = downloadProgress[currentSong.videoId],
+                        lyricsState = lyricsState,
+                        relatedSongs = relatedSongs,
+                        isLoadingRelated = isLoadingRelated,
+                        queueUndo = queueUndo,
+                        onSeek = viewModel::seekTo,
+                        onTogglePlayPause = viewModel::togglePlayPause,
+                        onPrevious = viewModel::playPrevious,
+                        onNext = { viewModel.playNext(false) },
+                        onToggleFavorite = { viewModel.toggleFavorite(currentSong) },
+                        onToggleOffline = { viewModel.toggleOfflineDownload(currentSong) },
+                        onToggleShuffle = viewModel::toggleShuffle,
+                        onCycleRepeat = viewModel::cycleRepeatMode,
+                        onSetSleepTimer = viewModel::setSleepTimer,
+                        onLoadLyrics = viewModel::loadLyricsForCurrent,
+                        onLoadRelated = viewModel::loadRelated,
+                        onJumpQueue = viewModel::jumpToQueueIndex,
+                        onRemoveQueue = viewModel::removeQueueItems,
+                        onUndoRemove = viewModel::undoQueueRemoval,
+                        onClearUndo = viewModel::clearQueueUndo,
+                        onMoveQueue = viewModel::moveQueueItem,
+                        onAddToPlaylist = { songForPlaylistDialog = currentSong },
+                        onDislikeSong = { viewModel.hideSong(currentSong) },
+                        onHideArtist = { viewModel.hideArtist(currentSong.artist) },
+                        onPlayRelated = { song ->
+                            viewModel.playSongFromList(song, relatedSongs, relatedLabel)
+                        },
+                        onClose = { showPlayer = false }
+                    )
+                }
             }
 
             if (showSettings) {
