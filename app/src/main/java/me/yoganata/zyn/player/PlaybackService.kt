@@ -1,15 +1,32 @@
 package me.yoganata.zyn.player
 
 import android.content.Intent
+import android.media.AudioManager
+import android.os.Bundle
+import android.os.SystemClock
 import androidx.annotation.OptIn
 import androidx.media3.common.AudioAttributes
 import androidx.media3.common.C
+import androidx.media3.common.ForwardingSimpleBasePlayer
+import androidx.media3.common.MediaItem
+import androidx.media3.common.Player
 import androidx.media3.common.TrackSelectionParameters
 import androidx.media3.common.util.UnstableApi
 import androidx.media3.exoplayer.DefaultLoadControl
 import androidx.media3.exoplayer.ExoPlayer
 import androidx.media3.session.MediaSession
 import androidx.media3.session.MediaSessionService
+import androidx.media3.session.SessionCommand
+import androidx.media3.session.SessionResult
+import com.google.common.util.concurrent.Futures
+import com.google.common.util.concurrent.ListenableFuture
+import kotlinx.coroutines.CoroutineScope
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.Job
+import kotlinx.coroutines.SupervisorJob
+import kotlinx.coroutines.cancel
+import kotlinx.coroutines.delay
+import kotlinx.coroutines.launch
 
 /**
  * Background audio playback service based on Media3 [MediaSessionService].
@@ -19,27 +36,69 @@ import androidx.media3.session.MediaSessionService
  * offload is enabled through [TrackSelectionParameters] so the device DSP
  * decodes AAC/MP3 while the screen is off; ExoPlayer falls back to software
  * decoding when the format or device does not support it.
+ *
+ * The default gapless transition keeps one player. The optional crossfade
+ * prepares a second player only when the user selects it, overlaps the two
+ * songs for a few seconds, then promotes the incoming player to the session.
+ * During a crossfade both players use PCM instead of offload: some devices
+ * cannot open a second offloaded AudioTrack. Audio focus is managed by the
+ * service because two ExoPlayers with automatic focus handling would pause
+ * each other during the overlap.
  */
+@OptIn(UnstableApi::class)
 class PlaybackService : MediaSessionService() {
 
     private var mediaSession: MediaSession? = null
+    private lateinit var primaryPlayer: ExoPlayer
+    private var secondaryPlayer: ExoPlayer? = null
+    private lateinit var sessionPlayer: SwappablePlayer
+    private lateinit var audioFocus: PlaybackAudioFocus
+    private lateinit var audioAttributes: AudioAttributes
 
-    @OptIn(UnstableApi::class)
+    private val scope = CoroutineScope(SupervisorJob() + Dispatchers.Main.immediate)
+    private var crossfadeJob: Job? = null
+    private var crossfadePrepared = false
+    private var crossfadeActive = false
+    private var duckFactor = 1f
+    private var pausedByFocus = false
+
     override fun onCreate() {
         super.onCreate()
 
-        val loadControl = DefaultLoadControl.Builder()
-            .setBufferDurationsMs(
-                15_000, // Min buffer 15 detik
-                30_000, // Max buffer 30 detik
-                1_500,  // Buffer awal 1.5 detik
-                3_000   // Rebuffer 3 detik
-            )
-            .build()
-
-        val audioAttributes = AudioAttributes.Builder()
+        audioAttributes = AudioAttributes.Builder()
             .setUsage(C.USAGE_MEDIA)
             .setContentType(C.AUDIO_CONTENT_TYPE_MUSIC)
+            .build()
+
+        audioFocus = PlaybackAudioFocus(this) { handleAudioFocusChange(it) }
+        primaryPlayer = createPlayer(audioAttributes)
+        sessionPlayer = SwappablePlayer(primaryPlayer)
+
+        mediaSession = MediaSession.Builder(this, sessionPlayer)
+            .setCallback(SessionCallback())
+            .build()
+    }
+
+    /**
+     * Creates the spare player only when a crossfade actually needs it. It is
+     * always PCM: some devices cannot open a second offloaded AudioTrack, and
+     * the overlap already needs a second decoder.
+     */
+    private fun ensureSecondaryPlayer(): ExoPlayer =
+        secondaryPlayer ?: createPlayer(audioAttributes, offload = false)
+            .also { secondaryPlayer = it }
+
+    private fun createPlayer(
+        audioAttributes: AudioAttributes,
+        offload: Boolean = true
+    ): ExoPlayer {
+        val loadControl = DefaultLoadControl.Builder()
+            .setBufferDurationsMs(
+                15_000, // Min buffer 15 seconds
+                30_000, // Max buffer 30 seconds
+                1_500,  // Initial buffer 1.5 seconds
+                3_000   // Rebuffer 3 seconds
+            )
             .build()
 
         // Audio offload: let the device DSP decode AAC/MP3 while the screen is off.
@@ -48,7 +107,11 @@ class PlaybackService : MediaSessionService() {
             .setAudioOffloadPreferences(
                 TrackSelectionParameters.AudioOffloadPreferences.Builder()
                     .setAudioOffloadMode(
-                        TrackSelectionParameters.AudioOffloadPreferences.AUDIO_OFFLOAD_MODE_ENABLED
+                        if (offload) {
+                            TrackSelectionParameters.AudioOffloadPreferences.AUDIO_OFFLOAD_MODE_ENABLED
+                        } else {
+                            TrackSelectionParameters.AudioOffloadPreferences.AUDIO_OFFLOAD_MODE_DISABLED
+                        }
                     )
                     .build()
             )
@@ -56,13 +119,223 @@ class PlaybackService : MediaSessionService() {
 
         val player = ExoPlayer.Builder(this)
             .setLoadControl(loadControl)
-            .setAudioAttributes(audioAttributes, true)
+            // Focus is managed by the service so two players can overlap.
+            .setAudioAttributes(audioAttributes, false)
             .setHandleAudioBecomingNoisy(true)
             .setWakeMode(C.WAKE_MODE_NETWORK)
             .build()
         player.trackSelectionParameters = offloadParameters
+        return player
+    }
 
-        mediaSession = MediaSession.Builder(this, player).build()
+    /**
+     * A stable [MediaSession] player that forwards to one of the two ExoPlayer
+     * instances. Keeping the wrapper alive means the notification and the
+     * controller connection survive a crossfade handoff.
+     */
+    private inner class SwappablePlayer(player: Player) : ForwardingSimpleBasePlayer(player) {
+
+        fun swapTo(newPlayer: Player) {
+            setPlayer(newPlayer)
+        }
+
+        override fun handleSetPlayWhenReady(playWhenReady: Boolean): ListenableFuture<*> {
+            if (playWhenReady) {
+                if (!audioFocus.request()) return Futures.immediateVoidFuture()
+            } else {
+                audioFocus.abandon()
+                pausedByFocus = false
+                cancelCrossfade()
+            }
+            return super.handleSetPlayWhenReady(playWhenReady)
+        }
+
+        override fun handleSeek(
+            mediaItemIndex: Int,
+            positionMs: Long,
+            seekCommand: Int
+        ): ListenableFuture<*> {
+            cancelCrossfade()
+            return super.handleSeek(mediaItemIndex, positionMs, seekCommand)
+        }
+
+        override fun handleSetMediaItems(
+            mediaItems: List<MediaItem>,
+            startIndex: Int,
+            startPositionMs: Long
+        ): ListenableFuture<*> {
+            cancelCrossfade()
+            return super.handleSetMediaItems(mediaItems, startIndex, startPositionMs)
+        }
+
+        override fun handleStop(): ListenableFuture<*> {
+            audioFocus.abandon()
+            pausedByFocus = false
+            cancelCrossfade()
+            return super.handleStop()
+        }
+    }
+
+    private fun handleAudioFocusChange(change: Int) {
+        when (change) {
+            AudioManager.AUDIOFOCUS_LOSS,
+            AudioManager.AUDIOFOCUS_LOSS_TRANSIENT -> {
+                pausedByFocus = primaryPlayer.playWhenReady || secondaryPlayer?.playWhenReady == true
+                cancelCrossfade()
+                primaryPlayer.pause()
+                secondaryPlayer?.pause()
+            }
+            AudioManager.AUDIOFOCUS_LOSS_TRANSIENT_CAN_DUCK -> {
+                duckFactor = 0.2f
+                applyVolumes()
+            }
+            AudioManager.AUDIOFOCUS_GAIN -> {
+                duckFactor = 1f
+                applyVolumes()
+                if (pausedByFocus) {
+                    pausedByFocus = false
+                    primaryPlayer.play()
+                }
+            }
+        }
+    }
+
+    private fun applyVolumes() {
+        if (crossfadeActive) return // The ramp applies the current duck factor.
+        primaryPlayer.volume = duckFactor
+        secondaryPlayer?.volume = 0f
+    }
+
+    private fun prepareCrossfade(item: MediaItem) {
+        cancelCrossfade()
+        val incoming = ensureSecondaryPlayer()
+        incoming.setMediaItem(item)
+        incoming.prepare()
+        incoming.volume = 0f
+        incoming.playWhenReady = false
+        crossfadePrepared = true
+    }
+
+    private fun startCrossfade(durationMs: Long) {
+        if (!crossfadePrepared) return
+        val incoming = secondaryPlayer ?: return
+        crossfadePrepared = false
+        crossfadeActive = true
+        incoming.volume = 0f
+        incoming.play()
+
+        crossfadeJob?.cancel()
+        crossfadeJob = scope.launch {
+            val ready = waitUntilReady(incoming, CROSSFADE_READY_TIMEOUT_MS)
+            if (!ready) {
+                cancelCrossfade()
+                return@launch
+            }
+            val remaining = (primaryPlayer.duration - primaryPlayer.currentPosition)
+                .takeIf { it > 0L }
+                ?: durationMs
+            val fadeMs = minOf(durationMs, remaining).coerceAtLeast(1_000L)
+            val steps = (fadeMs / CROSSFADE_STEP_MS).toInt().coerceAtLeast(1)
+            val startedAt = SystemClock.elapsedRealtime()
+            for (step in 1..steps) {
+                val (outgoingGain, incomingGain) = CrossfadeCurve.gains(step.toFloat() / steps)
+                primaryPlayer.volume = outgoingGain * duckFactor
+                incoming.volume = incomingGain * duckFactor
+                val target = startedAt + step * CROSSFADE_STEP_MS
+                val waitMs = target - SystemClock.elapsedRealtime()
+                if (waitMs > 0L) delay(waitMs)
+            }
+            finishCrossfade()
+        }
+    }
+
+    private suspend fun waitUntilReady(player: Player, timeoutMs: Long): Boolean {
+        val deadline = SystemClock.elapsedRealtime() + timeoutMs
+        while (SystemClock.elapsedRealtime() < deadline) {
+            if (player.playerError != null) return false
+            if (player.playbackState == Player.STATE_READY) return true
+            delay(50L)
+        }
+        return player.playbackState == Player.STATE_READY
+    }
+
+    private fun finishCrossfade() {
+        if (!crossfadeActive) return
+        crossfadeActive = false
+        crossfadePrepared = false
+        crossfadeJob = null
+
+        val incoming = secondaryPlayer ?: return
+        primaryPlayer.pause()
+        primaryPlayer.volume = 0f
+        val outgoing = primaryPlayer
+        sessionPlayer.swapTo(incoming)
+        primaryPlayer = incoming
+        secondaryPlayer = null
+
+        outgoing.stop()
+        outgoing.clearMediaItems()
+        outgoing.release()
+        primaryPlayer.volume = duckFactor
+        primaryPlayer.playWhenReady = true
+    }
+
+    private fun cancelCrossfade() {
+        crossfadeJob?.cancel()
+        crossfadeJob = null
+        val wasActive = crossfadeActive
+        crossfadeActive = false
+        crossfadePrepared = false
+        secondaryPlayer?.let { incoming ->
+            incoming.pause()
+            incoming.stop()
+            incoming.clearMediaItems()
+            incoming.release()
+        }
+        secondaryPlayer = null
+        if (wasActive) primaryPlayer.volume = duckFactor
+    }
+
+    private inner class SessionCallback : MediaSession.Callback {
+
+        override fun onConnectAsync(
+            session: MediaSession,
+            controller: MediaSession.ControllerInfo
+        ): ListenableFuture<MediaSession.ConnectionResult> {
+            val base = if (controller.isTrusted) {
+                MediaSession.ConnectionResult.DEFAULT_SESSION_COMMANDS
+            } else {
+                MediaSession.ConnectionResult.DEFAULT_UNTRUSTED_SESSION_COMMANDS
+            }
+            val commands = base.buildUpon()
+                .add(SessionCommand(ACTION_PREPARE_CROSSFADE, Bundle.EMPTY))
+                .add(SessionCommand(ACTION_START_CROSSFADE, Bundle.EMPTY))
+                .add(SessionCommand(ACTION_CANCEL_CROSSFADE, Bundle.EMPTY))
+                .build()
+            val result = MediaSession.ConnectionResult.AcceptedResultBuilder(session, controller)
+                .setAvailableSessionCommands(commands)
+                .build()
+            return Futures.immediateFuture(result)
+        }
+
+        override fun onCustomCommand(
+            session: MediaSession,
+            controller: MediaSession.ControllerInfo,
+            customCommand: SessionCommand,
+            args: Bundle
+        ): ListenableFuture<SessionResult> {
+            when (customCommand.customAction) {
+                ACTION_PREPARE_CROSSFADE -> {
+                    val bundle = args.getBundle(EXTRA_MEDIA_ITEM)
+                    if (bundle != null) prepareCrossfade(MediaItem.fromBundle(bundle))
+                }
+                ACTION_START_CROSSFADE -> startCrossfade(
+                    args.getLong(EXTRA_DURATION_MS, DEFAULT_CROSSFADE_MS)
+                )
+                ACTION_CANCEL_CROSSFADE -> cancelCrossfade()
+            }
+            return Futures.immediateFuture(SessionResult(SessionResult.RESULT_SUCCESS))
+        }
     }
 
     override fun onGetSession(controllerInfo: MediaSession.ControllerInfo): MediaSession? {
@@ -77,11 +350,32 @@ class PlaybackService : MediaSessionService() {
     }
 
     override fun onDestroy() {
-        mediaSession?.run {
-            player.release()
-            release()
-            mediaSession = null
-        }
+        crossfadeJob?.cancel()
+        mediaSession?.release()
+        mediaSession = null
+        if (::primaryPlayer.isInitialized) primaryPlayer.release()
+        secondaryPlayer?.release()
+        secondaryPlayer = null
+        if (::audioFocus.isInitialized) audioFocus.abandon()
+        scope.cancel()
         super.onDestroy()
+    }
+
+    companion object {
+        /** Prepares the incoming track in the second ExoPlayer. */
+        const val ACTION_PREPARE_CROSSFADE = "me.yoganata.zyn.CROSSFADE_PREPARE"
+
+        /** Starts the volume ramp. */
+        const val ACTION_START_CROSSFADE = "me.yoganata.zyn.CROSSFADE_START"
+
+        /** Drops a prepared or running crossfade. */
+        const val ACTION_CANCEL_CROSSFADE = "me.yoganata.zyn.CROSSFADE_CANCEL"
+
+        const val EXTRA_MEDIA_ITEM = "media_item"
+        const val EXTRA_DURATION_MS = "duration_ms"
+        const val DEFAULT_CROSSFADE_MS = 6_000L
+
+        private const val CROSSFADE_STEP_MS = 100L
+        private const val CROSSFADE_READY_TIMEOUT_MS = 2_000L
     }
 }

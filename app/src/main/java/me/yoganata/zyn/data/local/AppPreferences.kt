@@ -17,6 +17,13 @@ enum class TransitionMode {
      */
     GAPLESS,
 
+    /**
+     * Overlaps the end of the current track with the start of the next one in
+     * a second ExoPlayer. Both decoders are active for the overlap, so this is
+     * the heaviest mode and is discouraged on low-RAM devices.
+     */
+    CROSSFADE,
+
     /** Fades volume down and up over ~1.5 seconds around a manual switch. */
     FADE,
 
@@ -82,7 +89,7 @@ class AppPreferences(context: Context) {
     private val prefs = appContext.getSharedPreferences(PREFS_NAME, Context.MODE_PRIVATE)
 
     /** True on devices with 3 GB RAM or less, or when Android marks the device low-RAM. */
-    private val defaultLiteMode: Boolean by lazy {
+    val isLowRamDevice: Boolean by lazy {
         runCatching {
             val manager = appContext.getSystemService(Context.ACTIVITY_SERVICE) as ActivityManager
             val info = ActivityManager.MemoryInfo()
@@ -90,6 +97,9 @@ class AppPreferences(context: Context) {
             manager.isLowRamDevice || info.totalMem <= LITE_MODE_MAX_RAM_BYTES
         }.getOrDefault(false)
     }
+
+    private val defaultLiteMode: Boolean
+        get() = isLowRamDevice
 
     /** Lite mode: smaller image decode, animations off, reduced prefetching. */
     var liteMode: Boolean

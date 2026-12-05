@@ -12,6 +12,9 @@ and versions follow [Semantic Versioning](https://semver.org/).
 - Gapless playback is the default track transition: the next queue entry is
   resolved and queued in ExoPlayer about 20 s before the current song ends, so
   automatic changes run without silence. Fade 1.5 s and Direct remain options.
+- Added an optional 6-second Crossfade transition that overlaps two ExoPlayers.
+  It is off by default, warns on low-RAM devices, and shows a persistent warning
+  while active; Gapless remains the default.
 - The Home header follows the app language ("Musik" / "Music") and uses the
   Zyn launcher mark (Z + play) instead of a generic music note; search and
   settings icons use the outlined style.

@@ -110,6 +110,7 @@ fun SettingsScreen(
 ) {
     BackHandler(onBack = onClose)
     var showClearConfirm by remember { mutableStateOf(false) }
+    var showCrossfadeWarning by remember { mutableStateOf(false) }
     val dynamicColorSupported = Build.VERSION.SDK_INT >= Build.VERSION_CODES.S
 
     CompositionLocalProvider(LocalContentColor provides MaterialTheme.colorScheme.onBackground) {
@@ -396,12 +397,33 @@ fun SettingsScreen(
                     SegmentRow(
                         icon = Icons.Default.SwapHoriz,
                         title = stringResource(R.string.settings_transition_title),
-                        subtitle = stringResource(R.string.settings_transition_subtitle)
+                        subtitle = stringResource(R.string.settings_transition_subtitle),
+                        warning = if (state.lowRamDevice &&
+                            state.transitionMode == TransitionMode.CROSSFADE
+                        ) {
+                            stringResource(R.string.crossfade_low_ram_active)
+                        } else {
+                            null
+                        }
                     ) {
                         OptionPill(
                             label = stringResource(R.string.transition_gapless),
                             selected = state.transitionMode == TransitionMode.GAPLESS,
                             onClick = { onSelectTransition(TransitionMode.GAPLESS) },
+                            modifier = Modifier.weight(1f)
+                        )
+                        OptionPill(
+                            label = stringResource(R.string.transition_crossfade),
+                            selected = state.transitionMode == TransitionMode.CROSSFADE,
+                            onClick = {
+                                if (state.lowRamDevice &&
+                                    state.transitionMode != TransitionMode.CROSSFADE
+                                ) {
+                                    showCrossfadeWarning = true
+                                } else {
+                                    onSelectTransition(TransitionMode.CROSSFADE)
+                                }
+                            },
                             modifier = Modifier.weight(1f)
                         )
                         OptionPill(
@@ -495,6 +517,32 @@ fun SettingsScreen(
                 textContentColor = MaterialTheme.colorScheme.onSurfaceVariant
             )
         }
+
+        if (showCrossfadeWarning) {
+            AlertDialog(
+                onDismissRequest = { showCrossfadeWarning = false },
+                title = { Text(stringResource(R.string.crossfade_warning_title)) },
+                text = { Text(stringResource(R.string.crossfade_warning_message)) },
+                confirmButton = {
+                    TextButton(
+                        onClick = {
+                            showCrossfadeWarning = false
+                            onSelectTransition(TransitionMode.CROSSFADE)
+                        }
+                    ) {
+                        Text(stringResource(R.string.crossfade_warning_confirm))
+                    }
+                },
+                dismissButton = {
+                    TextButton(onClick = { showCrossfadeWarning = false }) {
+                        Text(stringResource(R.string.dialog_cancel))
+                    }
+                },
+                containerColor = MaterialTheme.colorScheme.surface,
+                titleContentColor = MaterialTheme.colorScheme.onSurface,
+                textContentColor = MaterialTheme.colorScheme.onSurfaceVariant
+            )
+        }
     }
 }
 
@@ -568,6 +616,7 @@ private fun SegmentRow(
     title: String,
     subtitle: String,
     enabled: Boolean = true,
+    warning: String? = null,
     content: @Composable androidx.compose.foundation.layout.RowScope.() -> Unit
 ) {
     Column(
@@ -599,6 +648,14 @@ private fun SegmentRow(
             horizontalArrangement = Arrangement.spacedBy(6.dp),
             content = content
         )
+        if (warning != null) {
+            Spacer(Modifier.height(8.dp))
+            Text(
+                text = warning,
+                style = MaterialTheme.typography.bodySmall,
+                color = MaterialTheme.colorScheme.error
+            )
+        }
     }
 }
 

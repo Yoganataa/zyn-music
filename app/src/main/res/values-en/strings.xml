@@ -53,10 +53,15 @@
     <string name="language_indonesian">Bahasa Indonesia</string>
     <string name="language_english">English</string>
     <string name="settings_transition_title">Track Transition</string>
-    <string name="settings_transition_subtitle">Gapless, a short fade, or a direct switch; still one ExoPlayer</string>
+    <string name="settings_transition_subtitle">Gapless, a 6-second crossfade, a short fade, or a direct switch</string>
     <string name="transition_gapless">Gapless</string>
+    <string name="transition_crossfade">Crossfade</string>
     <string name="transition_fade">Fade 1.5s</string>
     <string name="transition_direct">Direct</string>
+    <string name="crossfade_warning_title">Crossfade on a low-RAM device</string>
+    <string name="crossfade_warning_message">Crossfade plays two songs at once, so two decoders are active. On a 2–3 GB device this can stutter, heat up, and drain the battery. Gapless is safer.</string>
+    <string name="crossfade_warning_confirm">Use anyway</string>
+    <string name="crossfade_low_ram_active">Active on a low-RAM device; it may stutter or heat up.</string>
     <string name="quality_low_short">Low</string>
     <string name="quality_normal_short">Normal</string>
     <string name="quality_high_short">High</string>

@@ -6,20 +6,26 @@ import android.content.Context
 import android.net.ConnectivityManager
 import android.net.NetworkCapabilities
 import android.net.Uri
+import android.os.Bundle
 import android.util.Log
+import androidx.annotation.OptIn
 import androidx.compose.runtime.Immutable
 import androidx.lifecycle.AndroidViewModel
 import androidx.lifecycle.viewModelScope
 import androidx.media3.common.MediaItem
 import androidx.media3.common.MediaMetadata
 import androidx.media3.common.Player
+import androidx.media3.common.TrackSelectionParameters
+import androidx.media3.common.util.UnstableApi
 import androidx.media3.session.MediaController
+import androidx.media3.session.SessionCommand
 import androidx.media3.session.SessionToken
 import com.google.common.util.concurrent.ListenableFuture
 import com.google.common.util.concurrent.MoreExecutors
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.Job
+import kotlinx.coroutines.currentCoroutineContext
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.SharingStarted
@@ -96,6 +102,7 @@ data class PlayerUiState(
     val audioQuality: AudioQuality = AudioQuality.NORMAL,
     val appLanguage: AppLanguage = AppLanguage.INDONESIAN,
     val liteMode: Boolean = false,
+    val lowRamDevice: Boolean = false,
     val animationsEnabled: Boolean = true,
     val karaokeEnabled: Boolean = true,
     val coverQuality: CoverQuality = CoverQuality.MEDIUM,
@@ -236,6 +243,7 @@ class MainViewModel(application: Application) : AndroidViewModel(application) {
             audioQuality = prefs.audioQuality,
             appLanguage = prefs.appLanguage,
             liteMode = prefs.liteMode,
+            lowRamDevice = prefs.isLowRamDevice,
             animationsEnabled = prefs.animationsEnabled,
             karaokeEnabled = prefs.karaokeEnabled,
             coverQuality = prefs.coverQuality,
@@ -281,6 +289,7 @@ class MainViewModel(application: Application) : AndroidViewModel(application) {
     private var controller: MediaController? = null
     private var playJob: Job? = null
     private var nextPrefetchJob: Job? = null
+    private var crossfadePendingId: String? = null
     private var playGeneration = 0
     private var sleepJob: Job? = null
     private var downloadAllJob: Job? = null
@@ -948,7 +957,10 @@ class MainViewModel(application: Application) : AndroidViewModel(application) {
     private val playerListener = object : Player.Listener {
         override fun onIsPlayingChanged(isPlaying: Boolean) {
             _playerState.update { it.copy(isPlaying = isPlaying) }
-            if (!isPlaying) {
+            if (isPlaying) {
+                // A start, seek, or resume may already own the prefetch job.
+                if (nextPrefetchJob?.isActive != true) scheduleNextPrefetch()
+            } else {
                 flushActivePlay()
                 saveQueueSnapshot(force = true)
             }
@@ -965,6 +977,19 @@ class MainViewModel(application: Application) : AndroidViewModel(application) {
             )
         }
 
+        override fun onEvents(player: Player, events: Player.Events) {
+            // A session player swap during a crossfade may arrive as a timeline
+            // change without an onMediaItemTransition callback. Nothing else
+            // needs this path, and acting on a normal auto transition here would
+            // race the callback and misreport the finished song as a skip.
+            if (playJob?.isActive == true || crossfadePendingId == null) return
+            val mc = controller ?: return
+            val mediaId = mc.currentMediaItem?.mediaId ?: return
+            if (mediaId != _playerState.value.currentSong?.videoId) {
+                handleMediaItemChanged(mc = mc, mediaId = mediaId, completed = false)
+            }
+        }
+
         override fun onPlaybackStateChanged(playbackState: Int) {
             val duration = controller?.duration?.coerceAtLeast(0L) ?: 0L
             _playerState.update {
@@ -975,7 +1000,22 @@ class MainViewModel(application: Application) : AndroidViewModel(application) {
                 )
             }
             if (playbackState == Player.STATE_ENDED) {
-                handleTrackEnded()
+                if (crossfadePendingId == null) {
+                    handleTrackEnded()
+                } else {
+                    // If the incoming player never became ready, do not leave
+                    // the queue stuck on the finished song.
+                    val pending = crossfadePendingId
+                    viewModelScope.launch {
+                        delay(PlaybackService.DEFAULT_CROSSFADE_MS + 2_000L)
+                        if (crossfadePendingId == pending &&
+                            _playerState.value.currentSong?.videoId != pending
+                        ) {
+                            crossfadePendingId = null
+                            handleTrackEnded()
+                        }
+                    }
+                }
             }
         }
     }
@@ -1452,31 +1492,47 @@ class MainViewModel(application: Application) : AndroidViewModel(application) {
      * silence gap, while manual skips still replace the timeline instantly.
      */
     private fun scheduleNextPrefetch() {
+        // A crossfade that is already starting owns the next transition.
+        if (crossfadePendingId != null) return
         nextPrefetchJob?.cancel()
         val state = _playerState.value
-        if (state.transitionMode != TransitionMode.GAPLESS) return
         if (state.repeatOption == RepeatOption.ONE) return
+        if (state.transitionMode != TransitionMode.GAPLESS &&
+            state.transitionMode != TransitionMode.CROSSFADE
+        ) {
+            return
+        }
         val current = state.currentSong ?: return
         if (state.queue.size <= 1) return
         nextPrefetchJob = viewModelScope.launch {
             val mc = awaitController() ?: return@launch
+            val crossfade = state.transitionMode == TransitionMode.CROSSFADE
+            val leadMs = if (crossfade) {
+                CROSSFADE_PREPARE_BEFORE_END_MS
+            } else {
+                NEXT_PREFETCH_BEFORE_END_MS
+            }
             while (isActive) {
                 if (mc.currentMediaItem?.mediaId != current.videoId) return@launch
                 val duration = mc.duration.takeIf { it > 0L }
                     ?: (current.durationSec * 1000L).takeIf { it > 0L }
                     ?: 0L
                 val remaining = duration - mc.currentPosition
-                if (duration > 0L && remaining <= NEXT_PREFETCH_BEFORE_END_MS) {
+                if (duration > 0L && remaining <= leadMs) {
                     break
                 }
                 val waitMs = if (duration > 0L) {
-                    remaining - NEXT_PREFETCH_BEFORE_END_MS
+                    remaining - leadMs
                 } else {
                     5_000L
                 }
                 delay(waitMs.coerceIn(500L, 15_000L))
             }
-            enqueueNext(mc, current)
+            if (crossfade) {
+                prepareCrossfade(mc, current)
+            } else {
+                enqueueNext(mc, current)
+            }
         }
     }
 
@@ -1516,9 +1572,107 @@ class MainViewModel(application: Application) : AndroidViewModel(application) {
         }
     }
 
+    /**
+     * Resolves the next queue entry, hands it to the second player, and starts
+     * the overlap a few seconds before the current song ends. If the user
+     * changes the queue or the track before then, the prepared item is dropped.
+     */
+    private suspend fun prepareCrossfade(mc: MediaController, current: Song) {
+        val next = nextSongForAutoEnd() ?: return
+        if (mc.currentMediaItem?.mediaId != current.videoId) return
+        if (_playerState.value.transitionMode != TransitionMode.CROSSFADE) return
+        if (_playerState.value.repeatOption == RepeatOption.ONE) return
+        val item = try {
+            resolveMediaItem(next)
+        } catch (e: CancellationException) {
+            throw e
+        } catch (e: Exception) {
+            Log.w("Zyn", "Failed to prepare the crossfade track", e)
+            return
+        }
+        if (!sendCrossfadeCommand(PlaybackService.ACTION_PREPARE_CROSSFADE, item)) return
+
+        while (currentCoroutineContext().isActive) {
+            val playingId = mc.currentMediaItem?.mediaId
+            if (playingId != null && playingId != current.videoId) {
+                sendCrossfadeCommand(PlaybackService.ACTION_CANCEL_CROSSFADE)
+                return
+            }
+            if (_playerState.value.transitionMode != TransitionMode.CROSSFADE) {
+                sendCrossfadeCommand(PlaybackService.ACTION_CANCEL_CROSSFADE)
+                return
+            }
+            val duration = mc.duration.takeIf { it > 0L }
+                ?: (current.durationSec * 1000L).takeIf { it > 0L }
+                ?: 0L
+            val remaining = duration - mc.currentPosition
+            if (duration > 0L && remaining <= CROSSFADE_START_BEFORE_END_MS) break
+            delay(250L)
+        }
+        val playingId = mc.currentMediaItem?.mediaId
+        if (playingId != null && playingId != current.videoId) {
+            sendCrossfadeCommand(PlaybackService.ACTION_CANCEL_CROSSFADE)
+            return
+        }
+        crossfadePendingId = next.videoId
+        sendCrossfadeCommand(
+            PlaybackService.ACTION_START_CROSSFADE,
+            durationMs = PlaybackService.DEFAULT_CROSSFADE_MS
+        )
+    }
+
+    private fun nextSongForAutoEnd(): Song? {
+        val state = _playerState.value
+        val nextIndex = QueueNavigator.nextIndex(
+            queue = state.queue,
+            currentIndex = state.currentIndex,
+            shuffleEnabled = state.shuffleEnabled,
+            repeatOption = state.repeatOption,
+            fromAutoEnd = true
+        ) ?: return null
+        if (nextIndex == state.currentIndex) return null
+        return state.queue.getOrNull(nextIndex)
+    }
+
+    @OptIn(UnstableApi::class)
+    private fun sendCrossfadeCommand(
+        action: String,
+        item: MediaItem? = null,
+        durationMs: Long = 0L
+    ): Boolean {
+        val mc = controller ?: return false
+        val args = Bundle()
+        if (item != null) {
+            // The session runs in the same app process, so the playable URI may
+            // travel with the item; the default bundle omits it.
+            args.putBundle(
+                PlaybackService.EXTRA_MEDIA_ITEM,
+                item.toBundleIncludeLocalConfiguration()
+            )
+        }
+        if (durationMs > 0L) {
+            args.putLong(PlaybackService.EXTRA_DURATION_MS, durationMs)
+        }
+        val future = try {
+            mc.sendCustomCommand(SessionCommand(action, Bundle.EMPTY), args)
+        } catch (_: Exception) {
+            return false
+        }
+        future.addListener({
+            if (future.isDone && !future.isCancelled) {
+                runCatching { future.get() }.onFailure {
+                    Log.w("Zyn", "Crossfade command failed: $action", it)
+                }
+            }
+        }, MoreExecutors.directExecutor())
+        return true
+    }
+
     /** Removes a queued next item and cancels its prefetch. */
     private fun invalidateQueuedNext() {
         nextPrefetchJob?.cancel()
+        crossfadePendingId = null
+        sendCrossfadeCommand(PlaybackService.ACTION_CANCEL_CROSSFADE)
         val mc = controller ?: return
         val currentIndex = mc.currentMediaItemIndex
         if (currentIndex < 0) return
@@ -1541,7 +1695,10 @@ class MainViewModel(application: Application) : AndroidViewModel(application) {
         if (state.currentSong?.videoId == mediaId) return
         val index = state.queue.indexOfFirst { it.videoId == mediaId }
         if (index < 0) return
-        finalizeActivePlay(completed = completed, skipped = !completed)
+        val crossfadeHandoff = mediaId == crossfadePendingId
+        if (crossfadeHandoff) crossfadePendingId = null
+        val reachedEnd = completed || crossfadeHandoff
+        finalizeActivePlay(completed = reachedEnd, skipped = !reachedEnd)
         nextPrefetchJob?.cancel()
         val song = state.queue[index]
         _playerState.update {
@@ -1566,7 +1723,10 @@ class MainViewModel(application: Application) : AndroidViewModel(application) {
             )
             historyDao.trimOld()
         }
-        beginPlaySession(song)
+        beginPlaySession(
+            song = song,
+            startPositionMs = if (crossfadeHandoff) mc.currentPosition.coerceAtLeast(0L) else 0L
+        )
         growRadioQueueIfNeeded()
         saveQueueSnapshot(force = true)
         scheduleNextPrefetch()
@@ -1591,6 +1751,7 @@ class MainViewModel(application: Application) : AndroidViewModel(application) {
                     _statusMessage.value = UiMessage(R.string.error_controller)
                     return@launch
                 }
+                applyTransitionAudioMode(mc)
                 val useFade = _playerState.value.transitionMode == TransitionMode.FADE
                 if (useFade && mc.isPlaying) {
                     fadeVolume(mc, from = 1f, to = 0f, durationMs = 450L)
@@ -1639,11 +1800,13 @@ class MainViewModel(application: Application) : AndroidViewModel(application) {
     }
 
     /** Starts a stats session for a song that actually started playing. */
-    private fun beginPlaySession(song: Song) {
+    private fun beginPlaySession(song: Song, startPositionMs: Long = 0L) {
         if (!prefs.personalizationEnabled) return
         val source = _playerState.value.sourceLabel
-        activePlay = ActivePlay(song = song, source = source)
+        activePlay = ActivePlay(song = song, source = source, reportedMs = startPositionMs)
         statsRecorder.start(song, source)
+        // A crossfade handoff already played the first seconds of the song.
+        statsRecorder.progress(song.videoId, startPositionMs)
         maybeRefreshPersonalAfterPlay()
     }
 
@@ -1716,7 +1879,14 @@ class MainViewModel(application: Application) : AndroidViewModel(application) {
             startPlayback(song, restoredPositionMs)
             return
         }
-        if (mc.isPlaying) mc.pause() else mc.play()
+        if (mc.isPlaying) {
+            nextPrefetchJob?.cancel()
+            crossfadePendingId = null
+            sendCrossfadeCommand(PlaybackService.ACTION_CANCEL_CROSSFADE)
+            mc.pause()
+        } else {
+            mc.play()
+        }
     }
 
     /** Seeks to a specific position (in milliseconds). */
@@ -1731,8 +1901,11 @@ class MainViewModel(application: Application) : AndroidViewModel(application) {
             return
         }
         flushActivePlay()
+        crossfadePendingId = null
+        sendCrossfadeCommand(PlaybackService.ACTION_CANCEL_CROSSFADE)
         mc.seekTo(clamped)
         activePlay?.reportedMs = clamped
+        scheduleNextPrefetch()
     }
 
     /** Plays the next song according to shuffle and repeat mode. */
@@ -1800,7 +1973,30 @@ class MainViewModel(application: Application) : AndroidViewModel(application) {
         invalidateQueuedNext()
         prefs.transitionMode = mode
         _playerState.update { it.copy(transitionMode = mode) }
+        controller?.let(::applyTransitionAudioMode)
         scheduleNextPrefetch()
+    }
+
+    /**
+     * Crossfade needs PCM on both players: some devices cannot open a second
+     * offloaded AudioTrack. The default one-player modes keep offload enabled.
+     */
+    @OptIn(UnstableApi::class)
+    private fun applyTransitionAudioMode(mc: MediaController) {
+        val offload = _playerState.value.transitionMode != TransitionMode.CROSSFADE
+        mc.trackSelectionParameters = TrackSelectionParameters.Builder()
+            .setAudioOffloadPreferences(
+                TrackSelectionParameters.AudioOffloadPreferences.Builder()
+                    .setAudioOffloadMode(
+                        if (offload) {
+                            TrackSelectionParameters.AudioOffloadPreferences.AUDIO_OFFLOAD_MODE_ENABLED
+                        } else {
+                            TrackSelectionParameters.AudioOffloadPreferences.AUDIO_OFFLOAD_MODE_DISABLED
+                        }
+                    )
+                    .build()
+            )
+            .build()
     }
 
     /** Changes the audio quality target and saves it to preferences. */
@@ -2263,6 +2459,12 @@ class MainViewModel(application: Application) : AndroidViewModel(application) {
         /** How early the next queue entry is queued for gapless playback. */
         const val NEXT_PREFETCH_BEFORE_END_MS = 20_000L
 
+        /** How early the incoming track is prepared in the second player. */
+        const val CROSSFADE_PREPARE_BEFORE_END_MS = 30_000L
+
+        /** When the volume ramp starts before the current song ends. */
+        const val CROSSFADE_START_BEFORE_END_MS = 6_000L
+
         /** Minimum duration before a track change counts as a skip. */
         const val SKIP_MIN_MS = 30_000L
 
@@ -2276,6 +2478,8 @@ class MainViewModel(application: Application) : AndroidViewModel(application) {
         playJob?.cancel()
         nextPrefetchJob?.cancel()
         sleepJob?.cancel()
+        crossfadePendingId = null
+        sendCrossfadeCommand(PlaybackService.ACTION_CANCEL_CROSSFADE)
         controller?.removeListener(playerListener)
         controllerFuture?.let { MediaController.releaseFuture(it) }
         super.onCleared()

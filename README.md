@@ -22,7 +22,11 @@ built with **InnerTube**, **Jetpack Compose**, **Media3**, **Room**, and
 - **Gapless playback (default)**: about 20 s before a song ends, the next queue
   entry is resolved and queued in the same ExoPlayer, so automatic track
   changes have no silence. Fade 1.5 s and Direct remain available; manual skips
-  stay instant. Still one ExoPlayer for low-RAM devices.
+  stay instant. Gapless stays on one ExoPlayer for low-RAM devices.
+- **Optional crossfade**: a 6-second overlap uses a second ExoPlayer only when
+  selected. It warns on devices with 2–3 GB RAM and shows a persistent warning
+  while active. Full Mochy-style Crossmix (beat/key/vocal analysis plus a DSP
+  chain) is not included because it is much heavier than a crossfade.
 - **Karaoke**: synchronized LRCLIB lyrics are parsed into timed lines, the
   active line is highlighted, the list scrolls automatically, and tapping a line
   seeks to it. Lite mode keeps karaoke with a solid line highlight and no

@@ -53,10 +53,15 @@
     <string name="language_indonesian">Bahasa Indonesia</string>
     <string name="language_english">English</string>
     <string name="settings_transition_title">Transisi Lagu</string>
-    <string name="settings_transition_subtitle">Gapless, fade singkat, atau ganti langsung; tetap satu ExoPlayer</string>
+    <string name="settings_transition_subtitle">Gapless, crossfade 6 detik, fade singkat, atau langsung</string>
     <string name="transition_gapless">Gapless</string>
+    <string name="transition_crossfade">Crossfade</string>
     <string name="transition_fade">Fade 1,5s</string>
     <string name="transition_direct">Langsung</string>
+    <string name="crossfade_warning_title">Crossfade di perangkat RAM kecil</string>
+    <string name="crossfade_warning_message">Crossfade memutar dua lagu sekaligus, jadi dua decoder aktif. Di perangkat 2–3 GB ini bisa tersendat, panas, dan boros baterai. Gapless lebih aman.</string>
+    <string name="crossfade_warning_confirm">Tetap pakai</string>
+    <string name="crossfade_low_ram_active">Aktif di perangkat RAM kecil; bisa tersendat atau panas.</string>
     <string name="quality_low_short">Hemat</string>
     <string name="quality_normal_short">Normal</string>
     <string name="quality_high_short">Tinggi</string>
