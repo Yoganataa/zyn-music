@@ -19,6 +19,10 @@ built with **InnerTube**, **Jetpack Compose**, **Media3**, **Room**, and
 - **Locale-aware catalog**: InnerTube `hl` follows the app language and `gl`
   follows the device region, validated against YouTube's supported regions, so
   Home chips, mixes, search, and radio stay in the same language as the UI.
+- **Gapless playback (default)**: about 20 s before a song ends, the next queue
+  entry is resolved and queued in the same ExoPlayer, so automatic track
+  changes have no silence. Fade 1.5 s and Direct remain available; manual skips
+  stay instant. Still one ExoPlayer for low-RAM devices.
 - **Karaoke**: synchronized LRCLIB lyrics are parsed into timed lines, the
   active line is highlighted, the list scrolls automatically, and tapping a line
   seeks to it. Lite mode keeps karaoke with a solid line highlight and no

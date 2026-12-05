@@ -53,7 +53,8 @@
     <string name="language_indonesian">Bahasa Indonesia</string>
     <string name="language_english">English</string>
     <string name="settings_transition_title">Transisi Lagu</string>
-    <string name="settings_transition_subtitle">Fade halus 1,5 detik; satu ExoPlayer agar RAM tetap hemat</string>
+    <string name="settings_transition_subtitle">Gapless, fade singkat, atau ganti langsung; tetap satu ExoPlayer</string>
+    <string name="transition_gapless">Gapless</string>
     <string name="transition_fade">Fade 1,5s</string>
     <string name="transition_direct">Langsung</string>
     <string name="quality_low_short">Hemat</string>

@@ -28,6 +28,7 @@ import kotlinx.coroutines.flow.asStateFlow
 import kotlinx.coroutines.flow.map
 import kotlinx.coroutines.flow.stateIn
 import kotlinx.coroutines.flow.update
+import kotlinx.coroutines.isActive
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.suspendCancellableCoroutine
 import kotlinx.coroutines.withContext
@@ -91,7 +92,7 @@ data class PlayerUiState(
     val currentIndex: Int = -1,
     val shuffleEnabled: Boolean = false,
     val repeatOption: RepeatOption = RepeatOption.OFF,
-    val transitionMode: TransitionMode = TransitionMode.FADE,
+    val transitionMode: TransitionMode = TransitionMode.GAPLESS,
     val audioQuality: AudioQuality = AudioQuality.NORMAL,
     val appLanguage: AppLanguage = AppLanguage.INDONESIAN,
     val liteMode: Boolean = false,
@@ -279,6 +280,7 @@ class MainViewModel(application: Application) : AndroidViewModel(application) {
     private var controllerFuture: ListenableFuture<MediaController>? = null
     private var controller: MediaController? = null
     private var playJob: Job? = null
+    private var nextPrefetchJob: Job? = null
     private var playGeneration = 0
     private var sleepJob: Job? = null
     private var downloadAllJob: Job? = null
@@ -952,6 +954,17 @@ class MainViewModel(application: Application) : AndroidViewModel(application) {
             }
         }
 
+        override fun onMediaItemTransition(mediaItem: MediaItem?, reason: Int) {
+            // A manual start owns the state and history writes until it completes.
+            if (playJob?.isActive == true) return
+            val mc = controller ?: return
+            handleMediaItemChanged(
+                mc = mc,
+                mediaId = mediaItem?.mediaId,
+                completed = reason == Player.MEDIA_ITEM_TRANSITION_REASON_AUTO
+            )
+        }
+
         override fun onPlaybackStateChanged(playbackState: Int) {
             val duration = controller?.duration?.coerceAtLeast(0L) ?: 0L
             _playerState.update {
@@ -1167,6 +1180,8 @@ class MainViewModel(application: Application) : AndroidViewModel(application) {
         }
         _queueUndo.value = null
         saveQueueSnapshot(force = true)
+        invalidateQueuedNext()
+        scheduleNextPrefetch()
     }
 
     fun clearQueueUndo() {
@@ -1187,6 +1202,7 @@ class MainViewModel(application: Application) : AndroidViewModel(application) {
     }
 
     private fun applyQueueMutation(mutation: QueueMutation) {
+        invalidateQueuedNext()
         _playerState.update {
             it.copy(
                 queue = mutation.queue,
@@ -1195,6 +1211,7 @@ class MainViewModel(application: Application) : AndroidViewModel(application) {
             )
         }
         saveQueueSnapshot(force = true)
+        scheduleNextPrefetch()
     }
 
     /**
@@ -1389,6 +1406,7 @@ class MainViewModel(application: Application) : AndroidViewModel(application) {
                         )
                     }
                     saveQueueSnapshot(force = true)
+                    scheduleNextPrefetch()
                 }
             } catch (e: CancellationException) {
                 throw e
@@ -1401,9 +1419,163 @@ class MainViewModel(application: Application) : AndroidViewModel(application) {
         }
     }
 
+    /** Resolves a song's local or remote URI and builds the player item. */
+    private suspend fun resolveMediaItem(song: Song): MediaItem {
+        val localPath = offlineDao.getLocalPath(song.videoId)
+        val targetBitrate = _playerState.value.audioQuality.targetBps
+        val uri = if (localPath != null && File(localPath).exists()) {
+            Uri.fromFile(File(localPath))
+        } else {
+            Uri.parse(innerTube.resolveAudioStreamUrl(song.videoId, targetBitrate))
+        }
+        val metadata = MediaMetadata.Builder()
+            .setTitle(song.title)
+            .setArtist(song.artist)
+            .setArtworkUri(
+                if (song.thumbnailUrl.isNotBlank()) {
+                    Uri.parse(Formatters.thumbnailUrlFor(song.thumbnailUrl, 512))
+                } else {
+                    null
+                }
+            )
+            .build()
+        return MediaItem.Builder()
+            .setMediaId(song.videoId)
+            .setUri(uri)
+            .setMediaMetadata(metadata)
+            .build()
+    }
+
+    /**
+     * Starts a job that queues the next queue entry in ExoPlayer once the
+     * current song is close to its end. ExoPlayer then advances without a
+     * silence gap, while manual skips still replace the timeline instantly.
+     */
+    private fun scheduleNextPrefetch() {
+        nextPrefetchJob?.cancel()
+        val state = _playerState.value
+        if (state.transitionMode != TransitionMode.GAPLESS) return
+        if (state.repeatOption == RepeatOption.ONE) return
+        val current = state.currentSong ?: return
+        if (state.queue.size <= 1) return
+        nextPrefetchJob = viewModelScope.launch {
+            val mc = awaitController() ?: return@launch
+            while (isActive) {
+                if (mc.currentMediaItem?.mediaId != current.videoId) return@launch
+                val duration = mc.duration.takeIf { it > 0L }
+                    ?: (current.durationSec * 1000L).takeIf { it > 0L }
+                    ?: 0L
+                val remaining = duration - mc.currentPosition
+                if (duration > 0L && remaining <= NEXT_PREFETCH_BEFORE_END_MS) {
+                    break
+                }
+                val waitMs = if (duration > 0L) {
+                    remaining - NEXT_PREFETCH_BEFORE_END_MS
+                } else {
+                    5_000L
+                }
+                delay(waitMs.coerceIn(500L, 15_000L))
+            }
+            enqueueNext(mc, current)
+        }
+    }
+
+    /** Adds the computed next song after the current one, trimming older items. */
+    private suspend fun enqueueNext(mc: MediaController, current: Song) {
+        val state = _playerState.value
+        if (state.currentSong?.videoId != current.videoId) return
+        if (state.transitionMode != TransitionMode.GAPLESS) return
+        if (state.repeatOption == RepeatOption.ONE) return
+        val nextIndex = QueueNavigator.nextIndex(
+            queue = state.queue,
+            currentIndex = state.currentIndex,
+            shuffleEnabled = state.shuffleEnabled,
+            repeatOption = state.repeatOption,
+            fromAutoEnd = true
+        ) ?: return
+        if (nextIndex == state.currentIndex) return
+        val next = state.queue.getOrNull(nextIndex) ?: return
+        if (mc.currentMediaItem?.mediaId != current.videoId) return
+        val currentIndex = mc.currentMediaItemIndex
+        if (currentIndex < 0) return
+        if (mc.mediaItemCount > currentIndex + 1) return
+        try {
+            val item = resolveMediaItem(next)
+            if (mc.currentMediaItem?.mediaId != current.videoId) return
+            if (_playerState.value.transitionMode != TransitionMode.GAPLESS) return
+            if (_playerState.value.repeatOption == RepeatOption.ONE) return
+            if (mc.mediaItemCount > currentIndex + 1) return
+            if (currentIndex > 0) {
+                runCatching { mc.removeMediaItems(0, currentIndex) }
+            }
+            mc.addMediaItem(item)
+        } catch (e: CancellationException) {
+            throw e
+        } catch (e: Exception) {
+            Log.w("Zyn", "Failed to prefetch the next track", e)
+        }
+    }
+
+    /** Removes a queued next item and cancels its prefetch. */
+    private fun invalidateQueuedNext() {
+        nextPrefetchJob?.cancel()
+        val mc = controller ?: return
+        val currentIndex = mc.currentMediaItemIndex
+        if (currentIndex < 0) return
+        if (mc.mediaItemCount > currentIndex + 1) {
+            runCatching { mc.removeMediaItems(currentIndex + 1, mc.mediaItemCount) }
+        }
+    }
+
+    /**
+     * Keeps the queue, history, stats, and lyrics in sync when ExoPlayer
+     * advances to a preloaded item by itself.
+     */
+    private fun handleMediaItemChanged(
+        mc: MediaController,
+        mediaId: String?,
+        completed: Boolean
+    ) {
+        if (mediaId.isNullOrBlank()) return
+        val state = _playerState.value
+        if (state.currentSong?.videoId == mediaId) return
+        val index = state.queue.indexOfFirst { it.videoId == mediaId }
+        if (index < 0) return
+        finalizeActivePlay(completed = completed, skipped = !completed)
+        nextPrefetchJob?.cancel()
+        val song = state.queue[index]
+        _playerState.update {
+            it.copy(
+                currentIndex = index,
+                currentSong = song,
+                isBuffering = mc.playbackState == Player.STATE_BUFFERING,
+                durationMs = mc.duration.takeIf { duration -> duration > 0L }
+                    ?: (song.durationSec * 1000L)
+            )
+        }
+        _lyricsState.value = LyricsState.Idle
+        viewModelScope.launch {
+            historyDao.insert(
+                HistoryEntity(
+                    videoId = song.videoId,
+                    title = song.title,
+                    artist = song.artist,
+                    thumbnailUrl = song.thumbnailUrl,
+                    durationSec = song.durationSec
+                )
+            )
+            historyDao.trimOld()
+        }
+        beginPlaySession(song)
+        growRadioQueueIfNeeded()
+        saveQueueSnapshot(force = true)
+        scheduleNextPrefetch()
+    }
+
     private fun startPlayback(song: Song, startPositionMs: Long = 0L) {
         // The previous session counts as a skip if it did not reach the completion threshold.
         finalizeActivePlay(skipped = true)
+        invalidateQueuedNext()
         playGeneration += 1
         val generation = playGeneration
         playJob?.cancel()
@@ -1424,31 +1596,7 @@ class MainViewModel(application: Application) : AndroidViewModel(application) {
                     fadeVolume(mc, from = 1f, to = 0f, durationMs = 450L)
                 }
 
-                val localPath = offlineDao.getLocalPath(song.videoId)
-                val targetBitrate = _playerState.value.audioQuality.targetBps
-                val uri = if (localPath != null && File(localPath).exists()) {
-                    Uri.fromFile(File(localPath))
-                } else {
-                    Uri.parse(innerTube.resolveAudioStreamUrl(song.videoId, targetBitrate))
-                }
-
-                val metadata = MediaMetadata.Builder()
-                    .setTitle(song.title)
-                    .setArtist(song.artist)
-                    .setArtworkUri(
-                        if (song.thumbnailUrl.isNotBlank()) {
-                            Uri.parse(Formatters.thumbnailUrlFor(song.thumbnailUrl, 512))
-                        } else {
-                            null
-                        }
-                    )
-                    .build()
-
-                val mediaItem = MediaItem.Builder()
-                    .setMediaId(song.videoId)
-                    .setUri(uri)
-                    .setMediaMetadata(metadata)
-                    .build()
+                val mediaItem = resolveMediaItem(song)
 
                 if (useFade) mc.volume = 0f
                 // Use the MediaItem's built-in startPosition so the restored position still
@@ -1478,6 +1626,7 @@ class MainViewModel(application: Application) : AndroidViewModel(application) {
                 beginPlaySession(song)
                 growRadioQueueIfNeeded()
                 saveQueueSnapshot(force = true)
+                scheduleNextPrefetch()
             } catch (e: CancellationException) {
                 throw e
             } catch (e: Exception) {
@@ -1514,7 +1663,7 @@ class MainViewModel(application: Application) : AndroidViewModel(application) {
      */
     private fun finalizeActivePlay(completed: Boolean = false, skipped: Boolean = false) {
         val active = activePlay ?: return
-        val position = currentPositionMs().coerceAtLeast(0L)
+        val playerPosition = currentPositionMs().coerceAtLeast(0L)
         // Duration belongs to the song being closed; the player state may already hold
         // the next song during a fast transition.
         val duration = if (active.song.durationSec > 0L) {
@@ -1522,6 +1671,9 @@ class MainViewModel(application: Application) : AndroidViewModel(application) {
         } else {
             _playerState.value.durationMs
         }
+        // On an automatic transition the player already points at the next item, so
+        // use the finished song's duration to account for the last listening chunk.
+        val position = if (completed && active.song.durationSec > 0L) duration else playerPosition
         val delta = (position - active.reportedMs).coerceAtLeast(0L)
         val reachedEnd = completed || (duration > 0L && position >= (duration * 0.85).toLong())
         val skipCutoff = maxOf(SKIP_MIN_MS, (duration * SKIP_RATIO).toLong())
@@ -1624,11 +1776,14 @@ class MainViewModel(application: Application) : AndroidViewModel(application) {
 
     /** Enables or disables shuffle mode. */
     fun toggleShuffle() {
+        invalidateQueuedNext()
         _playerState.update { it.copy(shuffleEnabled = !it.shuffleEnabled) }
+        scheduleNextPrefetch()
     }
 
     /** Cycles the repeat mode: `OFF -> ALL -> ONE`. */
     fun cycleRepeatMode() {
+        invalidateQueuedNext()
         _playerState.update {
             val next = when (it.repeatOption) {
                 RepeatOption.OFF -> RepeatOption.ALL
@@ -1637,12 +1792,15 @@ class MainViewModel(application: Application) : AndroidViewModel(application) {
             }
             it.copy(repeatOption = next)
         }
+        scheduleNextPrefetch()
     }
 
     /** Changes the track transition mode and saves it to preferences. */
     fun setTransitionMode(mode: TransitionMode) {
+        invalidateQueuedNext()
         prefs.transitionMode = mode
         _playerState.update { it.copy(transitionMode = mode) }
+        scheduleNextPrefetch()
     }
 
     /** Changes the audio quality target and saves it to preferences. */
@@ -2102,6 +2260,9 @@ class MainViewModel(application: Application) : AndroidViewModel(application) {
         /** Favorite artist limit from onboarding. */
         const val MAX_FAVORITE_ARTISTS = 5
 
+        /** How early the next queue entry is queued for gapless playback. */
+        const val NEXT_PREFETCH_BEFORE_END_MS = 20_000L
+
         /** Minimum duration before a track change counts as a skip. */
         const val SKIP_MIN_MS = 30_000L
 
@@ -2113,6 +2274,7 @@ class MainViewModel(application: Application) : AndroidViewModel(application) {
         finalizeActivePlay()
         saveQueueSnapshot(force = true)
         playJob?.cancel()
+        nextPrefetchJob?.cancel()
         sleepJob?.cancel()
         controller?.removeListener(playerListener)
         controllerFuture?.let { MediaController.releaseFuture(it) }

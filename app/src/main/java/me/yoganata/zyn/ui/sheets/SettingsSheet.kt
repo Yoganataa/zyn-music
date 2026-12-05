@@ -399,6 +399,12 @@ fun SettingsScreen(
                         subtitle = stringResource(R.string.settings_transition_subtitle)
                     ) {
                         OptionPill(
+                            label = stringResource(R.string.transition_gapless),
+                            selected = state.transitionMode == TransitionMode.GAPLESS,
+                            onClick = { onSelectTransition(TransitionMode.GAPLESS) },
+                            modifier = Modifier.weight(1f)
+                        )
+                        OptionPill(
                             label = stringResource(R.string.transition_fade),
                             selected = state.transitionMode == TransitionMode.FADE,
                             onClick = { onSelectTransition(TransitionMode.FADE) },

@@ -7,13 +7,20 @@ import org.json.JSONArray
 import java.util.Locale
 
 /**
- * Audio transition mode when switching tracks.
+ * How playback moves from one queue entry to the next.
  */
 enum class TransitionMode {
-    /** Fades volume down and up over ~1.5 seconds (one ExoPlayer, RAM friendly). */
+    /**
+     * Queues the next track in ExoPlayer shortly before the current one ends,
+     * so automatic track changes have no silence between them. Manual skips
+     * stay instant. Still one ExoPlayer, so RAM stays low.
+     */
+    GAPLESS,
+
+    /** Fades volume down and up over ~1.5 seconds around a manual switch. */
     FADE,
 
-    /** Direct transition with no pause or volume change. */
+    /** Direct switch with no volume ramp. */
     DIRECT
 }
 
@@ -103,11 +110,11 @@ class AppPreferences(context: Context) {
         }.getOrDefault(CoverQuality.MEDIUM)
         set(value) = prefs.edit().putString(KEY_COVER_QUALITY, value.name).apply()
 
-    /** Active track transition mode (default: [TransitionMode.FADE]). */
+    /** Active track transition mode (default: [TransitionMode.GAPLESS]). */
     var transitionMode: TransitionMode
         get() = runCatching {
-            TransitionMode.valueOf(prefs.getString(KEY_TRANSITION, TransitionMode.FADE.name)!!)
-        }.getOrDefault(TransitionMode.FADE)
+            TransitionMode.valueOf(prefs.getString(KEY_TRANSITION, TransitionMode.GAPLESS.name)!!)
+        }.getOrDefault(TransitionMode.GAPLESS)
         set(value) = prefs.edit().putString(KEY_TRANSITION, value.name).apply()
 
     /** Streaming bitrate target (default: [AudioQuality.NORMAL]). */
