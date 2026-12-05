@@ -1,0 +1,60 @@
+name: Bug report
+description: Report a display, playback, or download problem.
+labels: [bug]
+body:
+  - type: markdown
+    attributes:
+      value: |
+        Thanks for reporting. Do not include personal data, tokens, or APK files.
+        For security issues, use the Security tab instead of an issue.
+
+  - type: input
+    id: version
+    attributes:
+      label: Zyn version
+      description: Shown in Settings → About.
+      placeholder: 0.1.0
+    validations:
+      required: true
+
+  - type: input
+    id: device
+    attributes:
+      label: Device and Android version
+      placeholder: Redmi 4A, Android 7.1.2
+    validations:
+      required: true
+
+  - type: textarea
+    id: steps
+    attributes:
+      label: Steps to reproduce
+      placeholder: |
+        1. Open Home
+        2. Tap a song ...
+        3. ...
+    validations:
+      required: true
+
+  - type: textarea
+    id: expected
+    attributes:
+      label: Expected result
+    validations:
+      required: true
+
+  - type: textarea
+    id: actual
+    attributes:
+      label: Actual result
+    validations:
+      required: true
+
+  - type: textarea
+    id: logs
+    attributes:
+      label: Logs or screenshots
+      description: Paste a short logcat excerpt if available. Remove sensitive data.
+      render: text
+    validations:
+      required: false

@@ -1,0 +1,277 @@
+package me.yoganata.zyn.data.remote
+
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.withContext
+import me.yoganata.zyn.data.model.HomeChip
+import me.yoganata.zyn.data.model.Lyrics
+import me.yoganata.zyn.data.model.Song
+import me.yoganata.zyn.util.LrcParser
+import okhttp3.MediaType.Companion.toMediaType
+import okhttp3.OkHttpClient
+import okhttp3.Request
+import okhttp3.RequestBody.Companion.toRequestBody
+import org.json.JSONObject
+import java.net.URLEncoder
+import java.util.concurrent.TimeUnit
+
+/**
+ * One page of the YouTube Music radio queue plus the next-page token.
+ */
+data class RadioPage(
+    val songs: List<Song>,
+    val continuation: String?
+)
+
+/** One Home response: quick-pick songs and mood/genre chips. */
+data class HomeFeed(
+    val songs: List<Song>,
+    val chips: List<HomeChip>
+)
+
+/**
+ * Lightweight InnerTube (`youtubei/v1`) client with no login and no JavaScript engine.
+ * It uses `OkHttp` and Android's built-in `org.json` to keep APK size and RAM use minimal.
+ *
+ * Audio streaming uses the VISIONOS client: it returns direct audio URLs in
+ * `streamingData.adaptiveFormats` without `signatureCipher` or a PO token.
+ */
+class InnerTubeClient {
+
+    private val client = OkHttpClient.Builder()
+        .connectTimeout(15, TimeUnit.SECONDS)
+        .readTimeout(20, TimeUnit.SECONDS)
+        .build()
+
+    private val jsonMediaType = "application/json; charset=utf-8".toMediaType()
+
+    /** Visitor ID for the VISIONOS client, reused until YouTube requests a new session. */
+    @Volatile
+    private var visitorData: String? = null
+
+    /**
+     * Fetches Quick Picks songs and mood chips from YouTube Music Home without login.
+     */
+    suspend fun fetchHome(): HomeFeed = withContext(Dispatchers.IO) {
+        val body = JSONObject().apply {
+            put("context", webRemixContext())
+            put("browseId", "FEmusic_home")
+        }
+        val responseJson = postInnerTube(HOME_BROWSE_URL, body)
+        HomeFeed(
+            songs = InnerTubeParser.parseSongsFromJsonTree(responseJson).distinctBy { it.videoId },
+            chips = InnerTubeParser.parseHomeChips(responseJson)
+        )
+    }
+
+    /**
+     * Fetches the Quick Picks song list from YouTube Music Home without login.
+     */
+    suspend fun fetchHomeQuickPicks(): List<Song> = fetchHome().songs
+
+    /**
+     * Loads a mood/genre feed using the Home chip's `browseEndpoint.params`.
+     * If the chip has no params (a local curated chip), the result is empty and
+     * the caller can use [searchSongs] as a fallback.
+     */
+    suspend fun fetchHomeChipFeed(chip: HomeChip): List<Song> = withContext(Dispatchers.IO) {
+        val params = chip.params?.takeIf { it.isNotBlank() } ?: return@withContext emptyList()
+        val body = JSONObject().apply {
+            put("context", webRemixContext())
+            put("browseId", chip.browseId ?: "FEmusic_home")
+            put("params", params)
+        }
+        val responseJson = postInnerTube(HOME_BROWSE_URL, body)
+        InnerTubeParser.parseSongsFromJsonTree(responseJson).distinctBy { it.videoId }
+    }
+
+    /**
+     * Fetches a radio queue (about 50 songs) seeded by [seedVideoId].
+     * The Explore tab uses it to append songs when the user reaches the end of the list.
+     */
+    suspend fun fetchRadioSongs(seedVideoId: String): RadioPage = withContext(Dispatchers.IO) {
+        val body = JSONObject().apply {
+            put("context", webRemixContext())
+            put("videoId", seedVideoId)
+            put("playlistId", "RDAMVM$seedVideoId")
+        }
+        val responseJson = postInnerTube("https://music.youtube.com/youtubei/v1/next?prettyPrint=false", body)
+        RadioPage(
+            songs = InnerTubeParser.parsePlaylistPanelSongs(responseJson),
+            continuation = InnerTubeParser.parseRadioContinuationToken(responseJson)
+        )
+    }
+
+    /** Continues the radio queue from the previous page's [continuation]. */
+    suspend fun fetchRadioContinuation(continuation: String): RadioPage = withContext(Dispatchers.IO) {
+        val body = JSONObject().apply {
+            put("context", webRemixContext())
+            put("continuation", continuation)
+        }
+        val responseJson = postInnerTube("https://music.youtube.com/youtubei/v1/next?prettyPrint=false", body)
+        RadioPage(
+            songs = InnerTubeParser.parsePlaylistPanelSongs(responseJson),
+            continuation = InnerTubeParser.parseRadioContinuationToken(responseJson)
+        )
+    }
+
+    /**
+     * Searches YouTube Music with the [query] keyword.
+     */
+    suspend fun searchSongs(query: String): List<Song> = withContext(Dispatchers.IO) {
+        if (query.isBlank()) return@withContext emptyList()
+        val body = JSONObject().apply {
+            put("context", webRemixContext())
+            put("query", query)
+            put("params", "EgWKAQIIAWoKEAMQBBAJEAoQBQ%3D%3D")
+        }
+        val responseJson = postInnerTube("https://music.youtube.com/youtubei/v1/search?prettyPrint=false", body)
+        InnerTubeParser.parseSongsFromJsonTree(responseJson).distinctBy { it.videoId }
+    }
+
+    /**
+     * Fetches an audio stream URL close to [targetBitrateBps].
+     *
+     * The VISIONOS client returns a direct `url` in `streamingData.adaptiveFormats`,
+     * so there is no need to decipher `signatureCipher` or create a PO token.
+     */
+    suspend fun resolveAudioStreamUrl(videoId: String, targetBitrateBps: Int = 128_000): String =
+        withContext(Dispatchers.IO) {
+            var visitor = ensureVisionOsVisitorData()
+            var responseJson = postVisionOsPlayer(videoId, visitor)
+            var streamUrl = InnerTubeParser.selectPreferredAudioUrl(responseJson, targetBitrateBps)
+
+            if (streamUrl == null) {
+                // The visitor may expire; mint a new session and retry once.
+                visitorData = null
+                visitor = ensureVisionOsVisitorData()
+                responseJson = postVisionOsPlayer(videoId, visitor)
+                streamUrl = InnerTubeParser.selectPreferredAudioUrl(responseJson, targetBitrateBps)
+            }
+
+            streamUrl ?: error("No audio stream found for: $videoId")
+        }
+
+    /**
+     * Fetches plain and synchronized lyrics on demand from LRCLIB.
+     *
+     * `plainLyrics` is the fallback when the song has no timing, while
+     * `syncedLyrics` is parsed into karaoke lines.
+     */
+    suspend fun fetchLyrics(title: String, artist: String): Lyrics? = withContext(Dispatchers.IO) {
+        val cleanTitle = URLEncoder.encode(title, "UTF-8")
+        val cleanArtist = URLEncoder.encode(artist, "UTF-8")
+        val url = "https://lrclib.net/api/get?track_name=$cleanTitle&artist_name=$cleanArtist"
+        val request = Request.Builder()
+            .url(url)
+            .header("User-Agent", "ZynAndroid/1.0")
+            .build()
+        client.newCall(request).execute().use { resp ->
+            if (!resp.isSuccessful) return@withContext null
+            val raw = resp.body.string()
+            val payload = JSONObject(raw)
+            val plain = payload.optString("plainLyrics").takeIf { it.isNotBlank() }
+            val syncedLines = payload.optString("syncedLyrics")
+                .takeIf { it.isNotBlank() }
+                ?.let(LrcParser::parse)
+                .orEmpty()
+            val plainText = plain
+                ?: syncedLines.joinToString("\n") { it.text }.takeIf { it.isNotBlank() }
+            if (plainText == null) {
+                null
+            } else {
+                Lyrics(plain = plainText, lines = syncedLines)
+            }
+        }
+    }
+
+    private fun postVisionOsPlayer(videoId: String, visitor: String?): JSONObject {
+        val body = JSONObject().apply {
+            put("context", visionOsContext(visitor))
+            put("videoId", videoId)
+            put("contentCheckOk", true)
+            put("racyCheckOk", true)
+        }
+        return postInnerTube(VISIONOS_PLAYER_URL, body, visionOsHeaders(visitor))
+    }
+
+    private fun ensureVisionOsVisitorData(): String? {
+        visitorData?.let { return it }
+        val body = JSONObject().apply {
+            put("context", visionOsContext(null))
+        }
+        val responseJson = postInnerTube(VISIONOS_VISITOR_URL, body, visionOsHeaders(null))
+        val minted = responseJson.optJSONObject("responseContext")
+            ?.optString("visitorData")
+            ?.takeIf { it.isNotBlank() }
+        if (minted != null) visitorData = minted
+        return minted
+    }
+
+    private fun postInnerTube(
+        url: String,
+        payload: JSONObject,
+        headers: Map<String, String> = emptyMap()
+    ): JSONObject {
+        val builder = Request.Builder()
+            .url(url)
+            .post(payload.toString().toRequestBody(jsonMediaType))
+            .header("User-Agent", DEFAULT_USER_AGENT)
+            .header("Origin", "https://music.youtube.com")
+            .header("Referer", "https://music.youtube.com/")
+        headers.forEach { (name, value) -> builder.header(name, value) }
+
+        val request = builder.build()
+        client.newCall(request).execute().use { resp ->
+            if (!resp.isSuccessful) error("InnerTube HTTP ${resp.code}")
+            return JSONObject(resp.body.string())
+        }
+    }
+
+    private fun webRemixContext(): JSONObject = JSONObject().apply {
+        put("client", JSONObject().apply {
+            put("clientName", "WEB_REMIX")
+            put("clientVersion", "1.20241127.01.00")
+            put("hl", "id")
+            put("gl", "ID")
+        })
+    }
+
+    private fun visionOsContext(visitor: String?): JSONObject = JSONObject().apply {
+        put("client", JSONObject().apply {
+            put("clientName", "VISIONOS")
+            put("clientVersion", "1.04")
+            put("osName", "visionOS")
+            put("osVersion", "26.6.0.23O770")
+            put("deviceMake", "Apple")
+            put("deviceModel", "RealityDevice17,1")
+            put("platform", "MOBILE")
+            put("clientScreen", "WATCH")
+            put("hl", "id")
+            put("gl", "ID")
+            if (!visitor.isNullOrBlank()) put("visitorData", visitor)
+        })
+    }
+
+    private fun visionOsHeaders(visitor: String?): Map<String, String> = buildMap {
+        put("User-Agent", VISIONOS_USER_AGENT)
+        put("Origin", "https://www.youtube.com")
+        put("Referer", "https://www.youtube.com/")
+        put("X-YouTube-Client-Name", "101")
+        put("X-YouTube-Client-Version", "1.04")
+        put("X-Goog-Api-Format-Version", "2")
+        if (!visitor.isNullOrBlank()) put("X-Goog-Visitor-Id", visitor)
+    }
+
+    companion object {
+        private const val HOME_BROWSE_URL =
+            "https://music.youtube.com/youtubei/v1/browse?prettyPrint=false"
+        private const val DEFAULT_USER_AGENT =
+            "Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 Chrome/128.0.0.0 Safari/537.36"
+        private const val VISIONOS_USER_AGENT =
+            "com.google.visionos.youtube/1.04(RealityDevice17,1; U; CPU visionOS 26_6_0 like Mac OS X; US)"
+        private const val VISIONOS_PLAYER_URL =
+            "https://www.youtube.com/youtubei/v1/player?prettyPrint=false"
+        private const val VISIONOS_VISITOR_URL =
+            "https://www.youtube.com/youtubei/v1/visitor_id?prettyPrint=false"
+    }
+}

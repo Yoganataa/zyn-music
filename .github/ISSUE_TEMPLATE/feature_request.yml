@@ -1,0 +1,38 @@
+name: Feature request
+description: Suggest a feature or experience improvement.
+labels: [enhancement]
+body:
+  - type: markdown
+    attributes:
+      value: |
+        Zyn targets 2–3 GB RAM devices. Please describe the expected impact on
+        memory, battery, and APK size when you can.
+
+  - type: textarea
+    id: problem
+    attributes:
+      label: Problem to solve
+    validations:
+      required: true
+
+  - type: textarea
+    id: solution
+    attributes:
+      label: Proposed solution
+    validations:
+      required: true
+
+  - type: textarea
+    id: alternatives
+    attributes:
+      label: Alternatives considered
+    validations:
+      required: false
+
+  - type: textarea
+    id: impact
+    attributes:
+      label: Performance impact
+      placeholder: Estimated extra RAM, APK size, or network cost.
+    validations:
+      required: false

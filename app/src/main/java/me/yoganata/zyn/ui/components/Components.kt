@@ -1,0 +1,396 @@
+package me.yoganata.zyn.ui.components
+
+import androidx.compose.foundation.Canvas
+import androidx.compose.foundation.background
+import androidx.compose.foundation.clickable
+import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.Spacer
+import androidx.compose.foundation.layout.fillMaxSize
+import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.size
+import androidx.compose.foundation.layout.width
+import androidx.compose.foundation.shape.CircleShape
+import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.automirrored.filled.PlaylistAdd
+import androidx.compose.material.icons.automirrored.filled.QueueMusic
+import androidx.compose.material.icons.filled.Check
+import androidx.compose.material.icons.filled.Download
+import androidx.compose.material.icons.filled.Favorite
+import androidx.compose.material.icons.filled.FavoriteBorder
+import androidx.compose.material.icons.filled.MoreVert
+import androidx.compose.material.icons.filled.MusicNote
+import androidx.compose.material.icons.filled.PersonOff
+import androidx.compose.material.icons.filled.PlayArrow
+import androidx.compose.material.icons.filled.SkipNext
+import androidx.compose.material.icons.filled.ThumbDown
+import androidx.compose.material3.CircularProgressIndicator
+import androidx.compose.material3.DropdownMenu
+import androidx.compose.material3.DropdownMenuItem
+import androidx.compose.material3.Icon
+import androidx.compose.material3.IconButton
+import androidx.compose.material3.MaterialTheme
+import androidx.compose.material3.Text
+import androidx.compose.runtime.Composable
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.remember
+import androidx.compose.runtime.setValue
+import androidx.compose.ui.Alignment
+import androidx.compose.ui.Modifier
+import androidx.compose.ui.draw.clip
+import androidx.compose.ui.geometry.Offset
+import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.Path
+import androidx.compose.ui.graphics.StrokeCap
+import androidx.compose.ui.graphics.StrokeJoin
+import androidx.compose.ui.graphics.drawscope.Stroke
+import androidx.compose.ui.layout.ContentScale
+import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.platform.LocalDensity
+import androidx.compose.ui.res.stringResource
+import androidx.compose.ui.text.style.TextAlign
+import androidx.compose.ui.text.style.TextOverflow
+import androidx.compose.ui.unit.Dp
+import androidx.compose.ui.unit.dp
+import coil3.compose.AsyncImage
+import coil3.request.ImageRequest
+import coil3.request.crossfade
+import me.yoganata.zyn.R
+import me.yoganata.zyn.data.model.Song
+import me.yoganata.zyn.ui.theme.LocalCoverQuality
+import me.yoganata.zyn.ui.theme.LocalLiteMode
+import me.yoganata.zyn.ui.theme.AppColors
+import me.yoganata.zyn.util.Formatters
+import kotlin.math.roundToInt
+
+/**
+ * **Zyn** logo from the design: an accent circle with a dark Z.
+ * Drawn with Canvas so it adds no bitmap asset.
+ */
+@Composable
+fun BrandLogo(modifier: Modifier = Modifier, size: Dp = 30.dp) {
+    Canvas(modifier = modifier.size(size)) {
+        drawCircle(color = AppColors.Primary)
+        val w = this.size.width
+        val h = this.size.height
+        val path = Path().apply {
+            moveTo(w * 0.32f, h * 0.33f)
+            lineTo(w * 0.68f, h * 0.33f)
+            lineTo(w * 0.32f, h * 0.67f)
+            lineTo(w * 0.68f, h * 0.67f)
+        }
+        drawPath(
+            path = path,
+            color = AppColors.OnPrimary,
+            style = Stroke(
+                width = 2.6.dp.toPx(),
+                cap = StrokeCap.Round,
+                join = StrokeJoin.Round
+            )
+        )
+    }
+}
+
+/**
+ * Thumbnail optimized for low-RAM devices.
+ *
+ * Decode size follows [LocalCoverQuality] and is capped again when
+ * [LocalLiteMode] is active. `crossfade` is always off so scrolling does not
+ * trigger extra animations.
+ */
+@Composable
+fun SongThumbnail(
+    url: String,
+    size: Dp,
+    decodeSizePx: Int? = null,
+    cornerRadius: Dp = 10.dp
+) {
+    val context = LocalContext.current
+    val coverQuality = LocalCoverQuality.current
+    val liteMode = LocalLiteMode.current
+    val targetSizePx = decodeSizePx ?: with(LocalDensity.current) {
+        val requested = size.toPx().roundToInt()
+        val cap = if (liteMode) minOf(coverQuality.maxDecodePx, 160) else coverQuality.maxDecodePx
+        requested.coerceIn(64, cap)
+    }
+    val request = remember(url, targetSizePx) {
+        ImageRequest.Builder(context)
+            .data(url)
+            .size(targetSizePx, targetSizePx)
+            .crossfade(false)
+            .build()
+    }
+    AsyncImage(
+        model = request,
+        contentDescription = null,
+        contentScale = ContentScale.Crop,
+        modifier = Modifier
+            .size(size)
+            .clip(RoundedCornerShape(cornerRadius))
+            .background(MaterialTheme.colorScheme.surfaceVariant)
+    )
+}
+
+/**
+ * Capsule chip for tabs, moods, and settings choices.
+ */
+@Composable
+fun FilterPill(
+    label: String,
+    selected: Boolean,
+    onClick: () -> Unit,
+    modifier: Modifier = Modifier
+) {
+    Text(
+        text = label,
+        style = MaterialTheme.typography.labelMedium,
+        maxLines = 1,
+        color = if (selected) MaterialTheme.colorScheme.onPrimary else MaterialTheme.colorScheme.onSurfaceVariant,
+        modifier = modifier
+            .clip(RoundedCornerShape(50))
+            .background(
+                if (selected) MaterialTheme.colorScheme.primary
+                else MaterialTheme.colorScheme.surfaceVariant
+            )
+            .clickable(onClick = onClick)
+            .padding(horizontal = 16.dp, vertical = 9.dp)
+    )
+}
+
+/**
+ * Standard song row with queue, playlist, and offline actions.
+ */
+@Composable
+fun SongRow(
+    song: Song,
+    isCurrent: Boolean,
+    isFavorite: Boolean,
+    isOffline: Boolean,
+    onPlayClick: () -> Unit,
+    onFavoriteClick: () -> Unit,
+    onOfflineClick: () -> Unit,
+    onAddPlaylistClick: () -> Unit,
+    onPlayNextClick: (() -> Unit)? = null,
+    onAddToQueueClick: (() -> Unit)? = null,
+    onDislikeClick: (() -> Unit)? = null,
+    onHideArtistClick: (() -> Unit)? = null,
+    downloadProgress: Float? = null
+) {
+    var showMenu by remember { mutableStateOf(false) }
+    Row(
+        modifier = Modifier
+            .fillMaxWidth()
+            .clip(RoundedCornerShape(16.dp))
+            .clickable(onClick = onPlayClick)
+            .background(
+                if (isCurrent) MaterialTheme.colorScheme.surfaceVariant
+                else MaterialTheme.colorScheme.background
+            )
+            .padding(horizontal = 12.dp, vertical = 7.dp),
+        verticalAlignment = Alignment.CenterVertically
+    ) {
+        SongThumbnail(url = song.thumbnailUrl, size = 46.dp)
+        Spacer(Modifier.width(12.dp))
+        Column(modifier = Modifier.weight(1f)) {
+            Text(
+                text = song.title,
+                style = MaterialTheme.typography.bodyLarge,
+                color = if (isCurrent) MaterialTheme.colorScheme.primary
+                else MaterialTheme.colorScheme.onBackground,
+                maxLines = 1,
+                overflow = TextOverflow.Ellipsis
+            )
+            Text(
+                text = if (song.durationSec > 0) {
+                    "${song.artist} · ${Formatters.formatSeconds(song.durationSec)}"
+                } else {
+                    song.artist
+                },
+                style = MaterialTheme.typography.bodySmall,
+                color = MaterialTheme.colorScheme.onSurfaceVariant,
+                maxLines = 1,
+                overflow = TextOverflow.Ellipsis
+            )
+        }
+        IconButton(onClick = onFavoriteClick, modifier = Modifier.size(38.dp)) {
+            Icon(
+                imageVector = if (isFavorite) Icons.Default.Favorite else Icons.Default.FavoriteBorder,
+                contentDescription = stringResource(R.string.content_favorite),
+                tint = if (isFavorite) MaterialTheme.colorScheme.primary
+                else MaterialTheme.colorScheme.onSurfaceVariant,
+                modifier = Modifier.size(19.dp)
+            )
+        }
+        Box {
+            if (downloadProgress != null) {
+                Box(
+                    modifier = Modifier
+                        .size(38.dp)
+                        .clip(CircleShape),
+                    contentAlignment = Alignment.Center
+                ) {
+                    CircularProgressIndicator(
+                        progress = { downloadProgress.coerceIn(0f, 1f) },
+                        modifier = Modifier.size(18.dp),
+                        strokeWidth = 2.dp,
+                        color = MaterialTheme.colorScheme.primary
+                    )
+                }
+            } else {
+                IconButton(onClick = { showMenu = true }, modifier = Modifier.size(38.dp)) {
+                    Icon(
+                        imageVector = Icons.Default.MoreVert,
+                        contentDescription = stringResource(R.string.content_more),
+                        tint = MaterialTheme.colorScheme.onSurfaceVariant,
+                        modifier = Modifier.size(20.dp)
+                    )
+                }
+            }
+            DropdownMenu(
+                expanded = showMenu,
+                onDismissRequest = { showMenu = false },
+                containerColor = MaterialTheme.colorScheme.surfaceVariant
+            ) {
+                if (onPlayNextClick != null) {
+                    DropdownMenuItem(
+                        text = { Text(stringResource(R.string.queue_play_next)) },
+                        leadingIcon = { Icon(Icons.Default.SkipNext, contentDescription = null) },
+                        onClick = {
+                            showMenu = false
+                            onPlayNextClick()
+                        }
+                    )
+                }
+                if (onAddToQueueClick != null) {
+                    DropdownMenuItem(
+                        text = { Text(stringResource(R.string.queue_add)) },
+                        leadingIcon = { Icon(Icons.AutoMirrored.Filled.QueueMusic, contentDescription = null) },
+                        onClick = {
+                            showMenu = false
+                            onAddToQueueClick()
+                        }
+                    )
+                }
+                DropdownMenuItem(
+                    text = { Text(stringResource(R.string.content_add_playlist)) },
+                    leadingIcon = { Icon(Icons.AutoMirrored.Filled.PlaylistAdd, contentDescription = null) },
+                    onClick = {
+                        showMenu = false
+                        onAddPlaylistClick()
+                    }
+                )
+                DropdownMenuItem(
+                    text = {
+                        Text(
+                            stringResource(
+                                if (isOffline) R.string.offline_remove else R.string.content_download_offline
+                            )
+                        )
+                    },
+                    leadingIcon = {
+                        Icon(
+                            imageVector = if (isOffline) Icons.Default.Check else Icons.Default.Download,
+                            contentDescription = null
+                        )
+                    },
+                    onClick = {
+                        showMenu = false
+                        onOfflineClick()
+                    }
+                )
+                if (onDislikeClick != null) {
+                    DropdownMenuItem(
+                        text = { Text(stringResource(R.string.personal_dislike_song)) },
+                        leadingIcon = { Icon(Icons.Default.ThumbDown, contentDescription = null) },
+                        onClick = {
+                            showMenu = false
+                            onDislikeClick()
+                        }
+                    )
+                }
+                if (onHideArtistClick != null) {
+                    DropdownMenuItem(
+                        text = { Text(stringResource(R.string.personal_dislike_artist)) },
+                        leadingIcon = { Icon(Icons.Default.PersonOff, contentDescription = null) },
+                        onClick = {
+                            showMenu = false
+                            onHideArtistClick()
+                        }
+                    )
+                }
+            }
+        }
+    }
+}
+
+/** Section header with an optional action on the right, for example "All". */
+@Composable
+fun SectionHeader(
+    title: String,
+    modifier: Modifier = Modifier,
+    actionLabel: String? = null,
+    onAction: (() -> Unit)? = null
+) {
+    Row(
+        modifier = modifier.fillMaxWidth(),
+        horizontalArrangement = Arrangement.SpaceBetween,
+        verticalAlignment = Alignment.CenterVertically
+    ) {
+        Text(
+            text = title,
+            style = MaterialTheme.typography.titleLarge,
+            color = MaterialTheme.colorScheme.onBackground
+        )
+        if (actionLabel != null && onAction != null) {
+            Text(
+                text = actionLabel,
+                style = MaterialTheme.typography.labelMedium,
+                color = MaterialTheme.colorScheme.primary,
+                modifier = Modifier
+                    .clip(RoundedCornerShape(50))
+                    .clickable(onClick = onAction)
+                    .padding(horizontal = 8.dp, vertical = 6.dp)
+            )
+        }
+    }
+}
+
+/** Centered empty state for a list without items. */
+@Composable
+fun SectionEmptyState(message: String) {
+    Column(
+        modifier = Modifier
+            .fillMaxSize()
+            .padding(32.dp),
+        horizontalAlignment = Alignment.CenterHorizontally,
+        verticalArrangement = Arrangement.Center
+    ) {
+        Box(
+            modifier = Modifier
+                .size(64.dp)
+                .clip(CircleShape)
+                .background(MaterialTheme.colorScheme.surfaceVariant),
+            contentAlignment = Alignment.Center
+        ) {
+            Icon(
+                imageVector = Icons.Default.MusicNote,
+                contentDescription = null,
+                tint = MaterialTheme.colorScheme.onSurfaceVariant,
+                modifier = Modifier.size(28.dp)
+            )
+        }
+        Spacer(Modifier.height(14.dp))
+        Text(
+            text = message,
+            style = MaterialTheme.typography.bodyMedium,
+            color = MaterialTheme.colorScheme.onSurfaceVariant,
+            textAlign = TextAlign.Center
+        )
+    }
+}

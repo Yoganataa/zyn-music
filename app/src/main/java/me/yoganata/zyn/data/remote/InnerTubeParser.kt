@@ -1,0 +1,304 @@
+package me.yoganata.zyn.data.remote
+
+import me.yoganata.zyn.data.model.HomeChip
+import me.yoganata.zyn.data.model.Song
+import me.yoganata.zyn.util.Formatters
+import org.json.JSONArray
+import org.json.JSONObject
+import kotlin.math.abs
+
+/**
+ * Pure `org.json` parser for YouTube Music InnerTube responses.
+ * It is separate from the network layer so it can be tested with JVM unit tests without Android runtime.
+ */
+object InnerTubeParser {
+
+    /**
+     * Audio stream candidate extracted from `streamingData.adaptiveFormats`.
+     */
+    data class AudioCandidate(
+        val url: String,
+        val bitrate: Int,
+        val isOpus: Boolean
+    )
+
+    /**
+     * Walks the `search` or `browse` response JSON tree to extract a [Song] list.
+     */
+    fun parseSongsFromJsonTree(node: Any?, out: MutableList<Song> = mutableListOf()): List<Song> {
+        when (node) {
+            is JSONObject -> {
+                if (node.has("musicResponsiveListItemRenderer")) {
+                    parseListItem(node.getJSONObject("musicResponsiveListItemRenderer"))?.let { out.add(it) }
+                } else {
+                    val keys = node.keys()
+                    while (keys.hasNext()) {
+                        parseSongsFromJsonTree(node.opt(keys.next()), out)
+                    }
+                }
+            }
+            is JSONArray -> {
+                for (i in 0 until node.length()) {
+                    parseSongsFromJsonTree(node.opt(i), out)
+                }
+            }
+        }
+        return out
+    }
+
+    /**
+     * Reads mood/genre chips (`chipCloudChipRenderer`) from the Home response.
+     * Each chip carries `browseEndpoint.params`, used to load a specific mood
+     * feed such as "Chill" or "Focus".
+     */
+    fun parseHomeChips(node: Any?): List<HomeChip> {
+        val out = mutableListOf<HomeChip>()
+        collectHomeChips(node, out)
+        return out
+            .filter { it.label.isNotBlank() }
+            .distinctBy { "${it.label}|${it.params.orEmpty()}" }
+            .take(12)
+    }
+
+    private fun collectHomeChips(node: Any?, out: MutableList<HomeChip>) {
+        when (node) {
+            is JSONObject -> {
+                if (node.has("chipCloudChipRenderer")) {
+                    parseChip(node.getJSONObject("chipCloudChipRenderer"))?.let { out.add(it) }
+                } else {
+                    val keys = node.keys()
+                    while (keys.hasNext()) {
+                        collectHomeChips(node.opt(keys.next()), out)
+                    }
+                }
+            }
+            is JSONArray -> {
+                for (i in 0 until node.length()) {
+                    collectHomeChips(node.opt(i), out)
+                }
+            }
+        }
+    }
+
+    private fun parseChip(chip: JSONObject): HomeChip? {
+        val label = chip.optJSONObject("text")
+            ?.optJSONArray("runs")
+            ?.optJSONObject(0)
+            ?.optString("text")
+            ?.takeIf { it.isNotBlank() }
+            ?: return null
+        val endpoint = chip.optJSONObject("navigationEndpoint")
+            ?.optJSONObject("browseEndpoint")
+        val params = endpoint?.optString("params")?.takeIf { it.isNotBlank() }
+        val browseId = endpoint?.optString("browseId")?.takeIf { it.isNotBlank() }
+        return HomeChip(
+            id = params ?: label,
+            label = label,
+            browseId = browseId,
+            params = params
+        )
+    }
+
+    /**
+     * Walks the `next` (radio/queue) response to extract
+     * `playlistPanelVideoRenderer` entries into a [Song] list.
+     */
+    fun parsePlaylistPanelSongs(node: Any?): List<Song> {
+        val out = mutableListOf<Song>()
+        collectPlaylistPanelSongs(node, out)
+        return out.distinctBy { it.videoId }
+    }
+
+    private fun collectPlaylistPanelSongs(node: Any?, out: MutableList<Song>) {
+        when (node) {
+            is JSONObject -> {
+                if (node.has("playlistPanelVideoRenderer")) {
+                    parsePlaylistPanelItem(node.getJSONObject("playlistPanelVideoRenderer"))?.let { out.add(it) }
+                } else {
+                    val keys = node.keys()
+                    while (keys.hasNext()) {
+                        collectPlaylistPanelSongs(node.opt(keys.next()), out)
+                    }
+                }
+            }
+            is JSONArray -> {
+                for (i in 0 until node.length()) {
+                    collectPlaylistPanelSongs(node.opt(i), out)
+                }
+            }
+        }
+    }
+
+    /**
+     * Reads the next radio page token (`nextRadioContinuationData`) from the
+     * `next` response, both for the first page and continuation pages.
+     */
+    fun parseRadioContinuationToken(node: Any?): String? {
+        when (node) {
+            is JSONObject -> {
+                node.optJSONObject("nextRadioContinuationData")?.let {
+                    return it.optString("continuation").takeIf { token -> token.isNotBlank() }
+                }
+                val keys = node.keys()
+                while (keys.hasNext()) {
+                    parseRadioContinuationToken(node.opt(keys.next()))?.let { return it }
+                }
+            }
+            is JSONArray -> {
+                for (i in 0 until node.length()) {
+                    parseRadioContinuationToken(node.opt(i))?.let { return it }
+                }
+            }
+        }
+        return null
+    }
+
+    private fun parsePlaylistPanelItem(item: JSONObject): Song? {
+        val videoId = item.optJSONObject("navigationEndpoint")
+            ?.optJSONObject("watchEndpoint")
+            ?.optString("videoId")
+            ?.takeIf { it.isNotBlank() }
+            ?: return null
+        val title = item.optJSONObject("title")
+            ?.optJSONArray("runs")
+            ?.optJSONObject(0)
+            ?.optString("text")
+            ?.takeIf { it.isNotBlank() }
+            ?: return null
+        val artist = item.optJSONObject("longBylineText")
+            ?.optJSONArray("runs")
+            ?.optJSONObject(0)
+            ?.optString("text")
+            ?.takeIf { it.isNotBlank() }
+            ?: "Unknown Artist"
+        val thumbs = item.optJSONObject("thumbnail")?.optJSONArray("thumbnails")
+        val lengthText = item.optJSONObject("lengthText")
+            ?.optJSONArray("runs")
+            ?.optJSONObject(0)
+            ?.optString("text")
+            .orEmpty()
+        // The queue panel uses "3.33" (dot), not "3:33".
+        return Song(
+            videoId = videoId,
+            title = title,
+            artist = artist,
+            thumbnailUrl = pickThumbnailUrl(thumbs),
+            durationSec = Formatters.parseDurationSeconds(lengthText.replace('.', ':'))
+        )
+    }
+
+    /**
+     * Selects the best audio stream URL close to [targetBitrateBps] (default 128 kbps),
+     * preferring the efficient Opus codec.
+     */
+    fun selectPreferredAudioUrl(playerJson: JSONObject, targetBitrateBps: Int = 128_000): String? {
+        val streamingData = playerJson.optJSONObject("streamingData") ?: return null
+        val formats = streamingData.optJSONArray("adaptiveFormats") ?: return null
+
+        val candidates = mutableListOf<AudioCandidate>()
+        for (i in 0 until formats.length()) {
+            val fmt = formats.optJSONObject(i) ?: continue
+            val mime = fmt.optString("mimeType", "")
+            val url = fmt.optString("url", "")
+            if (mime.startsWith("audio/") && url.isNotBlank()) {
+                val bitrate = fmt.optInt("bitrate", 0)
+                candidates += AudioCandidate(url, bitrate, mime.contains("opus", ignoreCase = true))
+            }
+        }
+
+        if (candidates.isEmpty()) return null
+
+        val upperBound = (targetBitrateBps + 20_000).coerceAtLeast(80_000)
+        return candidates
+            .filter { it.bitrate in 40_000..upperBound }
+            .sortedWith(
+                compareBy<AudioCandidate> { abs(it.bitrate - targetBitrateBps) }
+                    .thenByDescending { it.isOpus }
+            )
+            .firstOrNull()?.url
+            ?: candidates.minByOrNull { abs(it.bitrate - targetBitrateBps) }?.url
+    }
+
+    private val thumbSizeRegex = Regex("=w(\\d+)-h\\d+")
+
+    /**
+     * Selects the smallest thumbnail that is still ≥ [targetPx] (default 120 px) so
+     * list rows stay sharp on 720p screens without downloading a 544 px image per row.
+     * If none qualifies, the largest available thumbnail is used.
+     */
+    private fun pickThumbnailUrl(thumbs: JSONArray?, targetPx: Int = 120): String {
+        if (thumbs == null) return ""
+        var bestUrl = ""
+        var bestSize = Int.MAX_VALUE
+        var largestUrl = ""
+        var largestSize = -1
+        for (i in 0 until thumbs.length()) {
+            val url = thumbs.optJSONObject(i)?.optString("url").orEmpty()
+            if (url.isBlank()) continue
+            val size = thumbSizeRegex.find(url)?.groupValues?.get(1)?.toIntOrNull() ?: 0
+            if (size > largestSize) {
+                largestSize = size
+                largestUrl = url
+            }
+            if (size >= targetPx && size < bestSize) {
+                bestSize = size
+                bestUrl = url
+            }
+        }
+        return bestUrl.ifBlank { largestUrl }
+    }
+
+    private fun parseListItem(item: JSONObject): Song? {
+        val videoId = item.optJSONObject("playlistItemData")?.optString("videoId")?.takeIf { it.isNotBlank() }
+            ?: item.optJSONObject("overlay")
+                ?.optJSONObject("musicItemThumbnailOverlayRenderer")
+                ?.optJSONObject("content")
+                ?.optJSONObject("musicPlayButtonRenderer")
+                ?.optJSONObject("playNavigationEndpoint")
+                ?.optJSONObject("watchEndpoint")
+                ?.optString("videoId")
+                ?.takeIf { it.isNotBlank() }
+            ?: return null
+
+        val flexCols = item.optJSONArray("flexColumns") ?: return null
+        val title = extractRunsText(flexCols.optJSONObject(0)) ?: return null
+        val subtitleRuns = flexCols.optJSONObject(1)
+            ?.optJSONObject("musicResponsiveListItemFlexColumnRenderer")
+            ?.optJSONObject("text")
+            ?.optJSONArray("runs")
+
+        var artist = "Unknown Artist"
+        var durationSec = 0L
+        if (subtitleRuns != null && subtitleRuns.length() > 0) {
+            artist = subtitleRuns.optJSONObject(0)?.optString("text") ?: artist
+            for (i in 0 until subtitleRuns.length()) {
+                val txt = subtitleRuns.optJSONObject(i)?.optString("text") ?: ""
+                if (txt.contains(":")) {
+                    durationSec = Formatters.parseDurationSeconds(txt)
+                }
+            }
+        }
+
+        val thumbs = item.optJSONObject("thumbnail")
+            ?.optJSONObject("musicThumbnailRenderer")
+            ?.optJSONObject("thumbnail")
+            ?.optJSONArray("thumbnails")
+        val thumbUrl = pickThumbnailUrl(thumbs)
+
+        return Song(
+            videoId = videoId,
+            title = title,
+            artist = artist,
+            thumbnailUrl = thumbUrl,
+            durationSec = durationSec
+        )
+    }
+
+    private fun extractRunsText(colObj: JSONObject?): String? {
+        val runs = colObj
+            ?.optJSONObject("musicResponsiveListItemFlexColumnRenderer")
+            ?.optJSONObject("text")
+            ?.optJSONArray("runs") ?: return null
+        return runs.optJSONObject(0)?.optString("text")?.takeIf { it.isNotBlank() }
+    }
+}

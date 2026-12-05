@@ -1,0 +1,54 @@
+package me.yoganata.zyn.data.model
+
+/**
+ * Local recommendation exploration level.
+ *
+ * [FAMILIAR] prioritizes known artists, [BALANCED] mixes both, and [DISCOVER]
+ * gives new artists more room.
+ */
+enum class DiscoveryLevel {
+    FAMILIAR,
+    BALANCED,
+    DISCOVER
+}
+
+/**
+ * Local playback statistics for one song. Used by
+ * [me.yoganata.zyn.data.personalization.RecommendationEngine] to score taste
+ * without sending any data over the network.
+ *
+ * @property song Song metadata.
+ * @property playCount How many times the song was started.
+ * @property totalPlayedMs Total time actually played.
+ * @property completedCount How many times the song completed (≥85% of duration).
+ * @property skipCount How many times the song was skipped before 30% of duration.
+ * @property firstPlayedAt First playback time.
+ * @property lastPlayedAt Most recent playback time.
+ */
+data class PlayStat(
+    val song: Song,
+    val playCount: Int,
+    val totalPlayedMs: Long,
+    val completedCount: Int,
+    val skipCount: Int,
+    val firstPlayedAt: Long,
+    val lastPlayedAt: Long
+)
+
+/**
+ * One Home recommendation row. The title is not stored here so it can be
+ * localized when rendered; [id] and [artist] are the display keys.
+ */
+data class PersonalRow(
+    val id: String,
+    val artist: String? = null,
+    val songs: List<Song>
+)
+
+/** Recommendation row IDs known to the UI. */
+object PersonalRowIds {
+    const val FOR_YOU = "for_you"
+    const val TOP = "top"
+    const val FORGOTTEN = "forgotten"
+    const val ARTIST = "artist"
+}

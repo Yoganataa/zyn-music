@@ -1,0 +1,270 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+
+    <!-- Header and navigation -->
+    <string name="app_header_title">zyn</string>
+    <string name="search_placeholder">Cari lagu atau artis…</string>
+    <string name="tab_home">Beranda</string>
+    <string name="tab_explore">Jelajahi</string>
+    <string name="tab_collection">Koleksi</string>
+    <string name="tab_playlists">Playlist</string>
+    <string name="tab_favorites">Favorit</string>
+    <string name="tab_offline">Offline</string>
+    <string name="tab_history">Riwayat</string>
+
+    <!-- Empty state -->
+    <string name="empty_loading">Memuat rekomendasi…</string>
+    <string name="empty_search_hint">Ketik judul lagu untuk mulai mencari</string>
+    <string name="empty_favorites">Belum ada lagu favorit</string>
+    <string name="empty_offline">Belum ada lagu yang disimpan offline</string>
+    <string name="empty_history">Belum ada riwayat pemutaran</string>
+    <string name="empty_playlist">Playlist ini masih kosong</string>
+    <string name="load_more">Muat lebih banyak</string>
+
+    <!-- Playlist -->
+    <string name="playlist_create">Buat Playlist Lokal Baru</string>
+    <plurals name="playlist_song_count">
+        <item quantity="one">%1$d lagu</item>
+        <item quantity="other">%1$d lagu</item>
+    </plurals>
+    <string name="playlist_with_count">%1$s (%2$d)</string>
+    <string name="playlist_download_all">Unduh</string>
+    <string name="dialog_new_playlist_title">Playlist Lokal Baru</string>
+    <string name="dialog_playlist_name_hint">Nama playlist…</string>
+    <string name="dialog_create">Buat</string>
+    <string name="dialog_cancel">Batal</string>
+    <string name="dialog_save_song_title">Simpan \"%1$s\"</string>
+    <string name="dialog_new_playlist_hint">Atau buat playlist baru…</string>
+    <string name="dialog_create_save">Buat &amp; Simpan</string>
+    <string name="dialog_close">Tutup</string>
+
+    <!-- Player -->
+    <string name="player_lyrics">Lirik</string>
+    <string name="player_timer_minutes">%1$dm</string>
+    <string name="lyrics_loading">Memuat lirik…</string>
+    <string name="lyrics_not_found">Lirik tidak ditemukan untuk lagu ini.</string>
+    <string name="lyrics_error">Gagal memuat lirik.</string>
+    <string name="lyrics_timing_unavailable">Lirik ini belum memiliki timing.</string>
+
+    <!-- Settings -->
+    <string name="settings_title">Pengaturan</string>
+    <string name="settings_language_title">Bahasa</string>
+    <string name="settings_language_subtitle">Bahasa tampilan aplikasi</string>
+    <string name="language_indonesian">Bahasa Indonesia</string>
+    <string name="language_english">English</string>
+    <string name="settings_transition_title">Transisi Lagu</string>
+    <string name="settings_transition_subtitle">Fade halus 1,5 detik; satu ExoPlayer agar RAM tetap hemat</string>
+    <string name="transition_fade">Fade 1,5s</string>
+    <string name="transition_direct">Langsung</string>
+    <string name="quality_low_short">Hemat</string>
+    <string name="quality_normal_short">Normal</string>
+    <string name="quality_high_short">Tinggi</string>
+    <string name="settings_source_label">Sumber Musik</string>
+    <string name="settings_source_value">InnerTube (Tanpa Login)</string>
+    <string name="settings_buffer_label">Buffer Audio</string>
+    <string name="settings_buffer_value">15s – 30s</string>
+    <string name="settings_version_label">Versi</string>
+    <string name="settings_version_value">Zyn %1$s</string>
+    <string name="settings_about">Pemutar musik ringan untuk perangkat RAM kecil.</string>
+
+    <!-- Status messages -->
+    <string name="error_search">Gagal mencari lagu</string>
+    <string name="error_offline">Tidak ada koneksi internet</string>
+    <string name="error_controller">Pemutar belum siap, coba lagi</string>
+    <string name="error_playback">Gagal memutar lagu</string>
+    <string name="error_download">Gagal mengunduh</string>
+    <string name="sleep_timer_done">Sleep timer selesai, musik dijeda.</string>
+    <string name="playlist_created">Playlist \"%1$s\" dibuat</string>
+    <string name="playlist_song_added">Ditambahkan ke playlist</string>
+    <string name="offline_saved">Tersimpan untuk mode offline</string>
+    <string name="offline_removed">Dihapus dari offline</string>
+    <string name="bulk_all_saved">Semua lagu sudah tersimpan offline</string>
+    <string name="bulk_saved_failed">%1$d lagu tersimpan, %2$d gagal</string>
+    <string name="bulk_saved">%1$d lagu baru tersimpan offline</string>
+
+    <!-- Accessibility descriptions -->
+    <string name="content_settings">Pengaturan</string>
+    <string name="content_clear_search">Hapus</string>
+    <string name="content_delete">Hapus</string>
+    <string name="content_back">Kembali</string>
+    <string name="content_close">Tutup</string>
+    <string name="content_download_offline">Download offline</string>
+    <string name="content_add_playlist">Tambah ke playlist</string>
+    <string name="content_favorite">Favorit</string>
+    <string name="content_shuffle">Shuffle</string>
+    <string name="content_previous">Sebelumnya</string>
+    <string name="content_play_pause">Putar/Jeda</string>
+    <string name="content_next">Berikutnya</string>
+    <string name="content_repeat">Ulangi</string>
+
+    <!-- Home -->
+    <string name="home_greeting_morning">Selamat pagi</string>
+    <string name="home_greeting_afternoon">Selamat siang</string>
+    <string name="home_greeting_evening">Selamat sore</string>
+    <string name="home_greeting_night">Selamat malam</string>
+    <string name="mood_chill">Santai</string>
+    <string name="mood_energetic">Semangat</string>
+    <string name="mood_heartbreak">Galau</string>
+    <string name="mood_focus">Fokus</string>
+    <string name="mood_dangdut">Dangdut</string>
+    <string name="home_recent_title">Baru saja diputar</string>
+    <string name="home_picks_title">Pilihan untukmu</string>
+    <string name="home_see_all">Semua</string>
+    <string name="home_quick_favorites">Lagu yang disukai</string>
+    <string name="home_quick_mix">Mix Santai</string>
+    <string name="home_quick_offline">Tersimpan offline</string>
+    <string name="home_quick_pop">Pop Indonesia hari ini</string>
+    <string name="home_quick_playlist">Playlist lokal</string>
+    <string name="home_quick_history">Riwayat putar</string>
+    <string name="home_mix_title">Mix %1$s</string>
+    <string name="home_mix_play">Putar mix</string>
+    <string name="home_mix_loading">Menyiapkan mix…</string>
+    <string name="home_empty_recent">Belum ada lagu yang diputar</string>
+    <string name="home_empty_picks">Rekomendasi belum tersedia</string>
+
+    <!-- Explore and Collection -->
+    <string name="explore_recommended">Jelajahi musik</string>
+    <string name="explore_results_title">Hasil untuk \"%1$s\"</string>
+    <string name="empty_search_no_result">Tidak ada lagu ditemukan</string>
+    <string name="collection_subtitle">Musik tersimpan di perangkatmu</string>
+    <plurals name="collection_playlist_count">
+        <item quantity="one">%1$d playlist</item>
+        <item quantity="other">%1$d playlist</item>
+    </plurals>
+    <string name="collection_play_all">Putar semua</string>
+    <string name="collection_no_playlists">Belum ada playlist lokal</string>
+
+    <!-- Full player -->
+    <string name="player_playing_from">Diputar dari</string>
+    <string name="player_playing_from_unknown">Zyn</string>
+    <string name="player_tab_next">Berikutnya</string>
+    <string name="player_tab_related">Terkait</string>
+    <string name="player_queue_now">Sedang diputar</string>
+    <string name="player_queue_played">Diputar</string>
+    <string name="player_queue_user">Berikutnya</string>
+    <string name="player_queue_radio">Radio</string>
+    <string name="player_remove_queue">Hapus dari antrean</string>
+    <string name="player_undo">Urungkan</string>
+    <string name="player_queue_removed">Lagu dihapus dari antrean</string>
+    <string name="player_related_loading">Memuat lagu terkait…</string>
+    <string name="player_related_empty">Belum ada lagu terkait</string>
+    <string name="player_more">Opsi lainnya</string>
+    <string name="player_collapse">Tutup pemutar</string>
+    <string name="player_download">Unduh offline</string>
+    <string name="player_sleep_timer">Sleep timer</string>
+    <string name="player_timer_off">Mati</string>
+    <string name="player_move_up">Naikkan</string>
+
+    <!-- New settings -->
+    <string name="settings_section_performance">Performa</string>
+    <string name="settings_lite_title">Mode ringan</string>
+    <string name="settings_lite_subtitle">Otomatis aktif di HP RAM 3 GB ke bawah</string>
+    <string name="settings_animations_title">Animasi</string>
+    <string name="settings_animations_subtitle">Gelombang progres &amp; transisi layar</string>
+    <string name="settings_animations_lite_subtitle">Dimatikan otomatis saat mode ringan aktif</string>
+    <string name="settings_section_quality">Kualitas</string>
+    <string name="settings_cover_title">Sampul album</string>
+    <string name="settings_cover_subtitle">Rendah = lebih hemat memori</string>
+    <string name="settings_audio_title">Audio</string>
+    <string name="settings_audio_subtitle">Hemat cocok untuk sinyal lemah</string>
+    <string name="settings_section_storage">Penyimpanan</string>
+    <string name="settings_cache_title">Cache gambar</string>
+    <string name="settings_cache_usage">%1$s dari %2$s</string>
+    <string name="settings_cache_clear">Bersihkan</string>
+    <string name="settings_section_general">Umum</string>
+    <string name="settings_section_about">Tentang</string>
+    <string name="cover_low">Rendah</string>
+    <string name="cover_medium">Sedang</string>
+    <string name="cover_high">Tinggi</string>
+
+    <!-- Queue/cache messages -->
+    <string name="queue_play_next_added">Akan diputar berikutnya</string>
+    <string name="queue_added">Ditambahkan ke antrean</string>
+    <string name="queue_play_next">Putar berikutnya</string>
+    <string name="queue_add">Tambah ke antrean</string>
+    <string name="offline_remove">Hapus dari offline</string>
+    <string name="cache_cleared">Cache gambar dibersihkan</string>
+
+    <!-- Extra accessibility -->
+    <string name="content_search">Cari</string>
+    <string name="content_more">Opsi lainnya</string>
+
+    <!-- Local personalization -->
+    <string name="personal_for_you">Untukmu</string>
+    <string name="personal_top">Sering diputar</string>
+    <string name="personal_forgotten">Lupakan sejenak</string>
+    <string name="personal_artist">Karena kamu suka %1$s</string>
+    <string name="personal_play">Putar</string>
+    <string name="personal_loading">Menyusun rekomendasi untukmu…</string>
+    <string name="personal_dislike_song">Tidak suka lagu ini</string>
+    <string name="personal_dislike_artist">Jangan rekomendasikan artis ini</string>
+    <string name="personal_hidden_song">Lagu disembunyikan dari rekomendasi</string>
+    <string name="personal_hidden_artist">Artis disembunyikan dari rekomendasi</string>
+    <string name="personal_cleared">Data personalisasi dihapus</string>
+    <string name="personal_undo">Urungkan</string>
+
+    <!-- Artist onboarding -->
+    <string name="onboarding_title">Pilih artis favoritmu</string>
+    <string name="onboarding_subtitle">Zyn memakai pilihan ini untuk memulai rekomendasi di perangkat. Bisa diubah kapan saja.</string>
+    <string name="onboarding_search_hint">Cari atau ketik nama artis…</string>
+    <string name="onboarding_add_artist">Tambahkan \"%1$s\"</string>
+    <string name="onboarding_skip">Lewati</string>
+    <string name="onboarding_save">Simpan</string>
+    <string name="onboarding_selected">%1$d dari %2$d dipilih</string>
+    <string name="onboarding_empty">Belum ada saran artis. Ketik nama artis di atas.</string>
+
+    <!-- Personalization and appearance settings -->
+    <string name="settings_section_appearance">Tampilan</string>
+    <string name="settings_dynamic_color_title">Warna dinamis</string>
+    <string name="settings_dynamic_color_subtitle">Aksen mengikuti wallpaper perangkat</string>
+    <string name="settings_dynamic_color_unavailable">Tersedia di Android 12 ke atas</string>
+    <string name="settings_section_lyrics">Lirik</string>
+    <string name="settings_karaoke_title">Karaoke</string>
+    <string name="settings_karaoke_subtitle">Sorot lirik mengikuti lagu</string>
+    <string name="settings_karaoke_lite_subtitle">Mode ringan: sorot per baris tanpa animasi</string>
+    <string name="settings_section_update">Pembaruan</string>
+    <string name="settings_update_title">Perbarui aplikasi</string>
+    <string name="settings_update_subtitle">Periksa rilis terbaru dari GitHub</string>
+    <string name="settings_update_action">Periksa</string>
+    <string name="update_checking_title">Memeriksa pembaruan</string>
+    <string name="update_checking_message">Menghubungi GitHub…</string>
+    <string name="update_up_to_date_title">Sudah terbaru</string>
+    <string name="update_up_to_date_message">Kamu memakai versi terbaru Zyn (%1$s).</string>
+    <string name="update_available_title">Pembaruan tersedia</string>
+    <string name="update_available_message">Versi %1$s tersedia. Kamu memakai %2$s.</string>
+    <string name="update_notes_title">Catatan rilis</string>
+    <string name="update_download">Unduh</string>
+    <string name="update_later">Nanti</string>
+    <string name="update_downloading_title">Mengunduh pembaruan</string>
+    <string name="update_downloading_message">Versi %1$s • %2$d%%</string>
+    <string name="update_download_cancel">Batal</string>
+    <string name="update_ready_title">Siap dipasang</string>
+    <string name="update_ready_message">Pembaruan %1$s sudah diunduh dan diverifikasi.</string>
+    <string name="update_install">Pasang</string>
+    <string name="update_error_title">Pembaruan gagal</string>
+    <string name="update_check_failed">Tidak bisa memeriksa pembaruan. Coba lagi nanti.</string>
+    <string name="update_download_failed">Unduhan gagal atau berkas tidak valid.</string>
+    <string name="update_install_failed">Pembaruan tidak bisa dibuka. Coba lagi.</string>
+    <string name="update_permission_required">Izinkan pemasangan dari sumber ini, lalu ketuk Pasang lagi.</string>
+    <string name="update_retry">Coba lagi</string>
+    <string name="update_close">Tutup</string>
+    <string name="settings_section_personalization">Personalisasi</string>
+    <string name="settings_personal_title">Personalisasi lokal</string>
+    <string name="settings_personal_subtitle">Rekomendasi dari lagu yang kamu dengar di perangkat ini</string>
+    <string name="settings_discovery_title">Tingkat eksplorasi</string>
+    <string name="settings_discovery_subtitle">Seberapa jauh rekomendasi keluar dari kebiasaanmu</string>
+    <string name="discovery_familiar">Familiar</string>
+    <string name="discovery_balanced">Seimbang</string>
+    <string name="discovery_discover">Jelajah</string>
+    <string name="settings_artists_title">Artis favorit</string>
+    <string name="settings_artists_subtitle">%1$d artis dipilih</string>
+    <string name="settings_artists_empty">Belum ada artis dipilih</string>
+    <string name="settings_artists_action">Atur</string>
+    <string name="settings_hidden_title">Artis disembunyikan</string>
+    <string name="settings_hidden_empty">Tidak ada artis yang disembunyikan</string>
+    <string name="settings_clear_personal">Hapus data personalisasi</string>
+    <string name="settings_clear_personal_confirm_title">Hapus data personalisasi?</string>
+    <string name="settings_clear_personal_confirm_message">Statistik dengar dan daftar sembunyikan akan dihapus. Favorit dan playlist tetap aman.</string>
+    <string name="settings_clear_personal_confirm">Hapus</string>
+
+</resources>

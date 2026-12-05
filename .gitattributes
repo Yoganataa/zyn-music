@@ -1,0 +1,16 @@
+* text=auto
+
+# Windows scripts use CRLF; Unix scripts use LF.
+*.bat text eol=crlf
+*.sh text eol=lf
+gradlew text eol=lf
+
+# Binary assets
+*.png binary
+*.jpg binary
+*.webp binary
+*.jar binary
+*.keystore binary
+*.jks binary
+*.apk binary
+*.aab binary

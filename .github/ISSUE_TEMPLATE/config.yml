@@ -1,0 +1,8 @@
+blank_issues_enabled: false
+contact_links:
+  - name: Security report
+    url: https://github.com/Yoganataa/zyn/security/advisories/new
+    about: Report vulnerabilities privately, never in a public issue.
+  - name: Discussions
+    url: https://github.com/Yoganataa/zyn/discussions
+    about: Questions and ideas that are not ready to become issues.

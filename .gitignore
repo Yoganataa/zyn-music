@@ -1,0 +1,39 @@
+# Gradle
+.gradle/
+build/
+**/build/
+!gradle/wrapper/gradle-wrapper.jar
+
+# Android Studio / IntelliJ
+.idea/
+*.iml
+*.ipr
+*.iws
+captures/
+.externalNativeBuild/
+.cxx/
+local.properties
+
+# Kotlin
+.kotlin/
+
+# Signing (never commit)
+keystore.properties
+*.jks
+*.keystore
+release.keystore
+
+# APK/AAB output
+*.apk
+*.aab
+!app/src/main/assets/**/*.apk
+
+# OS
+.DS_Store
+Thumbs.db
+
+# Logs
+*.log
+
+# Local agent instructions (keep private)
+AGENTS.md

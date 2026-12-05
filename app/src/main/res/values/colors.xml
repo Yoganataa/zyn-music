@@ -1,0 +1,5 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <!-- Pure black background for the launcher icon, matching Zyn's OLED theme. -->
+    <color name="ic_launcher_background">#000000</color>
+</resources>
