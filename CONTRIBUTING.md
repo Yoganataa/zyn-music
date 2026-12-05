@@ -6,7 +6,7 @@ strong reason.
 
 ## Before you start
 
-- Read `README.md` and `AGENTS.md` for the architecture and project constraints.
+- Read `README.md` for the architecture and project constraints.
 - Open an issue or discussion before large changes.
 - Do not add dependencies without explaining their impact on APK size and RAM.
 
