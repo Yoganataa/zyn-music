@@ -16,9 +16,9 @@ built with **InnerTube**, **Jetpack Compose**, **Media3**, **Room**, and
   history, picks), Explore (search + radio feed), and Collection (playlists,
   favorites, offline, history). Player and Settings open as full-screen
   overlays.
-- **Locale-aware catalog**: InnerTube `hl`/`gl` follow the device locale and
-  are validated against YouTube's supported values, so Home chips, mixes,
-  search, and radio adapt for users outside Indonesia.
+- **Locale-aware catalog**: InnerTube `hl` follows the app language and `gl`
+  follows the device region, validated against YouTube's supported regions, so
+  Home chips, mixes, search, and radio stay in the same language as the UI.
 - **Karaoke**: synchronized LRCLIB lyrics are parsed into timed lines, the
   active line is highlighted, the list scrolls automatically, and tapping a line
   seeks to it. Lite mode keeps karaoke with a solid line highlight and no
@@ -47,8 +47,10 @@ built with **InnerTube**, **Jetpack Compose**, **Media3**, **Room**, and
   verifies SHA-256, package name, `versionCode`, and signing certificate, then
   opens the Android installer. The F-Droid build has no install permission and
   no update menu.
-- **Two languages**: Indonesian (default) and English, including plurals for
-  song and playlist counts.
+- **Two languages**: Indonesian and English, including plurals for song and
+  playlist counts. A fresh install follows the device locale: Indonesian
+  devices start in Indonesian and every other locale starts in English; the
+  catalog uses the same language as the UI.
 
 ## Architecture
 
@@ -80,7 +82,7 @@ built with **InnerTube**, **Jetpack Compose**, **Media3**, **Room**, and
 ## Build and test
 
 ```bash
-./gradlew testGithubDebugUnitTest      # 63 JVM unit tests
+./gradlew testGithubDebugUnitTest      # 62 JVM unit tests
 ./gradlew assembleGithubDebug          # build with in-app updates
 ./gradlew assembleFdroidDebug          # build without install permission
 ./gradlew assembleGithubRelease        # R8 + resource shrinking

@@ -35,7 +35,10 @@ data class HomeFeed(
  * Audio streaming uses the VISIONOS client: it returns direct audio URLs in
  * `streamingData.adaptiveFormats` without `signatureCipher` or a PO token.
  */
-class InnerTubeClient {
+class InnerTubeClient(
+    /** InnerTube `hl`; follows the app language so UI and catalog match. */
+    private val contentLanguage: () -> String
+) {
 
     private val client = OkHttpClient.Builder()
         .connectTimeout(15, TimeUnit.SECONDS)
@@ -231,7 +234,7 @@ class InnerTubeClient {
         put("client", JSONObject().apply {
             put("clientName", "WEB_REMIX")
             put("clientVersion", "1.20241127.01.00")
-            put("hl", ContentLocale.language())
+            put("hl", contentLanguage())
             put("gl", ContentLocale.country())
         })
     }
@@ -246,7 +249,7 @@ class InnerTubeClient {
             put("deviceModel", "RealityDevice17,1")
             put("platform", "MOBILE")
             put("clientScreen", "WATCH")
-            put("hl", ContentLocale.language())
+            put("hl", contentLanguage())
             put("gl", ContentLocale.country())
             if (!visitor.isNullOrBlank()) put("visitorData", visitor)
         })

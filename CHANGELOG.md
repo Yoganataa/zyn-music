@@ -9,15 +9,19 @@ and versions follow [Semantic Versioning](https://semver.org/).
 
 ### Changed
 
-- The Home header reads "Music" and uses the Zyn launcher mark (Z + play)
-  instead of a generic music note; search and settings icons use the outlined
-  style.
+- The Home header follows the app language ("Musik" / "Music") and uses the
+  Zyn launcher mark (Z + play) instead of a generic music note; search and
+  settings icons use the outlined style.
+- A fresh install follows the device locale: Indonesian devices start in
+  Indonesian and every other locale starts in English. The saved language
+  choice still wins afterwards, and switching it reloads Home and personal
+  rows in the new language.
 - Home now shows YouTube's own mood chips and uses their browse params, so chip
-  labels, mixes, and songs follow the content locale instead of a fixed
+  labels, mixes, and songs follow the app language instead of a fixed
   Indonesian mood list.
-- InnerTube `hl`/`gl` follow the device locale, validated against YouTube's
-  supported languages and regions with `en`/`US` fallbacks.
-- The quick access tiles use locale-aware queries, and "Pop Indonesia today"
+- InnerTube `hl` follows the app language and `gl` follows the device region,
+  validated against YouTube's supported regions with a `US` fallback.
+- The quick access tiles use language-aware queries, and "Pop Indonesia today"
   became "Trending today".
 - Onboarding artist suggestions come from the loaded feed, history, and
   favorites instead of a fixed Indonesian artist list.
@@ -26,8 +30,8 @@ and versions follow [Semantic Versioning](https://semver.org/).
   access grid, so tapping a chip or mix tile shows results immediately.
 - Collection sections opened from Home return to Home on the back arrow and
   system back; sections opened from the Collection tab still return to the hub.
-- `HomeFeedCache` is version 3, stores the content locale, and drops the old
-  app-mapped chips.
+- `HomeFeedCache` is version 3, stores the app language and device region, and
+  drops the old app-mapped chips when either changes.
 
 ### Fixed
 

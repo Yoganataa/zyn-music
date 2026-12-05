@@ -6,7 +6,7 @@ import me.yoganata.zyn.data.model.Song
 import org.json.JSONArray
 import org.json.JSONObject
 
-/** Home cache v2 contents: quick picks, chips, and the last chip feed. */
+/** Home cache contents: quick picks, chips, and the last chip feed. */
 data class CachedHome(
     val songs: List<Song>,
     val chips: List<HomeChip>,
@@ -24,11 +24,11 @@ data class CachedHome(
  * Home cache so the app is populated immediately on launch and then refreshed
  * in the background by a network request.
  *
- * Version 3 stores YouTube's own chips (labels and browse params), the content
- * locale that produced them, and the last chip feed. Version 2 cached
- * app-mapped chips, so it is discarded to avoid showing stale country-specific
- * moods. Old data (the `songs` key) is still read as a fallback so existing
- * installs do not lose Home entirely.
+ * Version 3 stores YouTube's own chips (labels and browse params), the app
+ * language and region that produced them, and the last chip feed. Version 2
+ * cached app-mapped chips, so it is discarded to avoid showing stale
+ * country-specific moods. Old data (the `songs` key) is still read as a
+ * fallback so existing installs do not lose Home entirely.
  */
 class HomeFeedCache(context: Context) {
 

@@ -168,6 +168,7 @@ class MainViewModel(application: Application) : AndroidViewModel(application) {
         override fun removeEldestEntry(eldest: MutableMap.MutableEntry<String, List<Song>>?): Boolean =
             size > CHIP_CACHE_MAX
     }
+    private var homeJob: Job? = null
     private var chipJob: Job? = null
 
     private val _relatedSongs = MutableStateFlow<List<Song>>(emptyList())
@@ -326,7 +327,8 @@ class MainViewModel(application: Application) : AndroidViewModel(application) {
     }
 
     private fun loadHomeQuickPicks() {
-        viewModelScope.launch {
+        homeJob?.cancel()
+        homeJob = viewModelScope.launch {
             _isLoading.value = true
             var hasFreshCache = false
             try {
@@ -343,7 +345,7 @@ class MainViewModel(application: Application) : AndroidViewModel(application) {
                         _searchResults.value = cached.songs
                     }
                     hasFreshCache = cached.isFresh(HOME_CACHE_TTL_MS) &&
-                        cached.contentLocale == ContentLocale.cacheKey() &&
+                        cached.contentLocale == ContentLocale.cacheKey(prefs.appLanguage.code) &&
                         cached.songs.isNotEmpty() &&
                         cached.chips.isNotEmpty()
                 }
@@ -363,6 +365,8 @@ class MainViewModel(application: Application) : AndroidViewModel(application) {
                     _homeChips.value = HomeChipMapper.forDisplay(feed.chips)
                 }
                 saveHomeCache()
+            } catch (e: CancellationException) {
+                throw e
             } catch (e: Exception) {
                 Log.w("Zyn", "Failed to load Home", e)
                 // Keep local and offline collections working normally
@@ -451,7 +455,7 @@ class MainViewModel(application: Application) : AndroidViewModel(application) {
             selectedChipId = selected?.id,
             chipSongs = _chipSongs.value.take(CHIP_FEED_LIMIT),
             savedAt = System.currentTimeMillis(),
-            contentLocale = ContentLocale.cacheKey()
+            contentLocale = ContentLocale.cacheKey(prefs.appLanguage.code)
         )
         viewModelScope.launch(Dispatchers.IO) { app.homeFeedCache.save(cached) }
     }
@@ -1647,10 +1651,29 @@ class MainViewModel(application: Application) : AndroidViewModel(application) {
         _playerState.update { it.copy(audioQuality = quality) }
     }
 
-    /** Changes the display language and saves it to preferences. */
+    /**
+     * Changes the display language, drops content cached in the old language,
+     * and reloads Home and personal rows with the new `hl` value.
+     */
     fun setAppLanguage(language: AppLanguage) {
         prefs.appLanguage = language
+        homeJob?.cancel()
+        chipJob?.cancel()
+        app.homeFeedCache.clear()
+        app.personalHomeCache.clear()
+        chipCache.clear()
+        _homeSongs.value = emptyList()
+        _homeChips.value = emptyList()
+        _selectedChip.value = null
+        _chipSongs.value = emptyList()
+        _searchResults.value = emptyList()
+        _personalRows.value = emptyList()
+        exploreSeedVideoId = null
+        exploreContinuation = null
+        _canLoadMoreExplore.value = false
         _playerState.update { it.copy(appLanguage = language) }
+        loadHomeQuickPicks()
+        loadPersonalHome(force = true)
     }
 
     /** Sets the sleep timer in minutes, or `null` to turn it off. */

@@ -92,7 +92,9 @@ class MusicApplication : Application(), SingletonImageLoader.Factory {
     val appScope = CoroutineScope(SupervisorJob() + Dispatchers.IO)
 
     /** Anonymous InnerTube client built on `OkHttp` + `org.json`. */
-    val innerTube: InnerTubeClient by lazy { InnerTubeClient() }
+    val innerTube: InnerTubeClient by lazy {
+        InnerTubeClient(contentLanguage = { preferences.appLanguage.code })
+    }
 
     /** Audio download manager for offline playback. */
     val offlineManager: OfflineManager by lazy {

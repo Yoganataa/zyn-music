@@ -4,6 +4,7 @@ import android.app.ActivityManager
 import android.content.Context
 import me.yoganata.zyn.data.model.DiscoveryLevel
 import org.json.JSONArray
+import java.util.Locale
 
 /**
  * Audio transition mode when switching tracks.
@@ -41,12 +42,25 @@ enum class CoverQuality(val maxDecodePx: Int) {
 }
 
 /**
- * App display language. Indonesian is the default so new users always get an
- * Indonesian interface, regardless of the system locale.
+ * App display language.
+ *
+ * A fresh install follows the device: Indonesian devices start in Indonesian
+ * and every other locale starts in English, so the UI and the catalog use the
+ * same language. The choice is saved once the user changes it in Settings.
  */
 enum class AppLanguage(val code: String) {
     INDONESIAN("id"),
-    ENGLISH("en")
+    ENGLISH("en");
+
+    companion object {
+        /** Indonesian devices start in Indonesian; every other locale starts in English. */
+        fun fromDeviceLocale(locale: Locale = Locale.getDefault()): AppLanguage =
+            if (locale.language == "id" || locale.language == "in") {
+                INDONESIAN
+            } else {
+                ENGLISH
+            }
+    }
 }
 
 /**
@@ -103,11 +117,16 @@ class AppPreferences(context: Context) {
         }.getOrDefault(AudioQuality.NORMAL)
         set(value) = prefs.edit().putString(KEY_QUALITY, value.name).apply()
 
-    /** App display language (default: [AppLanguage.INDONESIAN]). */
+    /**
+     * App display language. Until the user picks one, it follows the device
+     * locale; the saved choice wins afterwards.
+     */
     var appLanguage: AppLanguage
-        get() = runCatching {
-            AppLanguage.valueOf(prefs.getString(KEY_LANGUAGE, AppLanguage.INDONESIAN.name)!!)
-        }.getOrDefault(AppLanguage.INDONESIAN)
+        get() {
+            val stored = prefs.getString(KEY_LANGUAGE, null) ?: return AppLanguage.fromDeviceLocale()
+            return runCatching { AppLanguage.valueOf(stored) }
+                .getOrDefault(AppLanguage.fromDeviceLocale())
+        }
         set(value) = prefs.edit().putString(KEY_LANGUAGE, value.name).apply()
 
     /** Local personalization (enabled by default). No data is sent to YouTube. */

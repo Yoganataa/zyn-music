@@ -116,7 +116,6 @@ import me.yoganata.zyn.data.model.HomeChipMapper
 import me.yoganata.zyn.data.model.PersonalRow
 import me.yoganata.zyn.data.model.PersonalRowIds
 import me.yoganata.zyn.data.model.Song
-import me.yoganata.zyn.data.remote.ContentLocale
 import me.yoganata.zyn.ui.components.SectionEmptyState
 import me.yoganata.zyn.ui.components.SongRow
 import me.yoganata.zyn.ui.components.BrandLogo
@@ -290,6 +289,7 @@ fun MainScreen(viewModel: MainViewModel) {
                     when (selectedTab) {
                         TAB_HOME -> HomeTab(
                             viewModel = viewModel,
+                            contentLanguage = playerState.appLanguage.code,
                             homeSongs = homeSongs,
                             homeChips = homeChips,
                             selectedChip = selectedChip,
@@ -510,6 +510,7 @@ fun MainScreen(viewModel: MainViewModel) {
 @Composable
 private fun HomeTab(
     viewModel: MainViewModel,
+    contentLanguage: String,
     homeSongs: List<Song>,
     homeChips: List<HomeChip>,
     selectedChip: HomeChip?,
@@ -534,7 +535,6 @@ private fun HomeTab(
     val animations = LocalAnimations.current
     val picksLabel = stringResource(R.string.home_picks_title)
     val recentLabel = stringResource(R.string.home_recent_title)
-    val contentLanguage = ContentLocale.language()
     val mixTitle = selectedChip?.let {
         stringResource(R.string.home_mix_title, it.label)
     }

@@ -1,5 +1,6 @@
 package me.yoganata.zyn.ui.components
 
+import androidx.compose.foundation.Image
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
@@ -61,15 +62,12 @@ import me.yoganata.zyn.R
 import me.yoganata.zyn.data.model.Song
 import me.yoganata.zyn.ui.theme.LocalCoverQuality
 import me.yoganata.zyn.ui.theme.LocalLiteMode
-import me.yoganata.zyn.ui.theme.AppColors
 import me.yoganata.zyn.util.Formatters
 import kotlin.math.roundToInt
 
 /**
- * Zyn brand mark: the launcher's Z + play glyph tinted inside an accent circle.
- *
- * The monochrome launcher vector is reused so the in-app mark always matches
- * the installed app icon without adding another bitmap.
+ * The same mark as the launcher icon: the adaptive foreground on its black
+ * background, scaled by 1.5 so the glyph matches the launcher's masked viewport.
  */
 @Composable
 fun BrandLogo(modifier: Modifier = Modifier, size: Dp = 30.dp) {
@@ -77,14 +75,13 @@ fun BrandLogo(modifier: Modifier = Modifier, size: Dp = 30.dp) {
         modifier = modifier
             .size(size)
             .clip(CircleShape)
-            .background(AppColors.Primary),
+            .background(Color.Black),
         contentAlignment = Alignment.Center
     ) {
-        Icon(
-            painter = painterResource(R.drawable.ic_launcher_monochrome),
+        Image(
+            painter = painterResource(R.drawable.ic_launcher_foreground),
             contentDescription = null,
-            tint = AppColors.OnPrimary,
-            modifier = Modifier.size(size * 1.3f)
+            modifier = Modifier.size(size * 1.5f)
         )
     }
 }

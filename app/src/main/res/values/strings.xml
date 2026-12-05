@@ -2,7 +2,7 @@
 <resources>
 
     <!-- Header and navigation -->
-    <string name="app_header_title">Music</string>
+    <string name="app_header_title">Musik</string>
     <string name="search_placeholder">Cari lagu atau artis…</string>
     <string name="tab_home">Beranda</string>
     <string name="tab_explore">Jelajahi</string>
