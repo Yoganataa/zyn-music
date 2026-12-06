@@ -13,9 +13,13 @@ Read the personalization section of `docs/ARCHITECTURE.md` and the invariants in
 - `StatsRecorder` writes `song_stats`. `explicitPlayCount` counts deliberate
   plays (tap, play-all, play-next from a list). `radioPlayCount` counts
   autoplay/radio advances and skips.
-- "Untukmu" seeds come only from explicit plays, favorites, and onboarding
-  artists. `RecommendationEngine.pickSeeds` must filter `explicitPlayCount > 0`;
-  radio history may rank candidates, never pick a seed.
+- "Untukmu" seeds come only from explicit plays, selected genres, onboarding
+  artists, and favorites, in that order. `RecommendationEngine.pickSeeds` must
+  filter `explicitPlayCount > 0`; radio history may rank candidates, never pick
+  a seed. With two seed slots, keep one for an artist pick when one can match.
+- `GenreCatalog` maps stable ids to localized YouTube searches, never to
+  hardcoded artists or songs. At most three genres are used, one search hit per
+  genre, distinct artists, cached for 6 h in `MainViewModel`.
 - Without any explicit signal the app must not show an empty section: Home falls
   back to "Sering diputar" / local quick picks (`songStatsDao.top`, then history)
   and "Pilihan untukmu" from the feed or chip.
@@ -57,7 +61,9 @@ For caches and settings, read `shared_prefs/zyn_prefs.xml` and the cache files i
   empty; "Untukmu" is absent rather than empty.
 - Save onboarding artists, play a song explicitly, then reload Home: "Untukmu"
   appears with related artists and never with radio-only seeds.
+- Fresh install: pick genres, skip artists, and finish setup. "Untukmu" seeds
+  from the selected genre searches, not from a bundled list.
 - Radio autoplay alone must not create an "Untukmu" seed.
 - Hidden item disappears, undo restores it.
-- `./gradlew testGithubDebugUnitTest --tests me.yoganata.zyn.RecommendationEngineTest`
+- `./gradlew testGithubDebugUnitTest --tests me.yoganata.zyn.data.personalization.RecommendationEngineTest`
   and the personal cache tests pass.

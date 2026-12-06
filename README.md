@@ -69,7 +69,7 @@ Requires JDK 17+ and Android SDK platform 37.2 with build-tools 37.
 git clone https://github.com/Yoganataa/zyn-music.git
 cd zyn-music
 ./gradlew assembleGithubDebug
-./gradlew testGithubDebugUnitTest   # 92 JVM tests
+./gradlew testGithubDebugUnitTest
 ```
 
 The debug APK is at `app/build/outputs/apk/github/debug/app-github-debug.apk`.

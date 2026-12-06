@@ -196,6 +196,21 @@ class RecommendationEngineTest {
     }
 
     @Test
+    fun pickSeeds_singleRemainingSlotPrefersGenreOverArtist() {
+        val seeds = RecommendationEngine.pickSeeds(
+            stats = listOf(stat("played", artist = "Artis Lain")),
+            favorites = emptyList(),
+            onboardingArtists = listOf("Artis Pilihan"),
+            fallbackSongs = listOf(song("artist-song", artist = "Artis Pilihan")),
+            now = now,
+            limit = 2,
+            genreSeeds = listOf(song("genre-a", artist = "Genre A"))
+        )
+
+        assertEquals(listOf("played", "genre-a"), seeds.map { it.song.videoId })
+    }
+
+    @Test
     fun mergeCandidates_combinesDuplicateSeedHits() {
         val a = RecommendationCandidate(song("a"), seedHits = 1, seedWeight = 0.3, positionScore = 0.2)
         val b = RecommendationCandidate(song("a"), seedHits = 2, seedWeight = 0.8, positionScore = 0.9)

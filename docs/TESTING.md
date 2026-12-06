@@ -11,8 +11,8 @@ the updater.
 ./gradlew testGithubDebugUnitTest --tests me.yoganata.zyn.QueueOpsTest
 ```
 
-92 tests currently. They must stay free of Android APIs; add the real
-`org.json` test dependency when a parser needs it.
+The JVM suite must stay free of Android APIs; add the real `org.json` test
+dependency when a parser needs it.
 
 | Area | Suites |
 | --- | --- |
