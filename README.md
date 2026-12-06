@@ -1,139 +1,96 @@
-# Zyn (`me.yoganata.zyn`)
+# Zyn
 
-A lightweight YouTube Music player for Android 7–10 devices with 2–3 GB of RAM,
-built with **InnerTube**, **Jetpack Compose**, **Media3**, **Room**, and
-**Coil**. No login, no ads, no analytics.
+**A lightweight YouTube Music player for Android 7–10 phones with 2–3 GB of RAM.**
+Anonymous playback, no ads, no analytics, and personalization that stays on the device.
 
-[Download the latest release](https://github.com/Yoganataa/zyn/releases/latest) ·
-[GPL-3.0 license](LICENSE) · [Credits](CREDITS.md) · [Privacy](PRIVACY.md)
+[![Android 7+](https://img.shields.io/badge/Android-7%2B-3DDC84?logo=android&logoColor=white)](https://developer.android.com/about/versions/nougat)
+[![License: GPL-3.0](https://img.shields.io/badge/License-GPL--3.0-blue)](LICENSE)
+[![Version 0.1.0](https://img.shields.io/badge/version-0.1.0-C9B8FF)](https://github.com/Yoganataa/zyn-music/releases/latest)
 
-## Features
+| Home | Player |
+| :---: | :---: |
+| <img src="docs/screenshots/home.png" alt="Home screen with mood chips, quick access, For you, and the mini player" width="250"> | <img src="docs/screenshots/player.png" alt="Full player with artwork, wave seek bar, and transport controls" width="250"> |
+| **Lyrics** | **Settings** |
+| <img src="docs/screenshots/lyrics.png" alt="Synchronized lyrics with the active line highlighted" width="250"> | <img src="docs/screenshots/settings.png" alt="Settings with lite mode, animations, cover and audio quality" width="250"> |
 
-- **Anonymous InnerTube playback**: `InnerTubeClient` + `InnerTubeParser` use
-  `OkHttp` and the platform `org.json` (no JS engine). WEB_REMIX for browsing
-  and search, VISIONOS for playback, LRCLIB for lyrics.
-- **Three tabs**: Home (greeting, YouTube mood chips, quick access, mixes,
-  history, picks), Explore (search + radio feed), and Collection (playlists,
-  favorites, offline, history). Player and Settings open as full-screen
-  overlays.
-- **Locale-aware catalog**: InnerTube `hl` follows the app language and `gl`
-  follows the device region, validated against YouTube's supported regions, so
-  Home chips, mixes, search, and radio stay in the same language as the UI.
-- **Gapless playback (default)**: about 20 s before a song ends, the next queue
-  entry is resolved and queued in the same ExoPlayer, so automatic track
-  changes have no silence. Fade 1.5 s and Direct remain available; manual skips
-  stay instant. Gapless stays on one ExoPlayer for low-RAM devices.
-- **Optional crossfade**: a 6-second overlap uses a second ExoPlayer only when
-  selected. It warns on devices with 2–3 GB RAM and shows a persistent warning
-  while active. A full DSP crossmix (beat/key/vocal analysis plus a DSP chain)
-  is not included because it is much heavier than a crossfade.
-- **Karaoke**: synchronized LRCLIB lyrics are parsed into timed lines, the
-  active line is highlighted, the list scrolls automatically, and tapping a line
-  seeks to it. Lite mode keeps karaoke with a solid line highlight and no
-  animation.
-- **Dark lavender theme**: background `#0F0F12`, cards `#1B1B21`, accent
-  `#C9B8FF`; cover gradients are extracted from artwork without Palette or blur.
-  Android 12+ can use the wallpaper accent (Material You) while keeping the dark
-  background; the launcher icon has a monochrome layer for Android 13+.
-- **Local personalization**: `StatsRecorder` records completion/skip/listening
-  time, `RecommendationEngine` scores on-device, and Home shows For You / Most
-  Played / Give It a Break / Because You Like X rows. Onboarding picks up to five
-  favorite artists; "Not interested" and "Don't recommend artist" feedback is
+## Why Zyn
+
+- **Light where it matters.** Lite mode turns on automatically on low-RAM
+  devices: smaller cover decodes, shorter motion, and a small APK (about 3 MB).
+  The release build idles around 65 MB PSS on the 1.8 GB test phone.
+- **Anonymous by design.** No account, no login, no ads, no analytics. Browsing
+  and playback use the public InnerTube endpoints; lyrics come from LRCLIB.
+- **Your data stays here.** Favorites, history, playlists, play stats, and
+  recommendation seeds live in Room and SharedPreferences on the device.
+
+## What it does
+
+- **Gapless playback by default.** The next queue entry is resolved about 20
+  seconds before the song ends and appended to the same player, so automatic
+  changes have no silence. A 6-second crossfade with a second player, a short
+  fade, and a direct switch are also available.
+- **A queue that survives.** Play next, add to queue, shuffle, repeat, a sleep
+  timer, and a JSON snapshot that restores the queue after process death. Radio
+  fills Up Next up to 60 songs and resets when you start a new song.
+- **Lyrics and karaoke.** Synchronized LRCLIB lyrics highlight the active line,
+  scroll themselves, and seek when tapped. Lite mode keeps karaoke with a solid
+  highlight and a slower poll.
+- **Personalization on-device.** "For you" grows from songs you actually chose,
+  favorites, and onboarding artists. Radio autoplay may rank candidates but
+  never seeds the row. "Not interested" and "Don't recommend this artist" are
   undoable.
-- **Full player**: wave seek bar, Up Next queue grouped by Played / Now Playing /
-  Up Next / Radio, lyrics, related songs, shuffle, repeat (`OFF`/`ALL`/`ONE`),
-  sleep timer, and a 1.5-second fade with a single ExoPlayer.
-- **Persistent queue**: a v2 `queue.json` snapshot (origin + `sourceLabel`) is
-  restored after process death; play-next and add-to-queue are undoable.
-- **Automatic lite mode** for `isLowRamDevice` or ≤ 3 GB RAM: thumbnails are
-  capped at 160 px and animations are off. Audio quality Low/Normal/High
-  (64/128/256 kbps), cover quality Low/Medium/High.
-- **Storage**: 16 MB memory + 64 MB disk image cache with real usage and a clear
-  button; sequential offline downloads; local favorites, history (max 50), and
-  playlists.
-- **In-app updates** (GitHub build): checks `version.json`, downloads the APK,
-  verifies SHA-256, package name, `versionCode`, and signing certificate, then
-  opens the Android installer. The F-Droid build has no install permission and
-  no update menu.
-- **Two languages**: Indonesian and English, including plurals for song and
-  playlist counts. A fresh install follows the device locale: Indonesian
-  devices start in Indonesian and every other locale starts in English; the
-  catalog uses the same language as the UI.
+- **Music from YouTube's catalog.** Home moods, mixes, search, radio, and
+  related songs follow the app language and the device region.
+- **Offline, favorites, history, playlists.** Sequential downloads with progress,
+  a 50-song history, local playlists, and a folder you can clear from Settings.
+- **Two languages and a calm dark theme.** Indonesian by default, full English
+  parity, a lavender accent, and cover gradients extracted without Palette or
+  blur.
+- **Updates you control.** The GitHub build checks `version.json` at most once
+  per day and shows a badge; it never downloads on its own. Every APK is checked
+  against its SHA-256, package name, version, and signing certificate before the
+  Android installer opens. The `fdroid` flavor omits the updater.
 
-## Architecture
+## Install
 
-- Flow: `MusicApplication` (lazy singletons) → `MainActivity` → `MainScreen`
-  (three tabs) → `MainViewModel`; `PlayerScreen`, `SettingsScreen`, and
-  `OnboardingSheet` are full-screen overlays in `ui/sheets`.
-- `MainViewModel` owns screen/player/queue state and calls Room DAOs,
-  `InnerTubeClient`, `OfflineManager`, and `MediaController` directly. There is
-  no DI, repository, or navigation layer.
-- `PlaybackService` is only a `MediaSessionService` around one ExoPlayer. Pure
-  queue rules live in `QueueNavigator` and `QueueOps`; `QueueStore` keeps the
-  snapshot, `HomeFeedCache` keeps the v3 Home feed, `PersonalHomeCache` keeps
-  personal rows, and `HomeChipMapper` trims YouTube's own chips and provides
-  locale-aware search fallbacks.
-- Karaoke uses the `Lyrics`/`LyricLine` models, the pure `LrcParser`, and
-  `KaraokeTiming`; `FullPlayerSheet.kt` only handles position polling,
-  auto-scroll, and presentation.
-- Personalization: `StatsRecorder` writes `song_stats` through one sequential
-  channel, `RecommendationEngine` (pure and testable) selects seeds and scores
-  radio candidates, and `MainViewModel` assembles the rows.
-  `hidden_recommendations` stores negative feedback. The personal cache lasts
-  6 hours (12 in lite mode) and refreshes after three new plays.
-- Updates: `UpdateChecker`, `UpdateDownloader`, `ApkVerifier`, and
-  `UpdateInstaller` in `data/update`; UI state lives in `UpdateUiState`.
-- UI uses `SongThumbnail` (bounded Coil decode, crossfade off),
-  `LocalLiteMode`/`LocalAnimations`/`LocalCoverQuality`, and
-  `baseline-prof.txt` for install-time AOT compilation.
+Download the latest APK from
+[GitHub Releases](https://github.com/Yoganataa/zyn-music/releases/latest) and
+open it on the phone. Android 7.0 or newer is required. Installing updates needs
+the usual "install unknown apps" permission; the app only opens the system
+installer after verifying the download.
 
-## Build and test
+## Build
+
+Requires JDK 17+ and Android SDK platform 37.2 with build-tools 37.
 
 ```bash
-./gradlew testGithubDebugUnitTest      # 62 JVM unit tests
-./gradlew assembleGithubDebug          # build with in-app updates
-./gradlew assembleFdroidDebug          # build without install permission
-./gradlew assembleGithubRelease        # R8 + resource shrinking
+git clone https://github.com/Yoganataa/zyn-music.git
+cd zyn-music
+./gradlew assembleGithubDebug
+./gradlew testGithubDebugUnitTest   # 82 JVM tests
 ```
 
-Requires JDK 17+ and Android SDK platform 37.2 + build-tools 37
-(`compileSdk = 37`, `compileSdkMinor = 2`). Release uses R8 + resource
-shrinking.
+The debug APK is at `app/build/outputs/apk/github/debug/app-github-debug.apk`.
+`assembleGithubRelease` runs R8 and resource shrinking; it is signed when
+`keystore.properties` exists. The `fdroid` flavor is built the same way with
+`assembleFdroidDebug`.
 
-Outputs:
+## Docs
 
-- `app/build/outputs/apk/github/debug/app-github-debug.apk`
-- `app/build/outputs/apk/fdroid/debug/app-fdroid-debug.apk`
-- `app/build/outputs/apk/github/release/app-github-release.apk`
+| | |
+| --- | --- |
+| [Architecture](docs/ARCHITECTURE.md) | State ownership, playback boundaries, no DI |
+| [Motion](docs/MOTION.md) | Tokens, surfaces, and the low-end rules |
+| [Performance](docs/PERFORMANCE.md) | Measured jank, cold start, memory |
+| [Testing](docs/TESTING.md) | JVM suites and the device smoke checklist |
+| [Release](docs/RELEASE.md) | Versioning, signing, tags, updater |
 
-### Signing a release
+Contributors start with [CONTRIBUTING.md](CONTRIBUTING.md) and `AGENTS.md`.
+Agent procedures live in [`.agents/skills/`](.agents/skills/).
 
-Copy `keystore.properties.example` to `keystore.properties`, fill in the
-credentials, and put the release keystore in the project root.
-`keystore.properties`, `*.jks`, and `*.keystore` are already ignored by Git.
-Without that file the release build still runs but produces an unsigned APK.
-
-For CI, store the keystore as base64 in the `RELEASE_KEYSTORE_BASE64` secret and
-set `RELEASE_KEYSTORE_PASSWORD`, `RELEASE_KEY_ALIAS`, and
-`RELEASE_KEY_PASSWORD`. The release workflow writes a temporary
-`keystore.properties` from those secrets.
-
-## Releases
-
-Every `v*` tag runs `.github/workflows/release.yml`:
-
-1. Build and test the `github` variant.
-2. Sign the release APK.
-3. Copy the APK to `Zyn.apk` and compute its SHA-256.
-4. Generate `version.json` from the version in `app/build.gradle.kts` and the
-   notes in `CHANGELOG.md`.
-5. Upload `Zyn.apk`, `version.json`, and the release notes to GitHub Releases.
-
-The in-app updater reads
-`https://github.com/Yoganataa/zyn/releases/latest/download/version.json`.
-
-## License
+## Credits and license
 
 Zyn is licensed under the **GNU General Public License v3.0**. See
-[LICENSE](LICENSE). This project is not affiliated with YouTube, Google, or
-LRCLIB.
+[LICENSE](LICENSE), [CREDITS.md](CREDITS.md), and [PRIVACY.md](PRIVACY.md).
+
+Zyn is not affiliated with YouTube, Google, or LRCLIB.

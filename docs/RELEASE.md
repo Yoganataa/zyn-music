@@ -3,13 +3,23 @@
 Zyn ships from GitHub Releases. The `github` flavor includes the in-app updater;
 the `fdroid` flavor does not.
 
+## Repository settings
+
+Name: `zyn-music` under `Yoganataa`. Suggested description: "Lightweight
+anonymous YouTube Music player for low-RAM Android phones." Suggested topics:
+`android`, `kotlin`, `jetpack-compose`, `music-player`, `youtube-music`,
+`innertube`, `media3`, `offline-music`, `low-end`.
+
+The repository URL, `UPDATE_REPO`, README links, SECURITY advisory links, and
+the issue-template links must all use `zyn-music`.
+
 ## Before tagging
 
 1. Bump `versionCode` and `versionName` in `app/build.gradle.kts`.
 2. Add the matching `## [x.y.z]` section to `CHANGELOG.md`. For 0.1.0 use only
    `### Added`; no `Changed`, `Fixed`, date, or compare links.
-3. Confirm `UPDATE_REPO` points at the real repository. It is currently
-   `Yoganataa/zyn`; the rename to `Yoganataa/zyn-music` must land here first.
+3. Confirm `UPDATE_REPO` points at the real repository
+   (`Yoganataa/zyn-music`). A wrong name makes the updater fail quietly.
 4. Run the gates from `docs/TESTING.md` and the device smoke checklist.
 5. Build the signed APK:
 

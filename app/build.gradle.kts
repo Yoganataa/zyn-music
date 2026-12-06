@@ -45,7 +45,7 @@ android {
         targetSdk = 37
         versionCode = 1
         versionName = "0.1.0"
-        buildConfigField("String", "UPDATE_REPO", "\"Yoganataa/zyn\"")
+        buildConfigField("String", "UPDATE_REPO", "\"Yoganataa/zyn-music\"")
     }
 
     flavorDimensions += "distribution"

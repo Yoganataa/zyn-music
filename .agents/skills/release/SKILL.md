@@ -12,8 +12,8 @@ Read `docs/RELEASE.md` for the full procedure. This is the checklist.
 1. `versionCode` and `versionName` bumped in `app/build.gradle.kts`.
 2. `CHANGELOG.md` has `## [x.y.z]` with the same version. For 0.1.0 only
    `### Added`; no date, compare links, `Changed`, or `Fixed`.
-3. `UPDATE_REPO` points at the real repository (`Yoganataa/zyn-music` after the
-   rename). A wrong repo makes the updater fail quietly.
+3. `UPDATE_REPO` points at the real repository (`Yoganataa/zyn-music`). A
+   wrong repo makes the updater fail quietly.
 4. Gates from `docs/TESTING.md` pass and the device smoke check is done.
 5. `./gradlew assembleGithubRelease` produces a signed APK. Without
    `keystore.properties` it is unsigned.

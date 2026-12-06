@@ -10,7 +10,7 @@ release is **0.1.x**.
 Do not open a public issue for security problems. Use the **Report a
 vulnerability** feature on the repository's Security tab:
 
-<https://github.com/Yoganataa/zyn/security/advisories/new>
+<https://github.com/Yoganataa/zyn-music/security/advisories/new>
 
 Include the app version, Android version, reproduction steps, and the potential
 impact. Reports are reviewed before details are published.

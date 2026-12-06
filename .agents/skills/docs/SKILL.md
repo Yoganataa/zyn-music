@@ -17,8 +17,8 @@ description: Use when writing or editing Zyn documentation, README, CHANGELOG, C
 
 ## Rules
 
-- Other project names (Mochy, Metrolist, InnerTune) appear only in `CREDITS.md`.
-  Do not put them in code, comments, README, AGENTS.md, or docs.
+- Other open-source music player names appear only in `CREDITS.md`. Do not put
+  them in code, comments, README, AGENTS.md, docs, or skills.
 - Do not add project or brand prefixes to folders, files, functions, classes, or
   tests. The Zyn name is product identity: app id, label, strings, launcher,
   user-agent, log tag, persisted keys.

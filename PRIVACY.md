@@ -21,8 +21,9 @@ personalization history, and downloads from Settings or by clearing app data.
   Requests carry a Zyn user-agent and a self-generated anonymous visitor ID;
   there are no login cookies.
 - **LRCLIB** — song title and artist are sent to look up lyrics.
-- **GitHub** — GitHub builds only, when the user taps "Check" in Settings; the
-  request fetches `version.json` and the update APK.
+- **GitHub** — GitHub builds only. The app checks `version.json` on launch at
+  most once per day, or when the user taps "Check" in Settings; a download only
+  starts after the user chooses to update.
 
 No data is sent to a server owned by the Zyn developer.
 

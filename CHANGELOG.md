@@ -5,82 +5,52 @@ All notable changes to Zyn are recorded in this file.
 The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/),
 and versions follow [Semantic Versioning](https://semver.org/).
 
-## [Unreleased]
-
-### Changed
-
-- Gapless playback is the default track transition: the next queue entry is
-  resolved and queued in ExoPlayer about 20 s before the current song ends, so
-  automatic changes run without silence. Fade 1.5 s and Direct remain options.
-- Added an optional 6-second Crossfade transition that overlaps two ExoPlayers.
-  It is off by default, warns on low-RAM devices, and shows a persistent warning
-  while active; Gapless remains the default.
-- The Home header follows the app language ("Musik" / "Music") and uses the
-  Zyn launcher mark (Z + play) instead of a generic music note; search and
-  settings icons use the outlined style.
-- A fresh install follows the device locale: Indonesian devices start in
-  Indonesian and every other locale starts in English. The saved language
-  choice still wins afterwards, and switching it reloads Home and personal
-  rows in the new language.
-- Home now shows YouTube's own mood chips and uses their browse params, so chip
-  labels, mixes, and songs follow the app language instead of a fixed
-  Indonesian mood list.
-- InnerTube `hl` follows the app language and `gl` follows the device region,
-  validated against YouTube's supported regions with a `US` fallback.
-- The quick access tiles use language-aware queries, and "Pop Indonesia today"
-  became "Trending today".
-- Onboarding artist suggestions come from the loaded feed, history, and
-  favorites instead of a fixed Indonesian artist list.
-- Quick access labels are vertically centered in their cards.
-- The selected mood or quick-mix shelf now appears directly below the quick
-  access grid, so tapping a chip or mix tile shows results immediately.
-- Collection sections opened from Home return to Home on the back arrow and
-  system back; sections opened from the Collection tab still return to the hub.
-- `HomeFeedCache` is version 3, stores the app language and device region, and
-  drops the old app-mapped chips when either changes.
-
-### Fixed
-
-- The bottom navigation ripple now stays inside the active-tab pill instead of
-  covering the whole tab.
-
-## [0.1.0] - 2026-12-05
+## [0.1.0] - Unreleased
 
 First public release.
 
 ### Added
 
-- Synchronized lyrics from LRCLIB with a karaoke view: the active line is
-  highlighted, the list scrolls automatically, and tapping a line seeks to it.
-- Lite mode keeps karaoke with a solid line highlight and no animation.
-- Update checker in Settings for GitHub builds: reads `version.json`, downloads
-  the APK, verifies SHA-256, package name, `versionCode`, and signing
-  certificate before opening the Android installer.
-- `github` and `fdroid` build flavors; `REQUEST_INSTALL_PACKAGES` is present only
-  in the `github` flavor.
-- License and credits pages, contribution guide, security policy, and privacy
-  notes.
-
-### Changed
-
-- Generic internal names were cleaned up: `MusicApplication`, `AppTheme`,
-  `AppColors`, `AppPreferences`, `SongThumbnail`, `FilterPill`, `SectionHeader`,
-  `BrandLogo`, and `LocalAnimations`.
-- Component file renamed to `Components.kt`.
-- Version restarted at `0.1.0` (`versionCode` 1) for the first public release.
-- The version shown in Settings now comes from `BuildConfig.VERSION_NAME`
-  instead of a separate string.
-- Ripple effects now follow the shape of cards, chips, rows, and buttons.
-- KDoc, comments, documentation, and log messages are written in English;
-  Indonesian remains the default UI locale.
-
-### Security
-
-- `allowBackup` is disabled so history, playlists, and preferences are not
-  included in device backups.
-- Cleartext HTTP is disabled; every endpoint uses HTTPS.
-- Update APKs are rejected when the hash, package, version, or certificate does
-  not match.
-
-[0.1.0]: https://github.com/Yoganataa/zyn/releases/tag/v0.1.0
-[Unreleased]: https://github.com/Yoganataa/zyn/compare/v0.1.0...HEAD
+- Anonymous InnerTube playback: WEB_REMIX for browsing and search, VISIONOS for
+  stream resolution, and LRCLIB for lyrics. No login, ads, or analytics.
+- Three tabs: Home with moods, quick access, mixes, history, and personal rows;
+  Explore with search and a radio feed; Collection with playlists, favorites,
+  offline songs, and history.
+- Full player with artwork, a wave seek bar, Up Next, lyrics, related songs,
+  shuffle, repeat, and a sleep timer.
+- Gapless playback as the default transition, plus a 6-second crossfade with a
+  second player, a 1.5-second fade, and a direct switch.
+- A queue that survives process death, with play next, add to queue, undo, and a
+  radio chain that fills up to 60 songs and resets on a new song.
+- Synchronized lyrics with a karaoke highlight, auto-scroll, and seek on tap.
+- Local personalization seeded only by explicit plays, favorites, and onboarding
+  artists; radio plays can rank candidates but never seed "For you".
+  "Not interested" and "Don't recommend this artist" are undoable.
+- On-device play stats with separate explicit and radio counters, plus home and
+  personal caches that never replace a good feed with an empty response.
+- Offline downloads with progress and a clearable folder, favorites, a 50-song
+  history, and local playlists.
+- Locale-aware catalog requests: the app language drives `hl`, the device region
+  drives `gl`, with a supported-region fallback.
+- Indonesian default and full English parity, including plurals and
+  device-locale selection on first launch.
+- Automatic lite mode for low-RAM devices: smaller cover decodes, shorter motion,
+  and a solid karaoke highlight.
+- Motion tokens and transitions for tabs, the player, mini player, track changes,
+  settings, onboarding, collection sections, search results, and active rows,
+  with an Animations toggle and a 0.1.0 release benchmark in
+  `docs/PERFORMANCE.md`.
+- Fixed dark theme with a lavender accent, cover gradients without Palette or
+  blur, and an optional wallpaper accent on Android 12+.
+- A GitHub updater that checks `version.json` at most once per day, shows a badge
+  and snackbar, never downloads automatically, and verifies SHA-256, package
+  name, `versionCode`, and signing certificate before installing.
+- `github` and `fdroid` flavors; only the GitHub build includes the updater and
+  install permission.
+- R8, resource shrinking, and a baseline profile for the release build.
+- Room schema v3 with non-destructive migrations from v1 and v2.
+- Documentation: README with previews, architecture, motion, performance,
+  testing, release, credits, privacy, security, and contributing guides, plus
+  agent procedures in `.agents/skills/`.
+- Security defaults: backups disabled, cleartext HTTP rejected, and the update
+  installer verifies the downloaded APK before opening the system prompt.
