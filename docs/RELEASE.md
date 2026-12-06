@@ -57,6 +57,9 @@ Pushing the tag runs `.github/workflows/release.yml`:
 - uploads `Zyn.apk` and `version.json` to the GitHub release;
 - writes release notes from the matching `CHANGELOG.md` section.
 
+Use the same keystore as the previous releases. A different key makes the
+updater reject the APK because the signing certificate no longer matches.
+
 `version.json` contains `versionCode`, `versionName`, `apk`, `sha256`, and
 `notes`. The updater reads it from
 `https://github.com/<UPDATE_REPO>/releases/latest/download/version.json`; a 404
