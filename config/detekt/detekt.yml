@@ -1,5 +1,6 @@
-# Detekt gate for Zyn. Only the rules that caught real problems in the audit
-# are active; the baseline records findings that existed when the gate landed.
+# Detekt gate for Zyn. 2.x is required for Kotlin 2.4 and Gradle 9; 1.23.x
+# does not understand this toolchain. Only the rules that caught real problems
+# in the audit are active; the baseline records the findings that predate them.
 complexity:
   active: true
   LargeClass:
