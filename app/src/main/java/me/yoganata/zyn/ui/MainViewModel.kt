@@ -967,7 +967,8 @@ class MainViewModel(application: Application) : AndroidViewModel(application) {
                 }
             } catch (e: CancellationException) {
                 throw e
-            } catch (_: Exception) {
+            } catch (e: Exception) {
+                Log.w("Zyn", "Failed to load lyrics", e)
                 if (playback.state.value.currentSong?.videoId == song.videoId) {
                     _lyricsState.value = LyricsState.Error
                 }

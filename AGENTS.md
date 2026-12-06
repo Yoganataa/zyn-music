@@ -9,6 +9,7 @@ User instructions in chat override this file. When a convention changes, update 
 | Need | Source |
 | --- | --- |
 | Build, test, lint, device check | this file |
+| State ownership, playback boundaries, why no DI | `docs/ARCHITECTURE.md` |
 | Product, install, screenshots | `README.md` |
 | Third-party credits | `CREDITS.md` |
 | Version, SDK, `UPDATE_REPO` | `app/build.gradle.kts` |
@@ -22,6 +23,8 @@ Run from the repo root with the checked-in wrapper. JDK 17+ (JDK 21 works) and `
 - All JVM tests: `./gradlew testGithubDebugUnitTest`
 - One suite: `./gradlew testGithubDebugUnitTest --tests me.yoganata.zyn.FormattersTest`
 - Static check: `./gradlew lintGithubDebug`
+- Detekt gate: `./gradlew detekt` (baseline in `config/detekt/baseline.xml`)
+- Repo audit: `bash scripts/audit.sh` (size, catches, TODO, secrets, brand, inventory)
 - Debug APKs: `./gradlew assembleGithubDebug` and `./gradlew assembleFdroidDebug`
 - Release APK: `./gradlew assembleGithubRelease` (R8 + resource shrinking; signed only when `keystore.properties` exists)
 - Outputs: `app/build/outputs/apk/github/debug/app-github-debug.apk`, `.../fdroid/debug/app-fdroid-debug.apk`, `.../github/release/app-github-release.apk`
@@ -68,9 +71,10 @@ Only rules that are not obvious from the code:
 - Playback position is not in `PlayerUiState`; `MiniPlayerProgress` and `WaveSeekBar` poll `currentPositionMs()` once per second so a playing track does not recompose the screen.
 - Queue behavior: tapping a song appends it (or jumps if queued) and never resets the queue, but a new song resets the radio chain and drops stale RADIO entries after it so Up Next reseeds from the current song. "Putar" (`playAll`) replaces the queue. The radio chain fills up to 60 songs and appends when 3 remain; `playAll`, the first song of an empty queue, and a user jump reset it, while radio auto-advance keeps the chain.
 - Stats: completion is ≥85% of duration; a skip is under 30 s or 30% of duration. Hidden recommendations ("Tidak suka", "Jangan rekomendasikan artis") update rows immediately and are undoable.
-- Room is v3 with `exportSchema = false`; `MIGRATION_1_2` and `MIGRATION_2_3` must stay. Entity changes need a version bump plus a migration or destructive fallback. Song metadata is duplicated across six entities and `toSong()`/`SongEntities.kt` mappers; update all.
-- Cancellation must be rethrown in playback, download, and update coroutines; otherwise a rapid track change or cancelled download is reported as a failure.
-- `MainViewModel` binds the `MediaController` ~350 ms after init so ExoPlayer creation does not compete with the first frame; `awaitController()` re-binds if the user taps earlier. Keep the delay.
+- Room is v3 with `exportSchema = false`; `MIGRATION_1_2` and `MIGRATION_2_3` must stay. Entity changes need a version bump plus a migration; never destructive fallback on an existing install. Song metadata is duplicated across six entities and `toSong()`/`SongEntities.kt` mappers; update all.
+- Cancellation must be rethrown in playback, download, and update coroutines; otherwise a rapid track change or cancelled download is reported as a failure. Empty catches are forbidden: every catch logs, rethrows, or sets a user-visible error.
+- `PlaybackCoordinator` binds the `MediaController` ~350 ms after init so ExoPlayer creation does not compete with the first frame; `awaitController()` re-binds if the user taps earlier. Keep the delay.
+- Source files have a 1,500-line soft limit; split by responsibility, not by layer. `./gradlew detekt` and `scripts/audit.sh` run in CI.
 - JVM tests need the real `org.json` test dependency; keep parser, queue, personalization, lyrics, and cache logic free of Android APIs. Test pure helpers, not `MainViewModel`.
 - minSdk 24 with Java 17 and no core-library desugaring: avoid `java.time` and APIs newer than 24 unless guarded.
 - Offline and update downloads run in `viewModelScope`, not WorkManager; they stop with the process and bulk offline downloads are sequential. `UpdateDownloader` caps downloads at 80 MB and deletes its `.tmp` on failure.

@@ -33,6 +33,15 @@ jobs:
       - name: Unit tests
         run: ./gradlew testGithubDebugUnitTest
 
+      - name: Android lint
+        run: ./gradlew lintGithubDebug
+
+      - name: Detekt
+        run: ./gradlew detekt
+
+      - name: Repository audit
+        run: bash scripts/audit.sh
+
       - name: Build debug variants
         run: ./gradlew assembleGithubDebug assembleFdroidDebug
 
