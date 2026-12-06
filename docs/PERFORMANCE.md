@@ -56,8 +56,8 @@ Other numbers:
 
 | Metric | Result |
 | --- | --- |
-| Cold start (`am start -W`) | 854–882 ms (3 runs: 882, 863, 854) |
-| Memory after 18 s idle, queue restored | 65 MB PSS, 174 MB RSS |
+| Cold start (`am start -W`) | 862–882 ms (final build: 871, 862, 869; earlier runs 882, 863, 854) |
+| Memory after 18 s idle, queue restored | 59–65 MB PSS, 164–174 MB RSS |
 | Audio underruns during 10 crossfades | none in `logcat` |
 | Release APK | 3.12 MB |
 

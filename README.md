@@ -17,7 +17,7 @@ Anonymous playback, no ads, no analytics, and personalization that stays on the 
 
 - **Light where it matters.** Lite mode turns on automatically on low-RAM
   devices: smaller cover decodes, shorter motion, and a small APK (about 3 MB).
-  The release build idles around 65 MB PSS on the 1.8 GB test phone.
+  The release build idles around 60 MB PSS on the 1.8 GB test phone.
 - **Anonymous by design.** No account, no login, no ads, no analytics. Browsing
   and playback use the public InnerTube endpoints; lyrics come from LRCLIB.
 - **Your data stays here.** Favorites, history, playlists, play stats, and
