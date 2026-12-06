@@ -181,6 +181,29 @@ object QueueOps {
         return QueueMutation(workingQueue, workingOrigins, newCurrent)
     }
 
+    /**
+     * Removes radio entries after [fromIndex] so a new explicit song does not
+     * inherit the previous song's radio chain. Explicit songs after it stay.
+     */
+    fun trimRadioAfter(
+        queue: List<Song>,
+        origins: List<QueueOrigin>,
+        fromIndex: Int
+    ): QueueMutation {
+        val current = fromIndex.coerceIn(0, maxOf(queue.lastIndex, 0))
+        val safeOrigins = normalizeOrigins(queue.size, origins)
+        if (queue.isEmpty()) return QueueMutation(queue, safeOrigins, current)
+        val keep = queue.indices.filter { index ->
+            index <= current || safeOrigins[index] != QueueOrigin.RADIO
+        }
+        if (keep.size == queue.size) return QueueMutation(queue, safeOrigins, current)
+        return QueueMutation(
+            queue = keep.map { queue[it] },
+            origins = keep.map { safeOrigins[it] },
+            currentIndex = current
+        )
+    }
+
     /** Groups the queue for the "Up Next" tab. */
     fun sections(
         queue: List<Song>,

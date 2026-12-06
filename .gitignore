@@ -35,5 +35,8 @@ Thumbs.db
 # Logs
 *.log
 
-# Local agent instructions (keep private)
-AGENTS.md
+# codebase-memory local index (generated)
+.codebase-memory/
+
+# Local agent overrides (keep private)
+AGENTS.override.md

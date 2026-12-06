@@ -1,6 +1,7 @@
 package me.yoganata.zyn.data.local
 
 import androidx.compose.runtime.Immutable
+import androidx.room.ColumnInfo
 import androidx.room.Dao
 import androidx.room.Embedded
 import androidx.room.Entity
@@ -58,7 +59,9 @@ data class SongStatsEntity(
     val skipCount: Int = 0,
     val firstPlayedAt: Long = 0L,
     val lastPlayedAt: Long = 0L,
-    val lastSource: String? = null
+    val lastSource: String? = null,
+    @ColumnInfo(defaultValue = "0") val explicitPlayCount: Int = 0,
+    @ColumnInfo(defaultValue = "0") val radioPlayCount: Int = 0
 )
 
 /** Local negative feedback: a song or artist that should not be recommended again. */
@@ -123,15 +126,18 @@ fun FavoriteEntity.toSong(): Song = Song(videoId, title, artist, thumbnailUrl, d
 fun HistoryEntity.toSong(): Song = Song(videoId, title, artist, thumbnailUrl, durationSec)
 fun PlaylistSongEntity.toSong(): Song = Song(videoId, title, artist, thumbnailUrl, durationSec)
 fun OfflineSongEntity.toSong(): Song = Song(videoId, title, artist, thumbnailUrl, durationSec)
+fun SongStatsEntity.toSong(): Song = Song(videoId, title, artist, thumbnailUrl, durationSec)
 
 fun SongStatsEntity.toPlayStat(): PlayStat = PlayStat(
-    song = Song(videoId, title, artist, thumbnailUrl, durationSec),
+    song = toSong(),
     playCount = playCount,
     totalPlayedMs = totalPlayedMs,
     completedCount = completedCount,
     skipCount = skipCount,
     firstPlayedAt = firstPlayedAt,
-    lastPlayedAt = lastPlayedAt
+    lastPlayedAt = lastPlayedAt,
+    explicitPlayCount = explicitPlayCount,
+    radioPlayCount = radioPlayCount
 )
 
 /** DAO for the `favorites` table. */

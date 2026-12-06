@@ -1,5 +1,7 @@
 package me.yoganata.zyn.data.local
 
+import android.util.Log
+import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.CompletableDeferred
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
@@ -21,7 +23,12 @@ class StatsRecorder(
 ) {
 
     private sealed interface Event {
-        data class Start(val song: Song, val source: String?, val now: Long) : Event
+        data class Start(
+            val song: Song,
+            val source: String?,
+            val explicit: Boolean,
+            val now: Long
+        ) : Event
         data class Progress(val videoId: String, val deltaMs: Long) : Event
         data class Result(val videoId: String, val completed: Boolean, val skipped: Boolean) : Event
         data class Clear(val ack: CompletableDeferred<Unit>) : Event
@@ -34,16 +41,27 @@ class StatsRecorder(
             for (event in channel) {
                 try {
                     handle(event)
-                } catch (_: Exception) {
+                } catch (e: CancellationException) {
+                    throw e
+                } catch (e: Exception) {
                     // Stats are best-effort; never disturb playback.
+                    Log.w("Zyn", "Stats write failed", e)
                 }
             }
         }
     }
 
-    /** Records that [song] started playing. */
-    fun start(song: Song, source: String?, now: Long = System.currentTimeMillis()) {
-        channel.trySend(Event.Start(song, source, now))
+    /**
+     * Records that [song] started playing. [explicit] is false for radio
+     * autoplay so recommendation seeds never come from the radio chain.
+     */
+    fun start(
+        song: Song,
+        source: String?,
+        explicit: Boolean,
+        now: Long = System.currentTimeMillis()
+    ) {
+        channel.trySend(Event.Start(song, source, explicit, now))
     }
 
     /** Adds actual listening time (a delta, not an absolute position). */
@@ -81,31 +99,13 @@ class StatsRecorder(
 
     private suspend fun recordStart(event: Event.Start) {
         val song = event.song
-        val existing = dao.get(song.videoId)
-        val entity = if (existing != null) {
-            existing.copy(
-                title = song.title,
-                artist = song.artist,
-                thumbnailUrl = song.thumbnailUrl,
-                durationSec = song.durationSec,
-                playCount = existing.playCount + 1,
-                firstPlayedAt = if (existing.firstPlayedAt > 0L) existing.firstPlayedAt else event.now,
-                lastPlayedAt = event.now,
-                lastSource = event.source
+        dao.upsert(
+            song.toStatsEntity(
+                now = event.now,
+                source = event.source,
+                existing = dao.get(song.videoId),
+                explicit = event.explicit
             )
-        } else {
-            SongStatsEntity(
-                videoId = song.videoId,
-                title = song.title,
-                artist = song.artist,
-                thumbnailUrl = song.thumbnailUrl,
-                durationSec = song.durationSec,
-                playCount = 1,
-                firstPlayedAt = event.now,
-                lastPlayedAt = event.now,
-                lastSource = event.source
-            )
-        }
-        dao.upsert(entity)
+        )
     }
 }

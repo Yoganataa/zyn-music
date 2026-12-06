@@ -115,6 +115,39 @@ class QueueOpsTest {
     }
 
     @Test
+    fun trimRadioAfter_removesStaleRadioButKeepsExplicitSongs() {
+        val mutation = QueueOps.trimRadioAfter(
+            queue = listOf(a, b, c, d),
+            origins = listOf(
+                QueueOrigin.USER,
+                QueueOrigin.USER,
+                QueueOrigin.RADIO,
+                QueueOrigin.USER
+            ),
+            fromIndex = 1
+        )
+
+        assertEquals(listOf(a, b, d), mutation.queue)
+        assertEquals(
+            listOf(QueueOrigin.USER, QueueOrigin.USER, QueueOrigin.USER),
+            mutation.origins
+        )
+        assertEquals(1, mutation.currentIndex)
+    }
+
+    @Test
+    fun trimRadioAfter_keepsEverythingAtOrBeforeIndex() {
+        val mutation = QueueOps.trimRadioAfter(
+            queue = listOf(a, b, c),
+            origins = listOf(QueueOrigin.USER, QueueOrigin.RADIO, QueueOrigin.RADIO),
+            fromIndex = 2
+        )
+
+        assertEquals(listOf(a, b, c), mutation.queue)
+        assertEquals(2, mutation.currentIndex)
+    }
+
+    @Test
     fun remove_returnsNullWhenOnlyCurrentIsSelected() {
         assertNull(
             QueueOps.remove(

@@ -24,6 +24,8 @@ enum class DiscoveryLevel {
  * @property skipCount How many times the song was skipped before 30% of duration.
  * @property firstPlayedAt First playback time.
  * @property lastPlayedAt Most recent playback time.
+ * @property explicitPlayCount Starts chosen by the user (not radio autoplay).
+ * @property radioPlayCount Starts that came from the radio chain.
  */
 data class PlayStat(
     val song: Song,
@@ -32,7 +34,9 @@ data class PlayStat(
     val completedCount: Int,
     val skipCount: Int,
     val firstPlayedAt: Long,
-    val lastPlayedAt: Long
+    val lastPlayedAt: Long,
+    val explicitPlayCount: Int = 0,
+    val radioPlayCount: Int = 0
 )
 
 /**

@@ -77,19 +77,9 @@ class OfflineManager(
             if (!tempFile.renameTo(targetFile)) error("Could not save the audio file")
             onProgress(1f)
 
-            offlineDao.insert(
-                OfflineSongEntity(
-                    videoId = song.videoId,
-                    title = song.title,
-                    artist = song.artist,
-                    thumbnailUrl = song.thumbnailUrl,
-                    durationSec = song.durationSec,
-                    localPath = targetFile.absolutePath
-                )
-            )
-        } catch (e: Exception) {
+            offlineDao.insert(song.toOfflineEntity(targetFile.absolutePath))
+        } finally {
             tempFile.delete()
-            throw e
         }
     }
 

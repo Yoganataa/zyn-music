@@ -87,9 +87,10 @@ object RecommendationEngine {
     ): List<RecommendationSeed> {
         val favoriteIds = favorites.mapTo(HashSet()) { it.videoId }
         val selected = LinkedHashMap<String, RecommendationSeed>()
-        val rankedStats = stats.sortedByDescending {
-            songAffinity(it, it.song.videoId in favoriteIds, now)
-        }
+        // Radio autoplay must not decide what "For you" is built from.
+        val rankedStats = stats
+            .filter { it.explicitPlayCount > 0 }
+            .sortedByDescending { songAffinity(it, it.song.videoId in favoriteIds, now) }
 
         // Leave a slot for user-selected artists so onboarding still matters,
         // especially in lite mode where only two seeds are used.

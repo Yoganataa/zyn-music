@@ -238,6 +238,7 @@
     <string name="update_up_to_date_message">Kamu memakai versi terbaru Zyn (%1$s).</string>
     <string name="update_available_title">Pembaruan tersedia</string>
     <string name="update_available_message">Versi %1$s tersedia. Kamu memakai %2$s.</string>
+    <string name="update_available_snackbar">Versi %1$s tersedia.</string>
     <string name="update_notes_title">Catatan rilis</string>
     <string name="update_download">Unduh</string>
     <string name="update_later">Nanti</string>

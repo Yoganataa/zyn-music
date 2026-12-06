@@ -34,7 +34,9 @@ class RecommendationEngineTest {
         skipped: Int = 0,
         playedMs: Long = playCount * 200_000L,
         lastPlayedAt: Long = now - day,
-        durationSec: Long = 200L
+        durationSec: Long = 200L,
+        explicitPlayCount: Int = playCount,
+        radioPlayCount: Int = 0
     ) = PlayStat(
         song = song(id, artist, durationSec),
         playCount = playCount,
@@ -42,7 +44,9 @@ class RecommendationEngineTest {
         completedCount = completed,
         skipCount = skipped,
         firstPlayedAt = lastPlayedAt - day,
-        lastPlayedAt = lastPlayedAt
+        lastPlayedAt = lastPlayedAt,
+        explicitPlayCount = explicitPlayCount,
+        radioPlayCount = radioPlayCount
     )
 
     @Test
@@ -104,6 +108,38 @@ class RecommendationEngineTest {
         assertEquals(3, seeds.size)
         assertEquals(3, seeds.map { it.song.videoId }.distinct().size)
         assertTrue(seeds.any { it.song.videoId == "c" })
+    }
+
+    @Test
+    fun pickSeeds_ignoresRadioOnlyPlays() {
+        val stats = listOf(
+            stat("radio", playCount = 40, explicitPlayCount = 0, radioPlayCount = 40)
+        )
+        val seeds = RecommendationEngine.pickSeeds(
+            stats = stats,
+            favorites = emptyList(),
+            onboardingArtists = emptyList(),
+            fallbackSongs = emptyList(),
+            now = now,
+            limit = 2
+        )
+
+        assertTrue(seeds.isEmpty())
+    }
+
+    @Test
+    fun pickSeeds_usesExplicitPlay() {
+        val stats = listOf(stat("explicit", explicitPlayCount = 3, radioPlayCount = 40))
+        val seeds = RecommendationEngine.pickSeeds(
+            stats = stats,
+            favorites = emptyList(),
+            onboardingArtists = emptyList(),
+            fallbackSongs = emptyList(),
+            now = now,
+            limit = 2
+        )
+
+        assertEquals(listOf("explicit"), seeds.map { it.song.videoId })
     }
 
     @Test

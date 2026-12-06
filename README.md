@@ -25,8 +25,8 @@ built with **InnerTube**, **Jetpack Compose**, **Media3**, **Room**, and
   stay instant. Gapless stays on one ExoPlayer for low-RAM devices.
 - **Optional crossfade**: a 6-second overlap uses a second ExoPlayer only when
   selected. It warns on devices with 2–3 GB RAM and shows a persistent warning
-  while active. Full Mochy-style Crossmix (beat/key/vocal analysis plus a DSP
-  chain) is not included because it is much heavier than a crossfade.
+  while active. A full DSP crossmix (beat/key/vocal analysis plus a DSP chain)
+  is not included because it is much heavier than a crossfade.
 - **Karaoke**: synchronized LRCLIB lyrics are parsed into timed lines, the
   active line is highlighted, the list scrolls automatically, and tapping a line
   seeks to it. Lite mode keeps karaoke with a solid line highlight and no

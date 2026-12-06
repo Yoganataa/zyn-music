@@ -1,0 +1,107 @@
+# Zyn — Agent Notes
+
+Zyn (`me.yoganata.zyn`) is a single-module Android music player built on InnerTube (YouTube Music), Jetpack Compose Material3, Media3, Room + KSP, Coil 3, and OkHttp. It is anonymous: no login, no ads, no analytics. It targets Android 7–10 devices with 2–3 GB RAM; low-memory choices are requirements, not preferences.
+
+User instructions in chat override this file. When a convention changes, update this file in the same commit.
+
+## Start here
+
+| Need | Source |
+| --- | --- |
+| Build, test, lint, device check | this file |
+| Product, install, screenshots | `README.md` |
+| Third-party credits | `CREDITS.md` |
+| Version, SDK, `UPDATE_REPO` | `app/build.gradle.kts` |
+| Release pipeline | `.github/workflows/release.yml` |
+| R8 and baseline profile | `app/proguard-rules.pro`, `app/src/main/baseline-prof.txt` |
+
+## Commands
+
+Run from the repo root with the checked-in wrapper. JDK 17+ (JDK 21 works) and `ANDROID_HOME` are required; `local.properties` is not committed.
+
+- All JVM tests: `./gradlew testGithubDebugUnitTest`
+- One suite: `./gradlew testGithubDebugUnitTest --tests me.yoganata.zyn.FormattersTest`
+- Static check: `./gradlew lintGithubDebug`
+- Debug APKs: `./gradlew assembleGithubDebug` and `./gradlew assembleFdroidDebug`
+- Release APK: `./gradlew assembleGithubRelease` (R8 + resource shrinking; signed only when `keystore.properties` exists)
+- Outputs: `app/build/outputs/apk/github/debug/app-github-debug.apk`, `.../fdroid/debug/app-fdroid-debug.apk`, `.../github/release/app-github-release.apk`
+
+Build gotchas:
+
+- AGP 9 uses built-in Kotlin. Do not add the `kotlin-android` plugin or `kotlinOptions`; `jvmTarget` follows `compileOptions.targetCompatibility` (17).
+- Compose 1.13 requires compileSdk 37.1+. This project uses `compileSdk = 37` with `compileSdkMinor = 2`, so SDK platform 37.2 and build-tools 37 must be installed.
+- The `github`/`fdroid` flavor is part of every task name; there is no unflavored variant.
+
+## Architecture map
+
+One module, one activity, no DI, repository, or navigation layer. Keep small changes in this shape.
+
+- `MusicApplication` (lazy singletons) → `MainActivity` → `MainScreen` → `MainViewModel`.
+- `MainScreen` is the three-tab shell (Beranda / Jelajahi / Koleksi); the tab bodies live in `ui/tabs/HomeTab.kt`, `ExploreTab.kt`, and `CollectionTab.kt`, shared pieces in `ui/components/`. `PlayerScreen`, `PlayerPanels`, `SettingsScreen`, and `OnboardingSheet` are full-screen overlays in `ui/sheets/`.
+- `MainViewModel` owns screen, Home, and personalization state and calls Room DAOs, `InnerTubeClient`, and `OfflineManager` directly. `PlaybackCoordinator` owns the Media3 `MediaController`, player/queue state, transport, radio growth, queue snapshots, and the stats session; the ViewModel delegates playback to it.
+- `PlaybackService` is a `MediaSessionService` around two `ExoPlayer`s: the session player and a spare used only by crossfade. `ForwardingSimpleBasePlayer` keeps the notification and controller alive across the handoff. Queue rules are pure in `QueueNavigator` and `QueueOps`; `QueueOrigin` is USER / PLAY_NEXT / RADIO.
+- Gapless is the default: resolve the next entry ~20 s before the end and append it to the active player. Crossfade uses the spare player, `CrossfadeCurve`, and PCM for up to 6 s, then swaps the session; it warns on ≤3 GB RAM. FADE and DIRECT keep the one-item path. `PlaybackAudioFocus` manages focus with `handleAudioFocus = false` on both players.
+- Queue survives process death: `QueueStore` writes an atomic JSON snapshot to `filesDir/queue.json` (v2 origins + `sourceLabel`; v1 is decoded as all-USER), restores it paused, and resolves the stream on play.
+- Data: Room stores favorites, history, song stats, hidden recommendations, playlists, and offline metadata; SharedPreferences stores settings. `HomeFeedCache` keeps the home feed and chips and must not overwrite good songs with an empty response; when YouTube returns no songs, Home falls back to local quick picks. `PersonalHomeCache` keeps personal rows for 6 h (12 h in lite mode). Offline audio is in `filesDir/offline`.
+- Remote: `InnerTubeClient` (WEB_REMIX for browse/search, VISIONOS for playback, LRCLIB for lyrics) plus the pure `InnerTubeParser`. `hl` follows the app language; `gl` follows the device region with a supported-region fallback. Do not switch playback to ANDROID_VR; it returns `LOGIN_REQUIRED`.
+- Personalization is local-only: `StatsRecorder` writes `song_stats` and separates `explicitPlayCount` from `radioPlayCount`; only explicit plays, favorites, and onboarding artists seed "Untukmu". `RecommendationEngine` may use radio plays to rank candidates, never to pick seeds. Rows are cached and refreshed after new plays.
+- Updates: `data/update` contains the checker, downloader, SHA-256 verifier, and installer. `UpdateController` runs one silent check per 24 h (`UpdatePolicy`), raises a Settings badge plus a snackbar, and never downloads automatically; the Settings "Periksa" button always works. The `github` flavor enables `HAS_UPDATER`; `fdroid` omits it.
+
+## Where changes go
+
+| Change | Start here |
+| --- | --- |
+| Screen, layout, tab | `MainScreen`, `ui/tabs/*`, or `ui/sheets/*`; shared pieces in `ui/components/`; state in `MainViewModel` |
+| Queue, shuffle, repeat, play-next | `QueueNavigator` / `QueueOps` first; wire in `PlaybackCoordinator` |
+| API, parsing, lyrics | `InnerTubeParser` / `LrcParser` first; transport in `InnerTubeClient` |
+| Persistence, cache | Room entity + DAO + `AppDatabase` migration; cache class |
+| Setting or preference | `AppPreferences`; add ID/EN strings and a UI control |
+
+## Invariants and gotchas
+
+Only rules that are not obvious from the code:
+
+- Localization: KDoc, comments, logs, and docs are English. UI strings live in `values/strings.xml` (Indonesian default) and `values-en/strings.xml`; add both. `UiMessage(resId, args)` resolves messages with the activity locale.
+- Lite mode: turns on for `isLowRamDevice` or total RAM ≤3 GB; thumbnails cap at 160 px and animations are reduced. Do not add blur, Palette, DataStore, a JS engine, or a second image loader. Coil is v3 (`coil3.*`).
+- Theme: fixed dark theme (`#0F0F12`, cards `#1B1B21`, lavender `#C9B8FF`); dynamic color is accent-only. Full-screen overlays outside `Scaffold` must provide `LocalContentColor`, or text turns black on the artwork.
+- Karaoke: `LrcParser` + `KaraokeTiming` drive `KaraokeLyrics`; it polls `currentPositionMs()` and auto-scrolls. Lite mode polls at 250 ms and uses a solid active-line highlight instead of the wipe.
+- Playback position is not in `PlayerUiState`; `MiniPlayerProgress` and `WaveSeekBar` poll `currentPositionMs()` once per second so a playing track does not recompose the screen.
+- Queue behavior: tapping a song appends it (or jumps if queued) and never resets the queue, but a new song resets the radio chain and drops stale RADIO entries after it so Up Next reseeds from the current song. "Putar" (`playAll`) replaces the queue. The radio chain fills up to 60 songs and appends when 3 remain; `playAll`, the first song of an empty queue, and a user jump reset it, while radio auto-advance keeps the chain.
+- Stats: completion is ≥85% of duration; a skip is under 30 s or 30% of duration. Hidden recommendations ("Tidak suka", "Jangan rekomendasikan artis") update rows immediately and are undoable.
+- Room is v3 with `exportSchema = false`; `MIGRATION_1_2` and `MIGRATION_2_3` must stay. Entity changes need a version bump plus a migration or destructive fallback. Song metadata is duplicated across six entities and `toSong()`/`SongEntities.kt` mappers; update all.
+- Cancellation must be rethrown in playback, download, and update coroutines; otherwise a rapid track change or cancelled download is reported as a failure.
+- `MainViewModel` binds the `MediaController` ~350 ms after init so ExoPlayer creation does not compete with the first frame; `awaitController()` re-binds if the user taps earlier. Keep the delay.
+- JVM tests need the real `org.json` test dependency; keep parser, queue, personalization, lyrics, and cache logic free of Android APIs. Test pure helpers, not `MainViewModel`.
+- minSdk 24 with Java 17 and no core-library desugaring: avoid `java.time` and APIs newer than 24 unless guarded.
+- Offline and update downloads run in `viewModelScope`, not WorkManager; they stop with the process and bulk offline downloads are sequential. `UpdateDownloader` caps downloads at 80 MB and deletes its `.tmp` on failure.
+- `baseline-prof.txt` and `proguard-rules.pro` are load-bearing; do not remove the `ui.**`/`data.remote.**` keep rules without re-measuring first-scroll jank.
+- Counts use Android plurals (`playlist_song_count`, `collection_playlist_count`); keep ID and EN `<plurals>` in sync.
+- Component names are intentionally generic. Keep the Zyn brand to product identity: app id, label, strings, launcher, user-agent, log tag, persisted keys. No project or brand prefixes in folders, files, functions, classes, or tests.
+- Reuse before adding: extract at the second or third repetition, keep one source of truth, inline single-use wrappers, and delete the old copies. Never cut tests, error handling, accessibility, or "why" comments to reduce LOC.
+
+## Verification
+
+Before claiming done:
+
+1. `./gradlew testGithubDebugUnitTest`
+2. `./gradlew lintGithubDebug`
+3. For UI, playback, offline, or update changes: install `app-github-debug.apk` on the Redmi 4A (Android 10, ~1.9 GB RAM) and smoke-test cold start, tab switch, play/pause, next/previous, queue, lyrics, offline download, and update check.
+4. Report the commands run, pass/fail, device result, and any path you could not verify. A green build is not a substitute for the device check.
+
+If tests fail after three attempts, stop and report the failing test with full output. Do not bypass with flags, delete tests, or disable checks.
+
+## Boundaries
+
+- Never commit `keystore.properties`, `*.jks`, `*.keystore`, APKs/AABs, or build output. `.codebase-memory/` is a generated local index; keep it out of git and reindex with the codebase-memory MCP when stale.
+- Never change `applicationId` (`me.yoganata.zyn`). Never rename persisted keys (`queue.json`, `zyn_prefs`, `zyn_home_cache`, `zyn_personal_cache`, `zyn_local.db`) without a migration.
+- Do not add DI, repositories, or a navigation layer to look professional. Over-engineering is also a defect.
+- Do not rewrite git history. Commits are imperative, explain why in the body, and carry no AI attribution trailers. Release tags `v*` must match `versionName`.
+- Other project names appear only in `CREDITS.md`; do not add them to code, comments, README, or this file.
+- When a change alters a convention, update this file in the same commit.
+
+## When blocked
+
+- Missing SDK/platform: report the exact missing component; do not edit `build.gradle.kts` to lower `compileSdk`.
+- A Room schema change is needed: bump the version and add a migration; do not use destructive fallback on an existing install.
+- A dependency needs network or a new library: ask before adding it; prefer the standard library.
+- A destructive command, mass rename, or history rewrite is the only path: stop and ask.

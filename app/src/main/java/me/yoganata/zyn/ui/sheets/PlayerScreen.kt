@@ -1,0 +1,582 @@
+package me.yoganata.zyn.ui.sheets
+
+import androidx.activity.compose.BackHandler
+import androidx.compose.animation.AnimatedContent
+import androidx.compose.animation.fadeIn
+import androidx.compose.animation.fadeOut
+import androidx.compose.animation.togetherWith
+import androidx.compose.foundation.background
+import androidx.compose.foundation.clickable
+import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.BoxWithConstraints
+import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.Spacer
+import androidx.compose.foundation.layout.fillMaxSize
+import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.navigationBarsPadding
+import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.size
+import androidx.compose.foundation.layout.statusBarsPadding
+import androidx.compose.foundation.layout.width
+import androidx.compose.foundation.shape.CircleShape
+import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.filled.AddCircleOutline
+import androidx.compose.material.icons.filled.Bedtime
+import androidx.compose.material.icons.filled.Download
+import androidx.compose.material.icons.filled.Favorite
+import androidx.compose.material.icons.filled.FavoriteBorder
+import androidx.compose.material.icons.filled.KeyboardArrowDown
+import androidx.compose.material.icons.filled.Lyrics
+import androidx.compose.material.icons.filled.MoreVert
+import androidx.compose.material.icons.filled.Pause
+import androidx.compose.material.icons.filled.PersonOff
+import androidx.compose.material.icons.filled.PlayArrow
+import androidx.compose.material.icons.filled.Repeat
+import androidx.compose.material.icons.filled.RepeatOne
+import androidx.compose.material.icons.filled.Shuffle
+import androidx.compose.material.icons.filled.SkipNext
+import androidx.compose.material.icons.filled.SkipPrevious
+import androidx.compose.material.icons.filled.ThumbDown
+import androidx.compose.material.icons.automirrored.filled.VolumeUp
+import androidx.compose.material3.CircularProgressIndicator
+import androidx.compose.material3.DropdownMenu
+import androidx.compose.material3.DropdownMenuItem
+import androidx.compose.material3.Icon
+import androidx.compose.material3.IconButton
+import androidx.compose.material3.MaterialTheme
+import androidx.compose.material3.SnackbarDuration
+import androidx.compose.material3.SnackbarHost
+import androidx.compose.material3.SnackbarHostState
+import androidx.compose.material3.SnackbarResult
+import androidx.compose.material3.Text
+import androidx.compose.runtime.Composable
+import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableIntStateOf
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.remember
+import androidx.compose.runtime.setValue
+import androidx.compose.ui.Alignment
+import androidx.compose.ui.Modifier
+import androidx.compose.ui.draw.clip
+import androidx.compose.ui.graphics.Brush
+import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.res.stringResource
+import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.text.style.TextOverflow
+import androidx.compose.ui.unit.Dp
+import androidx.compose.ui.unit.dp
+import me.yoganata.zyn.R
+import me.yoganata.zyn.data.local.CoverQuality
+import me.yoganata.zyn.data.model.Song
+import me.yoganata.zyn.player.QueueRemoval
+import me.yoganata.zyn.player.RepeatOption
+import me.yoganata.zyn.ui.LyricsState
+import me.yoganata.zyn.ui.PlayerUiState
+import me.yoganata.zyn.ui.components.SongThumbnail
+import me.yoganata.zyn.ui.components.rememberArtworkGradient
+import me.yoganata.zyn.ui.theme.LocalAnimations
+
+/**
+ * Full player based on the "Now Playing" design: cover gradient, large artwork,
+ * wave seek bar, transport controls, and Up Next/Lyrics/Related tabs.
+ *
+ * The tab panel uses the artwork area so no nested sheet is needed. Tapping the
+ * same tab closes the panel and returns to the artwork.
+ */
+@Composable
+fun PlayerScreen(
+    song: Song,
+    state: PlayerUiState,
+    positionProvider: () -> Long,
+    isFavorite: Boolean,
+    isOffline: Boolean,
+    downloadProgress: Float?,
+    lyricsState: LyricsState,
+    relatedSongs: List<Song>,
+    isLoadingRelated: Boolean,
+    queueUndo: QueueRemoval?,
+    onSeek: (Long) -> Unit,
+    onTogglePlayPause: () -> Unit,
+    onPrevious: () -> Unit,
+    onNext: () -> Unit,
+    onToggleFavorite: () -> Unit,
+    onToggleOffline: () -> Unit,
+    onToggleShuffle: () -> Unit,
+    onCycleRepeat: () -> Unit,
+    onSetSleepTimer: (Int?) -> Unit,
+    onLoadLyrics: () -> Unit,
+    onLoadRelated: () -> Unit,
+    onJumpQueue: (Int) -> Unit,
+    onRemoveQueue: (Collection<Int>) -> Unit,
+    onUndoRemove: () -> Unit,
+    onClearUndo: () -> Unit,
+    onMoveQueue: (Int, Int) -> Unit,
+    onAddToPlaylist: () -> Unit,
+    onDislikeSong: () -> Unit,
+    onHideArtist: () -> Unit,
+    onPlayRelated: (Song) -> Unit,
+    onClose: () -> Unit
+) {
+    var activePanel by remember { mutableIntStateOf(0) } // 0=artwork, 1=queue, 2=lyrics, 3=related
+    val animations = LocalAnimations.current
+    val gradient = rememberArtworkGradient(song.thumbnailUrl)
+    val snackbarHostState = remember { SnackbarHostState() }
+    val undoMessage = stringResource(R.string.player_queue_removed)
+    val undoLabel = stringResource(R.string.player_undo)
+
+    BackHandler {
+        if (activePanel != 0) activePanel = 0 else onClose()
+    }
+
+    LaunchedEffect(activePanel, song.videoId) {
+        when (activePanel) {
+            2 -> onLoadLyrics()
+            3 -> onLoadRelated()
+        }
+    }
+
+    LaunchedEffect(queueUndo) {
+        val removal = queueUndo ?: return@LaunchedEffect
+        val result = snackbarHostState.showSnackbar(
+            message = undoMessage,
+            actionLabel = undoLabel,
+            withDismissAction = true,
+            duration = SnackbarDuration.Short
+        )
+        if (result == SnackbarResult.ActionPerformed) {
+            onUndoRemove()
+        } else {
+            onClearUndo()
+        }
+    }
+
+    BoxWithConstraints(
+        modifier = Modifier
+            .fillMaxSize()
+            .background(Brush.verticalGradient(gradient))
+    ) {
+        val artworkSize = minOf(
+            maxWidth - 48.dp,
+            maxHeight - 400.dp
+        ).coerceIn(180.dp, 340.dp)
+
+        Box(modifier = Modifier.fillMaxSize()) {
+            Column(
+                modifier = Modifier
+                    .fillMaxSize()
+                    .statusBarsPadding()
+                    .navigationBarsPadding()
+                    .padding(horizontal = 24.dp, vertical = 8.dp)
+            ) {
+                PlayerHeader(
+                    state = state,
+                    onSetSleepTimer = onSetSleepTimer,
+                    onToggleOffline = onToggleOffline,
+                    onAddToPlaylist = onAddToPlaylist,
+                    onDislikeSong = onDislikeSong,
+                    onHideArtist = onHideArtist,
+                    onClose = onClose
+                )
+
+                Box(
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .weight(1f),
+                    contentAlignment = Alignment.Center
+                ) {
+                    if (activePanel == 0) {
+                        SongThumbnail(
+                            url = song.thumbnailUrl,
+                            size = artworkSize,
+                            decodeSizePx = coverQualityPx(state.coverQuality),
+                            cornerRadius = 28.dp
+                        )
+                    } else if (animations) {
+                        AnimatedContent(
+                            targetState = activePanel,
+                            transitionSpec = { fadeIn() togetherWith fadeOut() },
+                            label = "player-panel"
+                        ) { panel ->
+                            PlayerPanel(
+                                panel = panel,
+                                state = state,
+                                lyricsState = lyricsState,
+                                relatedSongs = relatedSongs,
+                                isLoadingRelated = isLoadingRelated,
+                                positionProvider = positionProvider,
+                                onSeek = onSeek,
+                                onLoadLyrics = onLoadLyrics,
+                                onLoadRelated = onLoadRelated,
+                                onJumpQueue = onJumpQueue,
+                                onRemoveQueue = onRemoveQueue,
+                                onMoveQueue = onMoveQueue,
+                                onPlayRelated = onPlayRelated
+                            )
+                        }
+                    } else {
+                        PlayerPanel(
+                            panel = activePanel,
+                            state = state,
+                            lyricsState = lyricsState,
+                            relatedSongs = relatedSongs,
+                            isLoadingRelated = isLoadingRelated,
+                            positionProvider = positionProvider,
+                            onSeek = onSeek,
+                            onLoadLyrics = onLoadLyrics,
+                            onLoadRelated = onLoadRelated,
+                            onJumpQueue = onJumpQueue,
+                            onRemoveQueue = onRemoveQueue,
+                            onMoveQueue = onMoveQueue,
+                            onPlayRelated = onPlayRelated
+                        )
+                    }
+                }
+
+                Row(
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .padding(top = 14.dp),
+                    verticalAlignment = Alignment.CenterVertically
+                ) {
+                    Column(modifier = Modifier.weight(1f)) {
+                        Text(
+                            text = song.title,
+                            style = MaterialTheme.typography.headlineSmall,
+                            maxLines = 1,
+                            overflow = TextOverflow.Ellipsis
+                        )
+                        Text(
+                            text = song.artist,
+                            style = MaterialTheme.typography.bodyLarge,
+                            color = MaterialTheme.colorScheme.onSurfaceVariant,
+                            maxLines = 1,
+                            overflow = TextOverflow.Ellipsis
+                        )
+                    }
+                    IconButton(onClick = onAddToPlaylist) {
+                        Icon(
+                            Icons.Default.AddCircleOutline,
+                            contentDescription = stringResource(R.string.content_add_playlist),
+                            tint = MaterialTheme.colorScheme.onBackground
+                        )
+                    }
+                    IconButton(onClick = onToggleFavorite) {
+                        Icon(
+                            imageVector = if (isFavorite) Icons.Default.Favorite else Icons.Default.FavoriteBorder,
+                            contentDescription = stringResource(R.string.content_favorite),
+                            tint = if (isFavorite) MaterialTheme.colorScheme.primary
+                            else MaterialTheme.colorScheme.onBackground
+                        )
+                    }
+                }
+
+                WaveSeekBar(
+                    songId = song.videoId,
+                    isPlaying = state.isPlaying,
+                    durationMs = state.durationMs,
+                    positionProvider = positionProvider,
+                    onSeek = onSeek,
+                    modifier = Modifier.padding(top = 8.dp)
+                )
+
+                TransportControls(
+                    state = state,
+                    onTogglePlayPause = onTogglePlayPause,
+                    onPrevious = onPrevious,
+                    onNext = onNext,
+                    onToggleShuffle = onToggleShuffle,
+                    onCycleRepeat = onCycleRepeat
+                )
+
+                PlayerTabs(
+                    activePanel = activePanel,
+                    onSelect = { panel -> activePanel = if (activePanel == panel) 0 else panel }
+                )
+            }
+
+            SnackbarHost(
+                hostState = snackbarHostState,
+                modifier = Modifier
+                    .align(Alignment.BottomCenter)
+                    .navigationBarsPadding()
+                    .padding(horizontal = 16.dp, vertical = 8.dp)
+            )
+        }
+    }
+}
+
+@Composable
+private fun PlayerHeader(
+    state: PlayerUiState,
+    onSetSleepTimer: (Int?) -> Unit,
+    onToggleOffline: () -> Unit,
+    onAddToPlaylist: () -> Unit,
+    onDislikeSong: () -> Unit,
+    onHideArtist: () -> Unit,
+    onClose: () -> Unit
+) {
+    var showMenu by remember { mutableStateOf(false) }
+    val source = state.sourceLabel?.takeIf { it.isNotBlank() }
+        ?: stringResource(R.string.player_playing_from_unknown)
+    val timerText = state.sleepMinutesLeft?.let {
+        stringResource(R.string.player_timer_minutes, it)
+    } ?: stringResource(R.string.player_timer_off)
+
+    Row(
+        modifier = Modifier
+            .fillMaxWidth()
+            .height(56.dp),
+        verticalAlignment = Alignment.CenterVertically
+    ) {
+        IconButton(onClick = onClose) {
+            Icon(
+                Icons.Default.KeyboardArrowDown,
+                contentDescription = stringResource(R.string.player_collapse),
+                modifier = Modifier.size(28.dp)
+            )
+        }
+        Column(
+            modifier = Modifier.weight(1f),
+            horizontalAlignment = Alignment.CenterHorizontally
+        ) {
+            Text(
+                text = stringResource(R.string.player_playing_from).uppercase(),
+                style = MaterialTheme.typography.labelSmall,
+                color = MaterialTheme.colorScheme.primary.copy(alpha = 0.8f),
+                maxLines = 1
+            )
+            Text(
+                text = source,
+                style = MaterialTheme.typography.labelLarge,
+                fontWeight = FontWeight.Bold,
+                maxLines = 1,
+                overflow = TextOverflow.Ellipsis
+            )
+        }
+        Box {
+            IconButton(onClick = { showMenu = true }) {
+                Icon(
+                    Icons.Default.MoreVert,
+                    contentDescription = stringResource(R.string.player_more)
+                )
+            }
+            DropdownMenu(
+                expanded = showMenu,
+                onDismissRequest = { showMenu = false },
+                containerColor = MaterialTheme.colorScheme.surfaceVariant
+            ) {
+                DropdownMenuItem(
+                    text = { Text("${stringResource(R.string.player_sleep_timer)} · $timerText") },
+                    leadingIcon = { Icon(Icons.Default.Bedtime, contentDescription = null) },
+                    onClick = {
+                        showMenu = false
+                        val next = when (state.sleepMinutesLeft) {
+                            null -> 15
+                            in 1..15 -> 30
+                            in 16..30 -> 60
+                            else -> null
+                        }
+                        onSetSleepTimer(next)
+                    }
+                )
+                DropdownMenuItem(
+                    text = { Text(stringResource(R.string.player_download)) },
+                    leadingIcon = {
+                        Icon(
+                            if (state.currentSong?.videoId != null) Icons.Default.Download
+                            else Icons.AutoMirrored.Filled.VolumeUp,
+                            contentDescription = null
+                        )
+                    },
+                    onClick = {
+                        showMenu = false
+                        onToggleOffline()
+                    }
+                )
+                DropdownMenuItem(
+                    text = { Text(stringResource(R.string.content_add_playlist)) },
+                    leadingIcon = { Icon(Icons.Default.AddCircleOutline, contentDescription = null) },
+                    onClick = {
+                        showMenu = false
+                        onAddToPlaylist()
+                    }
+                )
+                DropdownMenuItem(
+                    text = { Text(stringResource(R.string.personal_dislike_song)) },
+                    leadingIcon = { Icon(Icons.Default.ThumbDown, contentDescription = null) },
+                    onClick = {
+                        showMenu = false
+                        onDislikeSong()
+                    }
+                )
+                DropdownMenuItem(
+                    text = { Text(stringResource(R.string.personal_dislike_artist)) },
+                    leadingIcon = { Icon(Icons.Default.PersonOff, contentDescription = null) },
+                    onClick = {
+                        showMenu = false
+                        onHideArtist()
+                    }
+                )
+            }
+        }
+    }
+}
+
+@Composable
+private fun TransportControls(
+    state: PlayerUiState,
+    onTogglePlayPause: () -> Unit,
+    onPrevious: () -> Unit,
+    onNext: () -> Unit,
+    onToggleShuffle: () -> Unit,
+    onCycleRepeat: () -> Unit
+) {
+    Row(
+        modifier = Modifier
+            .fillMaxWidth()
+            .padding(top = 6.dp),
+        horizontalArrangement = Arrangement.SpaceBetween,
+        verticalAlignment = Alignment.CenterVertically
+    ) {
+        IconButton(onClick = onToggleShuffle) {
+            Icon(
+                Icons.Default.Shuffle,
+                contentDescription = stringResource(R.string.content_shuffle),
+                tint = if (state.shuffleEnabled) MaterialTheme.colorScheme.primary
+                else MaterialTheme.colorScheme.onSurfaceVariant
+            )
+        }
+        RoundTransportButton(
+            icon = Icons.Default.SkipPrevious,
+            contentDescription = stringResource(R.string.content_previous),
+            size = 60.dp,
+            onClick = onPrevious
+        )
+        Box(
+            modifier = Modifier
+                .size(width = 84.dp, height = 72.dp)
+                .clip(RoundedCornerShape(28.dp))
+                .background(MaterialTheme.colorScheme.primary)
+                .clickable(onClick = onTogglePlayPause),
+            contentAlignment = Alignment.Center
+        ) {
+            if (state.isBuffering) {
+                CircularProgressIndicator(
+                    modifier = Modifier.size(28.dp),
+                    strokeWidth = 3.dp,
+                    color = MaterialTheme.colorScheme.onPrimary
+                )
+            } else {
+                Icon(
+                    imageVector = if (state.isPlaying) Icons.Default.Pause else Icons.Default.PlayArrow,
+                    contentDescription = stringResource(R.string.content_play_pause),
+                    tint = MaterialTheme.colorScheme.onPrimary,
+                    modifier = Modifier.size(30.dp)
+                )
+            }
+        }
+        RoundTransportButton(
+            icon = Icons.Default.SkipNext,
+            contentDescription = stringResource(R.string.content_next),
+            size = 60.dp,
+            onClick = onNext
+        )
+        IconButton(onClick = onCycleRepeat) {
+            Icon(
+                imageVector = if (state.repeatOption == RepeatOption.ONE) Icons.Default.RepeatOne
+                else Icons.Default.Repeat,
+                contentDescription = stringResource(R.string.content_repeat),
+                tint = if (state.repeatOption != RepeatOption.OFF) MaterialTheme.colorScheme.primary
+                else MaterialTheme.colorScheme.onSurfaceVariant
+            )
+        }
+    }
+}
+
+@Composable
+private fun RoundTransportButton(
+    icon: androidx.compose.ui.graphics.vector.ImageVector,
+    contentDescription: String,
+    size: Dp,
+    onClick: () -> Unit
+) {
+    Box(
+        modifier = Modifier
+            .size(size)
+            .clip(CircleShape)
+            .background(Color.White.copy(alpha = 0.10f))
+            .clickable(onClick = onClick),
+        contentAlignment = Alignment.Center
+    ) {
+        Icon(
+            imageVector = icon,
+            contentDescription = contentDescription,
+            tint = MaterialTheme.colorScheme.onBackground,
+            modifier = Modifier.size(26.dp)
+        )
+    }
+}
+
+@Composable
+private fun PlayerTabs(activePanel: Int, onSelect: (Int) -> Unit) {
+    Row(
+        modifier = Modifier
+            .fillMaxWidth()
+            .padding(top = 8.dp),
+        horizontalArrangement = Arrangement.SpaceEvenly
+    ) {
+        PlayerTab(
+            label = stringResource(R.string.player_tab_next),
+            selected = activePanel == 1,
+            onClick = { onSelect(1) }
+        )
+        PlayerTab(
+            label = stringResource(R.string.player_lyrics),
+            selected = activePanel == 2,
+            onClick = { onSelect(2) }
+        )
+        PlayerTab(
+            label = stringResource(R.string.player_tab_related),
+            selected = activePanel == 3,
+            onClick = { onSelect(3) }
+        )
+    }
+}
+
+@Composable
+private fun PlayerTab(label: String, selected: Boolean, onClick: () -> Unit) {
+    Column(
+        modifier = Modifier
+            .clip(RoundedCornerShape(12.dp))
+            .clickable(onClick = onClick)
+            .padding(horizontal = 16.dp, vertical = 8.dp),
+        horizontalAlignment = Alignment.CenterHorizontally
+    ) {
+        Text(
+            text = label,
+            style = MaterialTheme.typography.labelMedium,
+            fontWeight = if (selected) FontWeight.Bold else FontWeight.Medium,
+            color = if (selected) MaterialTheme.colorScheme.onBackground
+            else MaterialTheme.colorScheme.onSurfaceVariant
+        )
+        Spacer(Modifier.height(5.dp))
+        Box(
+            modifier = Modifier
+                .width(20.dp)
+                .height(3.dp)
+                .clip(RoundedCornerShape(2.dp))
+                .background(if (selected) MaterialTheme.colorScheme.primary else Color.Transparent)
+        )
+    }
+}
+
+private fun coverQualityPx(quality: CoverQuality): Int = when (quality) {
+    CoverQuality.LOW -> 160
+    CoverQuality.MEDIUM -> 320
+    CoverQuality.HIGH -> 544
+}

@@ -1,0 +1,683 @@
+package me.yoganata.zyn.ui.tabs
+
+import androidx.compose.foundation.background
+import androidx.compose.foundation.clickable
+import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.PaddingValues
+import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.Spacer
+import androidx.compose.foundation.layout.fillMaxSize
+import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.size
+import androidx.compose.foundation.layout.width
+import androidx.compose.foundation.lazy.LazyColumn
+import androidx.compose.foundation.lazy.items
+import androidx.compose.foundation.lazy.layout.LazyLayoutCacheWindow
+import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.automirrored.filled.ArrowBack
+import androidx.compose.material.icons.automirrored.filled.QueueMusic
+import androidx.compose.material.icons.filled.Add
+import androidx.compose.material.icons.filled.DeleteOutline
+import androidx.compose.material.icons.filled.Download
+import androidx.compose.material.icons.filled.DownloadDone
+import androidx.compose.material.icons.filled.Favorite
+import androidx.compose.material.icons.filled.History
+import androidx.compose.material.icons.automirrored.filled.KeyboardArrowRight
+import androidx.compose.material.icons.filled.PlayArrow
+import androidx.compose.material3.Button
+import androidx.compose.material3.Icon
+import androidx.compose.material3.IconButton
+import androidx.compose.material3.MaterialTheme
+import androidx.compose.material3.OutlinedButton
+import androidx.compose.material3.Text
+import androidx.compose.material3.TextButton
+import androidx.compose.runtime.Composable
+import androidx.compose.runtime.remember
+import androidx.compose.ui.Alignment
+import androidx.compose.ui.Modifier
+import androidx.compose.ui.draw.clip
+import androidx.compose.ui.graphics.Brush
+import androidx.compose.ui.res.pluralStringResource
+import androidx.compose.ui.res.stringResource
+import androidx.compose.ui.text.style.TextOverflow
+import androidx.compose.ui.unit.dp
+import me.yoganata.zyn.R
+import me.yoganata.zyn.data.local.PlaylistWithSongs
+import me.yoganata.zyn.data.local.toSong
+import me.yoganata.zyn.data.model.Song
+import me.yoganata.zyn.ui.components.SectionEmptyState
+import me.yoganata.zyn.ui.components.SongListState
+import me.yoganata.zyn.ui.components.SongRow
+import me.yoganata.zyn.ui.components.SectionHeader
+import me.yoganata.zyn.ui.MainViewModel
+import me.yoganata.zyn.ui.SECTION_HUB
+import me.yoganata.zyn.ui.SECTION_PLAYLISTS
+import me.yoganata.zyn.ui.SECTION_FAVORITES
+import me.yoganata.zyn.ui.SECTION_OFFLINE
+import me.yoganata.zyn.ui.SECTION_HISTORY
+import me.yoganata.zyn.ui.components.BrandHeader
+
+@Composable
+internal fun CollectionTab(
+    viewModel: MainViewModel,
+    hasUpdate: Boolean = false,
+    section: Int,
+    selectedPlaylistId: Long,
+    favorites: List<Song>,
+    history: List<Song>,
+    playlists: List<PlaylistWithSongs>,
+    offlineSongs: List<Song>,
+    currentSongId: String?,
+    favoriteIds: Set<String>,
+    offlineIds: Set<String>,
+    downloadProgress: Map<String, Float>,
+    onSectionChange: (Int) -> Unit,
+    onBack: () -> Unit,
+    onSelectPlaylist: (Long) -> Unit,
+    onNewPlaylist: () -> Unit,
+    onOpenSettings: () -> Unit,
+    onAddToPlaylist: (Song) -> Unit
+) {
+    val favoritesLabel = stringResource(R.string.tab_favorites)
+    val offlineLabel = stringResource(R.string.tab_offline)
+    val historyLabel = stringResource(R.string.tab_history)
+    val songListState = SongListState(currentSongId, favoriteIds, offlineIds, downloadProgress)
+
+    when (section) {
+        SECTION_HUB -> CollectionHub(
+            playlists = playlists,
+            favorites = favorites,
+            offlineSongs = offlineSongs,
+            history = history,
+            onOpenSection = onSectionChange,
+            onOpenPlaylist = onSelectPlaylist,
+            onNewPlaylist = onNewPlaylist,
+            onOpenSettings = onOpenSettings,
+            hasUpdate = hasUpdate
+        )
+        SECTION_PLAYLISTS -> {
+            val active = playlists.firstOrNull { it.playlist.playlistId == selectedPlaylistId }
+            if (active == null) {
+                PlaylistListContent(
+                    playlists = playlists,
+                    onBack = onBack,
+                    onOpenPlaylist = onSelectPlaylist,
+                    onNewPlaylist = onNewPlaylist,
+                    onDeletePlaylist = viewModel::deletePlaylist
+                )
+            } else {
+                PlaylistDetailContent(
+                    playlist = active,
+                    state = songListState,
+                    onBack = { onSelectPlaylist(-1L) },
+                    onPlayAll = { songs ->
+                        viewModel.playAll(songs, active.playlist.name)
+                    },
+                    onDownloadAll = viewModel::downloadAllSongs,
+                    onPlaySong = { song, songs ->
+                        viewModel.playSongFromList(song, songs, active.playlist.name)
+                    },
+                    onToggleFavorite = viewModel::toggleFavorite,
+                    onToggleOffline = viewModel::toggleOfflineDownload,
+                    onAddToPlaylist = onAddToPlaylist,
+                    onPlayNext = viewModel::playNextInQueue,
+                    onAddToQueue = viewModel::addToQueue,
+                    onDelete = {
+                        viewModel.deletePlaylist(active.playlist.playlistId)
+                        onSelectPlaylist(-1L)
+                    }
+                )
+            }
+        }
+        SECTION_FAVORITES -> SongCollectionDetail(
+            title = favoritesLabel,
+            songs = favorites,
+            emptyText = stringResource(R.string.empty_favorites),
+            state = songListState,
+            showDownload = true,
+            onBack = onBack,
+            onPlayAll = { songs -> viewModel.playAll(songs, favoritesLabel) },
+            onDownloadAll = viewModel::downloadAllSongs,
+            onPlaySong = { song, songs ->
+                viewModel.playSongFromList(song, songs, favoritesLabel)
+            },
+            onToggleFavorite = viewModel::toggleFavorite,
+            onToggleOffline = viewModel::toggleOfflineDownload,
+            onAddToPlaylist = onAddToPlaylist,
+            onPlayNext = viewModel::playNextInQueue,
+            onAddToQueue = viewModel::addToQueue
+        )
+        SECTION_OFFLINE -> SongCollectionDetail(
+            title = offlineLabel,
+            songs = offlineSongs,
+            emptyText = stringResource(R.string.empty_offline),
+            state = songListState,
+            showDownload = false,
+            onBack = onBack,
+            onPlayAll = { songs -> viewModel.playAll(songs, offlineLabel) },
+            onDownloadAll = null,
+            onPlaySong = { song, songs ->
+                viewModel.playSongFromList(song, songs, offlineLabel)
+            },
+            onToggleFavorite = viewModel::toggleFavorite,
+            onToggleOffline = viewModel::toggleOfflineDownload,
+            onAddToPlaylist = onAddToPlaylist,
+            onPlayNext = viewModel::playNextInQueue,
+            onAddToQueue = viewModel::addToQueue
+        )
+        else -> SongCollectionDetail(
+            title = historyLabel,
+            songs = history,
+            emptyText = stringResource(R.string.empty_history),
+            state = songListState,
+            showDownload = false,
+            onBack = onBack,
+            onPlayAll = { songs -> viewModel.playAll(songs, historyLabel) },
+            onDownloadAll = null,
+            onPlaySong = { song, songs ->
+                viewModel.playSongFromList(song, songs, historyLabel)
+            },
+            onToggleFavorite = viewModel::toggleFavorite,
+            onToggleOffline = viewModel::toggleOfflineDownload,
+            onAddToPlaylist = onAddToPlaylist,
+            onPlayNext = viewModel::playNextInQueue,
+            onAddToQueue = viewModel::addToQueue
+        )
+    }
+}
+
+@Composable
+private fun CollectionHub(
+    playlists: List<PlaylistWithSongs>,
+    favorites: List<Song>,
+    offlineSongs: List<Song>,
+    history: List<Song>,
+    onOpenSection: (Int) -> Unit,
+    onOpenPlaylist: (Long) -> Unit,
+    onNewPlaylist: () -> Unit,
+    onOpenSettings: () -> Unit,
+    hasUpdate: Boolean = false
+) {
+    val playlistCountText = pluralStringResource(R.plurals.collection_playlist_count, playlists.size, playlists.size)
+    val songCountText = pluralStringResource(R.plurals.playlist_song_count, favorites.size, favorites.size)
+    val offlineCountText = pluralStringResource(R.plurals.playlist_song_count, offlineSongs.size, offlineSongs.size)
+    val historyCountText = pluralStringResource(R.plurals.playlist_song_count, history.size, history.size)
+
+    LazyColumn(
+        modifier = Modifier.fillMaxSize(),
+        contentPadding = PaddingValues(bottom = 8.dp),
+        cacheWindow = LazyLayoutCacheWindow(ahead = 320.dp, behind = 120.dp)
+    ) {
+        item(key = "collection_header") {
+            BrandHeader(onSettings = onOpenSettings, hasUpdate = hasUpdate)
+        }
+        item(key = "collection_title") {
+            Column(modifier = Modifier.padding(horizontal = 20.dp, vertical = 4.dp)) {
+                Text(
+                    text = stringResource(R.string.tab_collection),
+                    style = MaterialTheme.typography.headlineLarge
+                )
+                Text(
+                    text = stringResource(R.string.collection_subtitle),
+                    style = MaterialTheme.typography.bodyMedium,
+                    color = MaterialTheme.colorScheme.onSurfaceVariant
+                )
+            }
+        }
+        item(key = "collection_cards_top") {
+            Row(
+                modifier = Modifier.padding(horizontal = 20.dp, vertical = 12.dp),
+                horizontalArrangement = Arrangement.spacedBy(10.dp)
+            ) {
+                CollectionCard(
+                    title = stringResource(R.string.tab_playlists),
+                    countText = playlistCountText,
+                    icon = Icons.AutoMirrored.Filled.QueueMusic,
+                    colors = PlaylistGradient,
+                    onClick = { onOpenSection(SECTION_PLAYLISTS) },
+                    modifier = Modifier.weight(1f)
+                )
+                CollectionCard(
+                    title = stringResource(R.string.tab_favorites),
+                    countText = songCountText,
+                    icon = Icons.Default.Favorite,
+                    colors = FavoriteGradient,
+                    onClick = { onOpenSection(SECTION_FAVORITES) },
+                    modifier = Modifier.weight(1f)
+                )
+            }
+        }
+        item(key = "collection_cards_bottom") {
+            Row(
+                modifier = Modifier.padding(horizontal = 20.dp),
+                horizontalArrangement = Arrangement.spacedBy(10.dp)
+            ) {
+                CollectionCard(
+                    title = stringResource(R.string.tab_offline),
+                    countText = offlineCountText,
+                    icon = Icons.Default.DownloadDone,
+                    colors = OfflineGradient,
+                    onClick = { onOpenSection(SECTION_OFFLINE) },
+                    modifier = Modifier.weight(1f)
+                )
+                CollectionCard(
+                    title = stringResource(R.string.tab_history),
+                    countText = historyCountText,
+                    icon = Icons.Default.History,
+                    colors = HistoryGradient,
+                    onClick = { onOpenSection(SECTION_HISTORY) },
+                    modifier = Modifier.weight(1f)
+                )
+            }
+        }
+        item(key = "collection_playlists_header") {
+            SectionHeader(
+                title = stringResource(R.string.tab_playlists),
+                actionLabel = stringResource(R.string.dialog_create),
+                onAction = onNewPlaylist,
+                modifier = Modifier.padding(horizontal = 20.dp, vertical = 12.dp)
+            )
+        }
+        if (playlists.isEmpty()) {
+            item(key = "collection_playlists_empty") {
+                Column(
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .padding(horizontal = 20.dp)
+                        .clip(RoundedCornerShape(18.dp))
+                        .background(MaterialTheme.colorScheme.surface)
+                        .padding(16.dp),
+                    horizontalAlignment = Alignment.CenterHorizontally
+                ) {
+                    Text(
+                        text = stringResource(R.string.collection_no_playlists),
+                        style = MaterialTheme.typography.bodyMedium,
+                        color = MaterialTheme.colorScheme.onSurfaceVariant
+                    )
+                    Spacer(Modifier.height(6.dp))
+                    TextButton(onClick = onNewPlaylist) {
+                        Text(stringResource(R.string.dialog_create))
+                    }
+                }
+            }
+        } else {
+            items(
+                items = playlists.take(4),
+                key = { "hub_playlist_${it.playlist.playlistId}" }
+            ) { playlist ->
+                PlaylistRow(
+                    playlist = playlist,
+                    onClick = { onOpenPlaylist(playlist.playlist.playlistId) },
+                    onDelete = null,
+                    modifier = Modifier.padding(horizontal = 20.dp, vertical = 4.dp)
+                )
+            }
+        }
+    }
+}
+
+@Composable
+private fun PlaylistListContent(
+    playlists: List<PlaylistWithSongs>,
+    onBack: () -> Unit,
+    onOpenPlaylist: (Long) -> Unit,
+    onNewPlaylist: () -> Unit,
+    onDeletePlaylist: (Long) -> Unit
+) {
+    Column(modifier = Modifier.fillMaxSize()) {
+        DetailHeader(
+            title = stringResource(R.string.tab_playlists),
+            subtitle = pluralStringResource(R.plurals.collection_playlist_count, playlists.size, playlists.size),
+            onBack = onBack,
+            onAdd = onNewPlaylist
+        )
+        if (playlists.isEmpty()) {
+            Column(
+                modifier = Modifier
+                    .fillMaxSize()
+                    .padding(24.dp),
+                horizontalAlignment = Alignment.CenterHorizontally,
+                verticalArrangement = Arrangement.Center
+            ) {
+                Text(
+                    text = stringResource(R.string.collection_no_playlists),
+                    style = MaterialTheme.typography.bodyMedium,
+                    color = MaterialTheme.colorScheme.onSurfaceVariant
+                )
+                Spacer(Modifier.height(6.dp))
+                TextButton(onClick = onNewPlaylist) {
+                    Text(stringResource(R.string.playlist_create))
+                }
+            }
+        } else {
+            LazyColumn(
+                modifier = Modifier.fillMaxSize(),
+                contentPadding = PaddingValues(bottom = 8.dp),
+                cacheWindow = LazyLayoutCacheWindow(ahead = 240.dp, behind = 80.dp)
+            ) {
+                items(
+                    items = playlists,
+                    key = { it.playlist.playlistId }
+                ) { playlist ->
+                    PlaylistRow(
+                        playlist = playlist,
+                        onClick = { onOpenPlaylist(playlist.playlist.playlistId) },
+                        onDelete = { onDeletePlaylist(playlist.playlist.playlistId) },
+                        modifier = Modifier.padding(horizontal = 20.dp, vertical = 4.dp)
+                    )
+                }
+            }
+        }
+    }
+}
+
+@Composable
+private fun PlaylistDetailContent(
+    playlist: PlaylistWithSongs,
+    state: SongListState,
+    onBack: () -> Unit,
+    onPlayAll: (List<Song>) -> Unit,
+    onDownloadAll: (List<Song>) -> Unit,
+    onPlaySong: (Song, List<Song>) -> Unit,
+    onToggleFavorite: (Song) -> Unit,
+    onToggleOffline: (Song) -> Unit,
+    onAddToPlaylist: (Song) -> Unit,
+    onPlayNext: (Song) -> Unit,
+    onAddToQueue: (Song) -> Unit,
+    onDelete: () -> Unit
+) {
+    val songs = remember(playlist.songs) { playlist.songs.map { it.toSong() } }
+
+    Column(modifier = Modifier.fillMaxSize()) {
+        DetailHeader(
+            title = playlist.playlist.name,
+            subtitle = pluralStringResource(R.plurals.playlist_song_count, songs.size, songs.size),
+            onBack = onBack,
+            onDelete = onDelete
+        )
+        DetailActionRow(
+            playEnabled = songs.isNotEmpty(),
+            onPlayAll = { onPlayAll(songs) },
+            onDownloadAll = if (songs.isNotEmpty()) {
+                { onDownloadAll(songs) }
+            } else {
+                null
+            }
+        )
+        SongListContent(
+            songs = songs,
+            state = state,
+            emptyText = stringResource(R.string.empty_playlist),
+            onPlaySong = { song -> onPlaySong(song, songs) },
+            onToggleFavorite = onToggleFavorite,
+            onToggleOffline = onToggleOffline,
+            onAddToPlaylist = onAddToPlaylist,
+            onPlayNext = onPlayNext,
+            onAddToQueue = onAddToQueue,
+            modifier = Modifier.weight(1f)
+        )
+    }
+}
+
+@Composable
+private fun SongCollectionDetail(
+    title: String,
+    songs: List<Song>,
+    emptyText: String,
+    state: SongListState,
+    showDownload: Boolean,
+    onBack: () -> Unit,
+    onPlayAll: (List<Song>) -> Unit,
+    onDownloadAll: ((List<Song>) -> Unit)?,
+    onPlaySong: (Song, List<Song>) -> Unit,
+    onToggleFavorite: (Song) -> Unit,
+    onToggleOffline: (Song) -> Unit,
+    onAddToPlaylist: (Song) -> Unit,
+    onPlayNext: (Song) -> Unit,
+    onAddToQueue: (Song) -> Unit
+) {
+    val visibleSongs = remember(songs) { songs.distinctBy { it.videoId } }
+
+    Column(modifier = Modifier.fillMaxSize()) {
+        DetailHeader(
+            title = title,
+            subtitle = pluralStringResource(R.plurals.playlist_song_count, visibleSongs.size, visibleSongs.size),
+            onBack = onBack
+        )
+        DetailActionRow(
+            playEnabled = visibleSongs.isNotEmpty(),
+            onPlayAll = { onPlayAll(visibleSongs) },
+            onDownloadAll = if (showDownload && visibleSongs.isNotEmpty()) {
+                { onDownloadAll?.invoke(visibleSongs) }
+            } else {
+                null
+            }
+        )
+        SongListContent(
+            songs = visibleSongs,
+            state = state,
+            emptyText = emptyText,
+            onPlaySong = { song -> onPlaySong(song, visibleSongs) },
+            onToggleFavorite = onToggleFavorite,
+            onToggleOffline = onToggleOffline,
+            onAddToPlaylist = onAddToPlaylist,
+            onPlayNext = onPlayNext,
+            onAddToQueue = onAddToQueue,
+            modifier = Modifier.weight(1f)
+        )
+    }
+}
+
+/* ------------------------------------------------------------------ */
+/* Shared components                                                   */
+/* ------------------------------------------------------------------ */
+
+@Composable
+private fun PlaylistRow(
+    playlist: PlaylistWithSongs,
+    onClick: () -> Unit,
+    onDelete: (() -> Unit)?,
+    modifier: Modifier = Modifier
+) {
+    Row(
+        modifier = modifier
+            .fillMaxWidth()
+            .clip(RoundedCornerShape(16.dp))
+            .background(MaterialTheme.colorScheme.surface)
+            .clickable(onClick = onClick)
+            .padding(start = 12.dp, top = 10.dp, bottom = 10.dp, end = 4.dp),
+        verticalAlignment = Alignment.CenterVertically
+    ) {
+        Box(
+            modifier = Modifier
+                .size(44.dp)
+                .clip(RoundedCornerShape(12.dp))
+                .background(Brush.linearGradient(PlaylistGradient)),
+            contentAlignment = Alignment.Center
+        ) {
+            Icon(
+                imageVector = Icons.AutoMirrored.Filled.QueueMusic,
+                contentDescription = null,
+                tint = MaterialTheme.colorScheme.primary,
+                modifier = Modifier.size(22.dp)
+            )
+        }
+        Spacer(Modifier.width(12.dp))
+        Column(modifier = Modifier.weight(1f)) {
+            Text(
+                text = playlist.playlist.name,
+                style = MaterialTheme.typography.titleSmall,
+                maxLines = 1,
+                overflow = TextOverflow.Ellipsis
+            )
+            Text(
+                text = pluralStringResource(R.plurals.playlist_song_count, playlist.songs.size, playlist.songs.size),
+                style = MaterialTheme.typography.bodySmall,
+                color = MaterialTheme.colorScheme.onSurfaceVariant
+            )
+        }
+        if (onDelete != null) {
+            IconButton(onClick = onDelete, modifier = Modifier.size(40.dp)) {
+                Icon(
+                    imageVector = Icons.Default.DeleteOutline,
+                    contentDescription = stringResource(R.string.content_delete),
+                    tint = MaterialTheme.colorScheme.onSurfaceVariant,
+                    modifier = Modifier.size(20.dp)
+                )
+            }
+        } else {
+            Icon(
+                imageVector = Icons.AutoMirrored.Filled.KeyboardArrowRight,
+                contentDescription = null,
+                tint = MaterialTheme.colorScheme.onSurfaceVariant,
+                modifier = Modifier
+                    .padding(horizontal = 12.dp)
+                    .size(20.dp)
+            )
+        }
+    }
+}
+
+@Composable
+private fun DetailHeader(
+    title: String,
+    subtitle: String,
+    onBack: () -> Unit,
+    onAdd: (() -> Unit)? = null,
+    onDelete: (() -> Unit)? = null
+) {
+    Row(
+        modifier = Modifier
+            .fillMaxWidth()
+            .padding(horizontal = 8.dp, vertical = 4.dp),
+        verticalAlignment = Alignment.CenterVertically
+    ) {
+        IconButton(onClick = onBack, modifier = Modifier.size(48.dp)) {
+            Icon(
+                imageVector = Icons.AutoMirrored.Filled.ArrowBack,
+                contentDescription = stringResource(R.string.content_back)
+            )
+        }
+        Column(modifier = Modifier.weight(1f)) {
+            Text(
+                text = title,
+                style = MaterialTheme.typography.titleLarge,
+                maxLines = 1,
+                overflow = TextOverflow.Ellipsis
+            )
+            Text(
+                text = subtitle,
+                style = MaterialTheme.typography.bodySmall,
+                color = MaterialTheme.colorScheme.onSurfaceVariant
+            )
+        }
+        if (onAdd != null) {
+            IconButton(onClick = onAdd, modifier = Modifier.size(44.dp)) {
+                Icon(
+                    imageVector = Icons.Default.Add,
+                    contentDescription = stringResource(R.string.playlist_create),
+                    tint = MaterialTheme.colorScheme.primary
+                )
+            }
+        }
+        if (onDelete != null) {
+            IconButton(onClick = onDelete, modifier = Modifier.size(44.dp)) {
+                Icon(
+                    imageVector = Icons.Default.DeleteOutline,
+                    contentDescription = stringResource(R.string.content_delete),
+                    tint = MaterialTheme.colorScheme.onSurfaceVariant
+                )
+            }
+        }
+    }
+}
+
+@Composable
+private fun DetailActionRow(
+    playEnabled: Boolean,
+    onPlayAll: () -> Unit,
+    onDownloadAll: (() -> Unit)?
+) {
+    Row(
+        modifier = Modifier
+            .fillMaxWidth()
+            .padding(horizontal = 20.dp, vertical = 6.dp),
+        horizontalArrangement = Arrangement.spacedBy(8.dp)
+    ) {
+        Button(
+            onClick = onPlayAll,
+            enabled = playEnabled,
+            shape = RoundedCornerShape(50)
+        ) {
+            Icon(
+                imageVector = Icons.Default.PlayArrow,
+                contentDescription = null,
+                modifier = Modifier.size(18.dp)
+            )
+            Spacer(Modifier.width(6.dp))
+            Text(stringResource(R.string.collection_play_all))
+        }
+        if (onDownloadAll != null) {
+            OutlinedButton(
+                onClick = onDownloadAll,
+                shape = RoundedCornerShape(50)
+            ) {
+                Icon(
+                    imageVector = Icons.Default.Download,
+                    contentDescription = null,
+                    modifier = Modifier.size(18.dp)
+                )
+                Spacer(Modifier.width(6.dp))
+                Text(stringResource(R.string.playlist_download_all))
+            }
+        }
+    }
+}
+
+@Composable
+private fun SongListContent(
+    songs: List<Song>,
+    state: SongListState,
+    emptyText: String,
+    onPlaySong: (Song) -> Unit,
+    onToggleFavorite: (Song) -> Unit,
+    onToggleOffline: (Song) -> Unit,
+    onAddToPlaylist: (Song) -> Unit,
+    onPlayNext: (Song) -> Unit,
+    onAddToQueue: (Song) -> Unit,
+    modifier: Modifier = Modifier
+) {
+    if (songs.isEmpty()) {
+        Box(modifier = modifier.fillMaxSize()) {
+            SectionEmptyState(emptyText)
+        }
+        return
+    }
+    LazyColumn(
+        modifier = modifier.fillMaxSize(),
+        contentPadding = PaddingValues(bottom = 8.dp),
+        // Precompose about two rows ahead so the first scroll stays smooth.
+        cacheWindow = LazyLayoutCacheWindow(ahead = 320.dp, behind = 120.dp)
+    ) {
+        items(items = songs, key = { it.videoId }) { song ->
+            SongRow(
+                song = song,
+                isCurrent = song.videoId == state.currentSongId,
+                isFavorite = song.videoId in state.favoriteIds,
+                isOffline = song.videoId in state.offlineIds,
+                onPlayClick = { onPlaySong(song) },
+                onFavoriteClick = { onToggleFavorite(song) },
+                onOfflineClick = { onToggleOffline(song) },
+                onAddPlaylistClick = { onAddToPlaylist(song) },
+                onPlayNextClick = { onPlayNext(song) },
+                onAddToQueueClick = { onAddToQueue(song) },
+                downloadProgress = state.downloadProgress[song.videoId]
+            )
+        }
+    }
+}

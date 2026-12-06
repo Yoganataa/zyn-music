@@ -192,6 +192,16 @@ class AppPreferences(context: Context) {
         get() = prefs.getBoolean(KEY_KARAOKE, true)
         set(value) = prefs.edit().putBoolean(KEY_KARAOKE, value).apply()
 
+    /** Last silent update check, epoch millis. */
+    var lastUpdateCheckAt: Long
+        get() = prefs.getLong(KEY_LAST_UPDATE_CHECK, 0L)
+        set(value) = prefs.edit().putLong(KEY_LAST_UPDATE_CHECK, value).apply()
+
+    /** Version the user already dismissed, so the silent check does not nag. */
+    var dismissedUpdateVersion: String?
+        get() = prefs.getString(KEY_DISMISSED_UPDATE, null)
+        set(value) = prefs.edit().putString(KEY_DISMISSED_UPDATE, value).apply()
+
     companion object {
         private const val PREFS_NAME = "zyn_prefs"
         private const val KEY_TRANSITION = "transition_mode"
@@ -206,6 +216,8 @@ class AppPreferences(context: Context) {
         private const val KEY_ONBOARDING_DONE = "onboarding_done"
         private const val KEY_DYNAMIC_COLOR = "dynamic_color"
         private const val KEY_KARAOKE = "karaoke_enabled"
+        private const val KEY_LAST_UPDATE_CHECK = "last_update_check"
+        private const val KEY_DISMISSED_UPDATE = "dismissed_update"
 
         /** RAM threshold for enabling lite mode by default. */
         private const val LITE_MODE_MAX_RAM_BYTES = 3L * 1024L * 1024L * 1024L

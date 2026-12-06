@@ -196,16 +196,12 @@ fun SongRow(
                 maxLines = 1,
                 overflow = TextOverflow.Ellipsis
             )
-            Text(
+            SongSubtitleText(
                 text = if (song.durationSec > 0) {
                     "${song.artist} · ${Formatters.formatSeconds(song.durationSec)}"
                 } else {
                     song.artist
-                },
-                style = MaterialTheme.typography.bodySmall,
-                color = MaterialTheme.colorScheme.onSurfaceVariant,
-                maxLines = 1,
-                overflow = TextOverflow.Ellipsis
+                }
             )
         }
         IconButton(onClick = onFavoriteClick, modifier = Modifier.size(38.dp)) {
@@ -317,6 +313,19 @@ fun SongRow(
             }
         }
     }
+}
+
+/** One-line artist or subtitle text shared by song rows and player cards. */
+@Composable
+fun SongSubtitleText(text: String, modifier: Modifier = Modifier) {
+    Text(
+        text = text,
+        style = MaterialTheme.typography.bodySmall,
+        color = MaterialTheme.colorScheme.onSurfaceVariant,
+        maxLines = 1,
+        overflow = TextOverflow.Ellipsis,
+        modifier = modifier
+    )
 }
 
 /** Section header with an optional action on the right, for example "All". */

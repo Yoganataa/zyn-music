@@ -102,9 +102,8 @@ object UpdateDownloader {
                 onProgress(1f)
                 target
             }
-        } catch (throwable: Throwable) {
+        } finally {
             temporary.delete()
-            throw throwable
         }
     }
 }

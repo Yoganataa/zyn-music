@@ -52,8 +52,15 @@ class HomeFeedCache(context: Context) {
 
     fun save(cached: CachedHome) {
         if (cached.songs.isEmpty() && cached.chipSongs.isEmpty()) return
+        // A chip-only response must not erase songs that are still good.
+        val merged = if (cached.songs.isEmpty()) {
+            load()?.let { cached.copy(songs = it.songs, chips = cached.chips.ifEmpty { it.chips }) }
+                ?: cached
+        } else {
+            cached
+        }
         runCatching {
-            prefs.edit().putString(KEY_HOME_V2, encode(cached)).apply()
+            prefs.edit().putString(KEY_HOME_V2, encode(merged)).apply()
         }
     }
 

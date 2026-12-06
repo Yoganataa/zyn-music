@@ -238,6 +238,7 @@
     <string name="update_up_to_date_message">You are using the latest version of Zyn (%1$s).</string>
     <string name="update_available_title">Update available</string>
     <string name="update_available_message">Version %1$s is available. You are using %2$s.</string>
+    <string name="update_available_snackbar">Version %1$s is available.</string>
     <string name="update_notes_title">Release notes</string>
     <string name="update_download">Download</string>
     <string name="update_later">Later</string>
