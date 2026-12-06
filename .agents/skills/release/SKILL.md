@@ -31,7 +31,8 @@ git push origin v0.1.0
 
 The workflow reads these repository secrets: `RELEASE_KEYSTORE_BASE64`,
 `RELEASE_KEYSTORE_PASSWORD`, `RELEASE_KEY_ALIAS`, `RELEASE_KEY_PASSWORD`. It
-fails before building if the keystore secret is empty.
+fails before building if the keystore secret is empty. Use the same keystore as
+earlier releases; a different key makes the updater reject the APK.
 
 It uploads `Zyn.apk` and `version.json` and writes the notes from the matching
 changelog section.
