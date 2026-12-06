@@ -159,6 +159,43 @@ class RecommendationEngineTest {
     }
 
     @Test
+    fun pickSeeds_usesGenreSeedsBeforeArtistPicks() {
+        val genreA = song("genre-a", artist = "Genre A")
+        val genreB = song("genre-b", artist = "Genre B")
+        val artistSong = song("artist-song", artist = "Artis Pilihan")
+        val seeds = RecommendationEngine.pickSeeds(
+            stats = emptyList(),
+            favorites = emptyList(),
+            onboardingArtists = listOf("Artis Pilihan"),
+            fallbackSongs = listOf(artistSong),
+            now = now,
+            limit = 3,
+            genreSeeds = listOf(genreA, genreB)
+        )
+
+        assertEquals(listOf("genre-a", "genre-b", "artist-song"), seeds.map { it.song.videoId })
+        assertEquals(0.50, seeds.first().weight, 0.0001)
+    }
+
+    @Test
+    fun pickSeeds_keepsArtistSlotOnLowTier() {
+        val genreA = song("genre-a", artist = "Genre A")
+        val genreB = song("genre-b", artist = "Genre B")
+        val artistSong = song("artist-song", artist = "Artis Pilihan")
+        val seeds = RecommendationEngine.pickSeeds(
+            stats = emptyList(),
+            favorites = emptyList(),
+            onboardingArtists = listOf("Artis Pilihan"),
+            fallbackSongs = listOf(artistSong),
+            now = now,
+            limit = 2,
+            genreSeeds = listOf(genreA, genreB)
+        )
+
+        assertEquals(listOf("genre-a", "artist-song"), seeds.map { it.song.videoId })
+    }
+
+    @Test
     fun mergeCandidates_combinesDuplicateSeedHits() {
         val a = RecommendationCandidate(song("a"), seedHits = 1, seedWeight = 0.3, positionScore = 0.2)
         val b = RecommendationCandidate(song("a"), seedHits = 2, seedWeight = 0.8, positionScore = 0.9)

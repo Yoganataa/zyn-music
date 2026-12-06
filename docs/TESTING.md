@@ -11,14 +11,14 @@ the updater.
 ./gradlew testGithubDebugUnitTest --tests me.yoganata.zyn.QueueOpsTest
 ```
 
-82 tests currently. They must stay free of Android APIs; add the real
+92 tests currently. They must stay free of Android APIs; add the real
 `org.json` test dependency when a parser needs it.
 
 | Area | Suites |
 | --- | --- |
 | InnerTube, locale, chips | `InnerTubeParserTest`, `ContentLocaleTest`, `HomeChipMapperTest` |
 | Queue and playback helpers | `QueueNavigatorTest`, `QueueOpsTest`, `QueueSnapshotCodecTest`, `CrossfadeCurveTest` |
-| Personalization and data | `RecommendationEngineTest`, `PersonalHomeCacheTest`, `SongEntitiesTest`, `AppLanguageTest` |
+| Personalization and data | `RecommendationEngineTest`, `PersonalHomeCacheTest`, `SongEntitiesTest`, `AppLanguageTest`, `DeviceProfileTest`, `GenreCatalogTest` |
 | Lyrics | `LrcParserTest`, `KaraokeTimingTest` |
 | Updates | `UpdateCheckerTest`, `UpdatePolicyTest` |
 | Formatting | `FormattersTest` |
@@ -62,21 +62,27 @@ adb -s <serial> install -r app/build/outputs/apk/github/debug/app-github-debug.a
 
 Checklist:
 
-1. Cold start; Home is never empty and "Pilihan untukmu" is filled.
-2. Switch all three tabs and open a collection section; back returns correctly.
-3. Play a song, pause, resume, previous, next; open the queue panel and confirm
+1. First install: the device step shows the detected tier and cannot be left
+   without Continue; the genre and artist steps can be skipped without blocking
+   playback. Reopen both pickers from Settings.
+2. Cold start; Home is never empty and "Pilihan untukmu" is filled.
+3. Switch all three tabs and open a collection section; back returns correctly.
+4. Play a song, pause, resume, previous, next; open the queue panel and confirm
    radio entries append.
-4. Open the player: cover, title, artist, and gradient crossfade on a track
+5. Open the player: cover, title, artist, and gradient crossfade on a track
    change. Load lyrics; karaoke follows.
-5. Favorite a song and add it to a playlist.
-6. Start an offline download; wait for "Selesai", then check the row and
+6. Favorite a song and add it to a playlist.
+7. Start an offline download; wait for "Selesai", then check the row and
    `filesDir/offline`.
-7. Search, open a result, and return.
-8. Settings: language switch recreates the activity, lite mode and animations
-   toggle, cover quality changes, cache clears.
-9. Update check: the "Periksa" button reports the current state; a silent check
-   writes `last_update_check` and never downloads.
-10. Motion: with lite mode on, tabs, player, and track changes still animate;
+8. Search, open a result, and return.
+9. Settings: the detected device and favorite genres rows are present; language
+   switch recreates the activity, lite mode and animations toggle, cover quality
+   changes, cache clears.
+10. Update check: the "Periksa" button reports the current state; a silent check
+    writes `last_update_check` and never downloads.
+11. Floating chrome: the navigation is a 64 dp pill with three tabs and the mini
+    player floats above it. The Low tier uses a border instead of a shadow.
+12. Motion: with lite mode on, tabs, player, and track changes still animate;
     toggle lite off for full motion.
 
 Useful evidence commands:

@@ -25,11 +25,11 @@ animations off does not fork the UI.
 | --- | --- | --- |
 | Home / Explore / Collection | Full: fade + 24 dp shift; Lite: 8 dp shift | The new tab is composed once; the outgoing tab is not retained. |
 | Player open / close | slide up + fade + light scale | Full screen overlay outside the `Scaffold`. |
-| Mini player | slide + fade + vertical expand | Appears when the queue has a track. |
+| Mini player | slide + fade + vertical expand | Appears above the floating navigation pill when the queue has a track. |
 | Track change | cover, title, artist, and gradient crossfade | The old cover stays until the new one is decoded. |
 | Player panels (queue, lyrics, related) | fade + 4% scale | Only the panel content animates, not the screen. |
 | Settings | slide from the right + fade | |
-| Onboarding | slide up + fade | |
+| Setup / onboarding | slide up + fade | The three steps switch in place; only the overlay animates. |
 | Collection sections and playlist detail | same as tabs | Scroll positions are kept by a `SaveableStateHolder`. |
 | Search results | header crossfade + item fade | `Modifier.animateItem` on the lazy items. |
 | Active song row | background color, 200 ms | `animateColorAsState`. |

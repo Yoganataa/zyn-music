@@ -17,6 +17,7 @@ import androidx.compose.animation.shrinkVertically
 import androidx.compose.animation.core.Animatable
 import androidx.compose.animation.togetherWith
 import androidx.compose.foundation.background
+import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.indication
 import androidx.compose.foundation.interaction.MutableInteractionSource
@@ -33,6 +34,7 @@ import androidx.compose.foundation.layout.navigationBarsPadding
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
+import androidx.compose.foundation.layout.widthIn
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.filled.Explore
@@ -70,6 +72,7 @@ import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
+import androidx.compose.ui.draw.shadow
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.graphics.vector.ImageVector
@@ -91,7 +94,9 @@ import me.yoganata.zyn.data.model.Song
 import me.yoganata.zyn.ui.components.SongSubtitleText
 import me.yoganata.zyn.ui.components.SongThumbnail
 import me.yoganata.zyn.ui.sheets.AddToPlaylistDialog
+import me.yoganata.zyn.ui.sheets.ArtistPickerSheet
 import me.yoganata.zyn.ui.sheets.CreatePlaylistDialog
+import me.yoganata.zyn.ui.sheets.GenrePickerSheet
 import me.yoganata.zyn.ui.sheets.OnboardingSheet
 import me.yoganata.zyn.ui.sheets.PlayerScreen
 import me.yoganata.zyn.ui.sheets.SettingsScreen
@@ -133,6 +138,8 @@ fun MainScreen(viewModel: MainViewModel) {
     val personalRows by viewModel.personalRows.collectAsState()
     val isLoadingPersonal by viewModel.isLoadingPersonal.collectAsState()
     val showOnboarding by viewModel.showOnboarding.collectAsState()
+    val showArtistPicker by viewModel.showArtistPicker.collectAsState()
+    val showGenrePicker by viewModel.showGenrePicker.collectAsState()
     val hiddenArtists by viewModel.hiddenArtists.collectAsState()
     val hiddenUndo by viewModel.hiddenUndo.collectAsState()
     val updateState by viewModel.updateState.collectAsState()
@@ -231,8 +238,7 @@ fun MainScreen(viewModel: MainViewModel) {
                         modifier = Modifier
                             .fillMaxWidth()
                             .navigationBarsPadding()
-                            .padding(horizontal = 8.dp)
-                            .padding(bottom = 8.dp)
+                            .padding(bottom = 10.dp)
                     ) {
                         AnimatedVisibility(
                             visible = playerState.currentSong != null,
@@ -260,7 +266,7 @@ fun MainScreen(viewModel: MainViewModel) {
                                 label = "mini-player"
                             ) { current ->
                                 if (current != null) {
-                                    Column {
+                                    Column(modifier = Modifier.padding(horizontal = 16.dp)) {
                                         MiniPlayerCard(
                                             song = current,
                                             isPlaying = playerState.isPlaying,
@@ -277,13 +283,24 @@ fun MainScreen(viewModel: MainViewModel) {
                                 }
                             }
                         }
-                        BottomNavigationBar(
-                            selectedTab = selectedTab,
-                            onSelect = { tab ->
-                                collectionFromHome = false
-                                selectedTab = tab
-                            }
-                        )
+                        Box(
+                            modifier = Modifier
+                                .fillMaxWidth()
+                                .padding(horizontal = 24.dp),
+                            contentAlignment = Alignment.Center
+                        ) {
+                            BottomNavigationBar(
+                                selectedTab = selectedTab,
+                                shadowDp = viewModel.deviceProfile.navShadowDp,
+                                onSelect = { tab ->
+                                    collectionFromHome = false
+                                    selectedTab = tab
+                                },
+                                modifier = Modifier
+                                    .widthIn(max = 420.dp)
+                                    .fillMaxWidth()
+                            )
+                        }
                     }
                 }
             ) { innerPadding ->
@@ -476,6 +493,7 @@ fun MainScreen(viewModel: MainViewModel) {
             ) {
                 SettingsScreen(
                     state = playerState,
+                    deviceProfile = viewModel.deviceProfile,
                     imageCacheBytes = imageCacheBytes,
                     imageCacheMaxBytes = viewModel.imageCacheMaxBytes,
                     hiddenArtists = hiddenArtists,
@@ -491,13 +509,47 @@ fun MainScreen(viewModel: MainViewModel) {
                     },
                     onTogglePersonalization = viewModel::setPersonalizationEnabled,
                     onSelectDiscovery = viewModel::setDiscoveryLevel,
-                    onOpenArtistPicker = viewModel::openOnboarding,
+                    onOpenArtistPicker = viewModel::openArtistPicker,
+                    onOpenGenrePicker = viewModel::openGenrePicker,
                     onRemoveHiddenArtist = viewModel::removeHiddenArtist,
                     onClearPersonalization = viewModel::clearPersonalSignals,
                     onToggleDynamicColor = viewModel::setDynamicColorEnabled,
                     onClearImageCache = viewModel::clearImageCache,
                     onCheckUpdate = viewModel::checkForUpdates,
                     onClose = { showSettings = false }
+                )
+            }
+
+            AnimatedVisibility(
+                visible = showArtistPicker,
+                enter = fadeIn(motion.spec(motion.medium)) +
+                    slideInVertically(motion.spec(motion.medium)) { it / 6 },
+                exit = fadeOut(motion.spec(motion.short)) +
+                    slideOutVertically(motion.spec(motion.short)) { it / 6 }
+            ) {
+                ArtistPickerSheet(
+                    initialArtists = playerState.favoriteArtists,
+                    suggestions = artistSuggestions(
+                        homeSongs = homeSongs,
+                        history = history,
+                        favorites = favorites
+                    ),
+                    onDismiss = viewModel::closeArtistPicker,
+                    onSave = viewModel::saveFavoriteArtists
+                )
+            }
+
+            AnimatedVisibility(
+                visible = showGenrePicker,
+                enter = fadeIn(motion.spec(motion.medium)) +
+                    slideInVertically(motion.spec(motion.medium)) { it / 6 },
+                exit = fadeOut(motion.spec(motion.short)) +
+                    slideOutVertically(motion.spec(motion.short)) { it / 6 }
+            ) {
+                GenrePickerSheet(
+                    initialGenres = playerState.favoriteGenres,
+                    onDismiss = viewModel::closeGenrePicker,
+                    onSave = viewModel::saveFavoriteGenres
                 )
             }
 
@@ -509,14 +561,16 @@ fun MainScreen(viewModel: MainViewModel) {
                     slideOutVertically(motion.spec(motion.short)) { it / 6 }
             ) {
                 OnboardingSheet(
+                    deviceProfile = viewModel.deviceProfile,
                     initialArtists = playerState.favoriteArtists,
+                    initialGenres = playerState.favoriteGenres,
+                    initialDiscovery = playerState.discoveryLevel,
                     suggestions = artistSuggestions(
                         homeSongs = homeSongs,
                         history = history,
                         favorites = favorites
                     ),
-                    onDismiss = viewModel::dismissOnboarding,
-                    onSave = viewModel::completeOnboarding
+                    onFinish = viewModel::completeOnboarding
                 )
             }
 
@@ -562,12 +616,35 @@ fun MainScreen(viewModel: MainViewModel) {
 @Composable
 private fun BottomNavigationBar(
     selectedTab: Int,
-    onSelect: (Int) -> Unit
+    shadowDp: Int,
+    onSelect: (Int) -> Unit,
+    modifier: Modifier = Modifier
 ) {
+    val shape = RoundedCornerShape(32.dp)
     Row(
-        modifier = Modifier
-            .fillMaxWidth()
-            .height(60.dp),
+        modifier = modifier
+            .height(64.dp)
+            .then(
+                if (shadowDp > 0) {
+                    Modifier.shadow(shadowDp.dp, shape)
+                } else {
+                    Modifier
+                }
+            )
+            .clip(shape)
+            .background(AppColors.SurfaceElevated)
+            .then(
+                if (shadowDp == 0) {
+                    Modifier.border(
+                        width = 1.dp,
+                        color = MaterialTheme.colorScheme.outline.copy(alpha = 0.55f),
+                        shape = shape
+                    )
+                } else {
+                    Modifier
+                }
+            )
+            .padding(horizontal = 6.dp),
         verticalAlignment = Alignment.CenterVertically
     ) {
         BottomNavigationItem(

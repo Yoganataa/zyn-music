@@ -86,6 +86,7 @@ class PlaybackCoordinator(
             personalizationEnabled = prefs.personalizationEnabled,
             discoveryLevel = prefs.discoveryLevel,
             favoriteArtists = prefs.favoriteArtists,
+            favoriteGenres = prefs.favoriteGenres,
             dynamicColorEnabled = prefs.dynamicColorEnabled
         )
     )

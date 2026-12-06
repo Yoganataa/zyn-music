@@ -26,6 +26,7 @@ import me.yoganata.zyn.data.local.AppLanguage
 import me.yoganata.zyn.data.local.AudioQuality
 import me.yoganata.zyn.data.local.CachedPersonalHome
 import me.yoganata.zyn.data.local.CoverQuality
+import me.yoganata.zyn.data.local.DeviceProfile
 import me.yoganata.zyn.data.local.HiddenRecommendationEntity
 import me.yoganata.zyn.data.local.HiddenRecommendationType
 import me.yoganata.zyn.data.local.PlaylistEntity
@@ -36,6 +37,7 @@ import me.yoganata.zyn.data.local.toPlayStat
 import me.yoganata.zyn.data.local.toPlaylistSongEntity
 import me.yoganata.zyn.data.local.toSong
 import me.yoganata.zyn.data.model.DiscoveryLevel
+import me.yoganata.zyn.data.model.GenreCatalog
 import me.yoganata.zyn.data.model.HomeChip
 import me.yoganata.zyn.data.model.HomeChipMapper
 import me.yoganata.zyn.data.model.PersonalRow
@@ -81,6 +83,7 @@ data class PlayerUiState(
     val personalizationEnabled: Boolean = true,
     val discoveryLevel: DiscoveryLevel = DiscoveryLevel.BALANCED,
     val favoriteArtists: List<String> = emptyList(),
+    val favoriteGenres: List<String> = emptyList(),
     val dynamicColorEnabled: Boolean = true
 )
 
@@ -100,6 +103,7 @@ class MainViewModel(application: Application) : AndroidViewModel(application) {
 
     private val app = application as MusicApplication
     private val prefs = app.preferences
+    val deviceProfile: DeviceProfile = prefs.deviceProfile
     private val innerTube = app.innerTube
     private val favoriteDao = app.database.favoriteDao()
     private val historyDao = app.database.historyDao()
@@ -170,6 +174,12 @@ class MainViewModel(application: Application) : AndroidViewModel(application) {
     private val _showOnboarding = MutableStateFlow(false)
     val showOnboarding: StateFlow<Boolean> = _showOnboarding.asStateFlow()
 
+    private val _showArtistPicker = MutableStateFlow(false)
+    val showArtistPicker: StateFlow<Boolean> = _showArtistPicker.asStateFlow()
+
+    private val _showGenrePicker = MutableStateFlow(false)
+    val showGenrePicker: StateFlow<Boolean> = _showGenrePicker.asStateFlow()
+
     private val _hiddenArtists = MutableStateFlow<List<String>>(emptyList())
     val hiddenArtists: StateFlow<List<String>> = _hiddenArtists.asStateFlow()
 
@@ -181,6 +191,14 @@ class MainViewModel(application: Application) : AndroidViewModel(application) {
     private var lastPersonalAttemptMs = 0L
     private var playsSincePersonalRefresh = 0
     private val hiddenSongIds = HashSet<String>()
+
+    private data class CachedGenreSeeds(val songs: List<Song>, val savedAt: Long)
+
+    private val genreSeedCache = object : LinkedHashMap<String, CachedGenreSeeds>(8, 0.75f, true) {
+        override fun removeEldestEntry(
+            eldest: MutableMap.MutableEntry<String, CachedGenreSeeds>?
+        ): Boolean = size > GENRE_CACHE_MAX
+    }
 
     private val _imageCacheBytes = MutableStateFlow(0L)
     val imageCacheBytes: StateFlow<Long> = _imageCacheBytes.asStateFlow()
@@ -435,12 +453,14 @@ class MainViewModel(application: Application) : AndroidViewModel(application) {
                 )
                 personalSignalPlays = cached.signalPlays
             }
-            if (!prefs.personalizationEnabled) return@launch
-            // Give the first frame and Home feed room before the sheet appears.
-            delay(1_500)
-            if (!prefs.onboardingDone && prefs.personalizationEnabled) {
+            // Give the first frame and Home feed room before setup appears.
+            if (!prefs.onboardingDone) {
+                delay(1_500)
                 _showOnboarding.value = true
+                return@launch
             }
+            if (!prefs.personalizationEnabled) return@launch
+            delay(1_500)
             loadPersonalHome()
         }
     }
@@ -514,20 +534,24 @@ class MainViewModel(application: Application) : AndroidViewModel(application) {
                 val favoriteSongs = withContext(Dispatchers.IO) {
                     favoriteDao.getAll().map { it.toSong() }
                 }
-                if (stats.isEmpty() && favoriteSongs.isEmpty() && prefs.favoriteArtists.isEmpty()) {
+                val seedLimit = if (lite) 2 else deviceProfile.personalSeedLimit
+                val genreSeeds = resolveGenreSeeds(prefs.favoriteGenres, seedLimit)
+                if (stats.isEmpty() && favoriteSongs.isEmpty() &&
+                    prefs.favoriteArtists.isEmpty() && genreSeeds.isEmpty()
+                ) {
                     _personalRows.value = emptyList()
                     return@launch
                 }
 
                 val favoriteIds = favoriteSongs.mapTo(HashSet()) { it.videoId }
-                val seedLimit = if (lite) 2 else 4
                 val seeds = RecommendationEngine.pickSeeds(
                     stats = stats,
                     favorites = favoriteSongs,
                     onboardingArtists = prefs.favoriteArtists,
                     fallbackSongs = _homeSongs.value,
                     now = startedAt,
-                    limit = seedLimit
+                    limit = seedLimit,
+                    genreSeeds = genreSeeds
                 ).toMutableList()
 
                 // Onboarding artists missing from the feed/stats are searched first so
@@ -616,6 +640,55 @@ class MainViewModel(application: Application) : AndroidViewModel(application) {
         }
     }
 
+    /**
+     * Resolves selected genres to one YouTube search hit each. Results are
+     * cached per genre and language for a few hours, and artists are kept
+     * distinct so three genres do not all become the same seed.
+     */
+    private suspend fun resolveGenreSeeds(genreIds: List<String>, limit: Int): List<Song> {
+        val ids = GenreCatalog.sanitize(genreIds).take(limit)
+        if (ids.isEmpty()) return emptyList()
+        val language = prefs.appLanguage.code
+        val songs = mutableListOf<Song>()
+        val artists = HashSet<String>()
+        val knownIds = HashSet<String>()
+        for (id in ids) {
+            val key = "$id|$language"
+            val now = System.currentTimeMillis()
+            val cached = genreSeedCache[key]?.takeIf {
+                now - it.savedAt <= GENRE_CACHE_TTL_MS
+            }
+            val candidates: List<Song> = if (cached != null) {
+                cached.songs
+            } else {
+                val query = GenreCatalog.byId(id)?.query(language) ?: continue
+                if (!app.hasNetwork()) continue
+                val found = try {
+                    innerTube.searchSongs(query)
+                } catch (e: CancellationException) {
+                    throw e
+                } catch (e: Exception) {
+                    Log.d("Zyn", "Genre seed search failed: $id", e)
+                    emptyList()
+                }
+                if (found.isNotEmpty()) {
+                    genreSeedCache[key] = CachedGenreSeeds(
+                        songs = found.take(GENRE_SEED_CANDIDATES),
+                        savedAt = now
+                    )
+                }
+                found.take(GENRE_SEED_CANDIDATES)
+            }
+            val song = candidates.firstOrNull {
+                it.videoId !in knownIds && it.artist.trim().lowercase() !in artists
+            } ?: continue
+            songs += song
+            knownIds += song.videoId
+            artists += song.artist.trim().lowercase()
+        }
+        return songs
+    }
+
     private fun buildPersonalRows(
         stats: List<PlayStat>,
         favoriteIds: Set<String>,
@@ -688,30 +761,81 @@ class MainViewModel(application: Application) : AndroidViewModel(application) {
         loadPersonalHome()
     }
 
-    /** Opens the artist picker sheet (onboarding or from Settings). */
-    fun openOnboarding() {
-        _showOnboarding.value = true
+    /** Opens the optional artist picker from Settings. */
+    fun openArtistPicker() {
+        _showArtistPicker.value = true
     }
 
-    /** Closes the sheet; the first onboarding is treated as skipped. */
-    fun dismissOnboarding() {
+    /** Closes the artist picker without saving. */
+    fun closeArtistPicker() {
+        _showArtistPicker.value = false
+    }
+
+    /** Opens the optional genre picker from Settings. */
+    fun openGenrePicker() {
+        _showGenrePicker.value = true
+    }
+
+    /** Closes the genre picker without saving. */
+    fun closeGenrePicker() {
+        _showGenrePicker.value = false
+    }
+
+    /**
+     * Finishes the first-run setup. The device step is already complete; the
+     * genre and artist pages may be empty because both are optional.
+     */
+    fun completeOnboarding(
+        artists: List<String>,
+        genres: List<String>,
+        discovery: DiscoveryLevel
+    ) {
+        val cleanedArtists = cleanArtists(artists)
+        val cleanedGenres = GenreCatalog.sanitize(genres)
+        prefs.favoriteArtists = cleanedArtists
+        prefs.favoriteGenres = cleanedGenres
+        prefs.discoveryLevel = discovery
         prefs.onboardingDone = true
+        playback.updateState {
+            it.copy(
+                favoriteArtists = cleanedArtists,
+                favoriteGenres = cleanedGenres,
+                discoveryLevel = discovery
+            )
+        }
         _showOnboarding.value = false
+        genreSeedCache.clear()
+        refreshAfterArtistChange(cleanedArtists)
     }
 
-    /** Saves selected artists and triggers new recommendations. */
-    fun completeOnboarding(artists: List<String>) {
-        val cleaned = artists
-            .map { it.trim() }
-            .filter { it.isNotEmpty() }
-            .distinct()
-            .take(MAX_FAVORITE_ARTISTS)
+    /** Saves artist choices from Settings without touching setup completion. */
+    fun saveFavoriteArtists(artists: List<String>) {
+        val cleaned = cleanArtists(artists)
         prefs.favoriteArtists = cleaned
-        prefs.onboardingDone = true
         playback.updateState { it.copy(favoriteArtists = cleaned) }
-        _showOnboarding.value = false
+        _showArtistPicker.value = false
+        refreshAfterArtistChange(cleaned)
+    }
+
+    /** Saves genre choices from Settings and rebuilds personal rows. */
+    fun saveFavoriteGenres(genres: List<String>) {
+        val cleaned = GenreCatalog.sanitize(genres)
+        prefs.favoriteGenres = cleaned
+        playback.updateState { it.copy(favoriteGenres = cleaned) }
+        _showGenrePicker.value = false
+        genreSeedCache.clear()
+        if (prefs.personalizationEnabled) loadPersonalHome(force = true)
+    }
+
+    private fun cleanArtists(artists: List<String>): List<String> = artists
+        .map { it.trim() }
+        .filter { it.isNotEmpty() }
+        .distinct()
+        .take(MAX_FAVORITE_ARTISTS)
+
+    private fun refreshAfterArtistChange(cleaned: List<String>) {
         viewModelScope.launch {
-            // An artist picked as a favorite again must not stay blocked.
+            // An artist picked again must not stay blocked.
             cleaned.forEach { artist ->
                 hiddenDao.remove(HiddenRecommendationType.ARTIST, artist)
             }
@@ -721,7 +845,7 @@ class MainViewModel(application: Application) : AndroidViewModel(application) {
                 }
             }
             relatedCache.clear()
-            loadPersonalHome(force = true)
+            if (prefs.personalizationEnabled) loadPersonalHome(force = true)
         }
     }
 
@@ -1290,7 +1414,12 @@ class MainViewModel(application: Application) : AndroidViewModel(application) {
         /** Candidates fetched from one radio seed. */
         const val SEED_CANDIDATE_LIMIT = 30
 
-        /** Favorite artist limit from onboarding. */
+        /** Genres kept in memory and the songs remembered per genre. */
+        const val GENRE_CACHE_MAX = 8
+        const val GENRE_SEED_CANDIDATES = 3
+        const val GENRE_CACHE_TTL_MS = 6L * 60L * 60L * 1000L
+
+        /** Favorite artist limit from setup. */
         const val MAX_FAVORITE_ARTISTS = 5
     }
 

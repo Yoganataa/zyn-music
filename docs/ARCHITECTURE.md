@@ -21,7 +21,9 @@ MusicApplication (lazy singletons)
 ```
 
 `MainScreen` owns the three-tab shell (`Beranda`, `Jelajahi`, `Koleksi`) and the
-full-screen player, settings, and onboarding overlays. Tab bodies live in
+full-screen player, settings, setup wizard, and artist/genre picker overlays. The
+bottom navigation is a floating 64 dp pill with 24 dp side margins and a 420 dp
+maximum width; the mini player floats 8 dp above it. Tab bodies live in
 `ui/tabs/`; shared cards and rows live in `ui/components/`; the player is split
 into `PlayerScreen`, `PlayerPanels`, and `WaveSeekBar`.
 
@@ -35,6 +37,7 @@ into `PlayerScreen`, `PlayerPanels`, and `WaveSeekBar`.
 | Settings fields in `PlayerUiState` | `MainViewModel` | Written through `PlaybackCoordinator.updateState` |
 | Favorites, history, playlists, offline metadata | Room | Observed as `StateFlow` from DAOs |
 | Preferences | `AppPreferences` | SharedPreferences, one key per setting |
+| Device tier and budgets | `DeviceProfile` | Detected once per process; not persisted |
 
 `PlayerUiState` is the one observable player model. The ViewModel exposes it and
 delegates commands; it does not keep a second copy of the queue or current song.
@@ -81,8 +84,23 @@ the handoff. Do not move playback into the ViewModel or the UI.
   not overwrite good songs; Home falls back to local quick picks.
 - `PersonalHomeCache` keeps personal rows for 6 hours (12 in lite mode).
 - `StatsRecorder` writes `song_stats` with separate `explicitPlayCount` and
-  `radioPlayCount`. Only explicit plays, favorites, and onboarding artists seed
-  `Untukmu`; radio plays rank candidates but never choose seeds.
+  `radioPlayCount`. Seeds are chosen in this order: explicit plays, selected
+  genres, onboarding artists, then favorites. Radio plays rank candidates but
+  never choose seeds.
+- `GenreCatalog` maps 13 stable ids to localized search queries; it contains no
+  artists or songs. At most three genres are used, and each resolves to a
+  YouTube search hit with a distinct artist.
+
+## Device budgets
+
+`DeviceProfile` classifies the phone once per process from total RAM and
+Android's low-RAM flag. The Low tier is `isLowRamDevice` or up to 3.2 GiB; Mid
+goes to 6.2 GiB, High to 10.2 GiB, and anything above is Flagship. The tier picks
+lite mode, cover decode quality, Coil memory/disk cache, the number of radio
+seeds used for "For you", and whether floating chrome uses a shadow or a border.
+A manual Lite toggle still overrides the tier default. Because the profile is not
+persisted, a ROM update that changes the low-RAM flag is picked up on the next
+launch.
 
 ## Updates
 

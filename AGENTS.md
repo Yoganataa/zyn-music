@@ -43,14 +43,15 @@ Build gotchas:
 One module, one activity, no DI, repository, or navigation layer. Keep small changes in this shape.
 
 - `MusicApplication` (lazy singletons) → `MainActivity` → `MainScreen` → `MainViewModel`.
-- `MainScreen` is the three-tab shell (Beranda / Jelajahi / Koleksi); the tab bodies live in `ui/tabs/HomeTab.kt`, `ExploreTab.kt`, and `CollectionTab.kt`, shared pieces in `ui/components/`. `PlayerScreen`, `PlayerPanels`, `SettingsScreen`, and `OnboardingSheet` are full-screen overlays in `ui/sheets/`.
+- `MainScreen` is the three-tab shell (Beranda / Jelajahi / Koleksi); the tab bodies live in `ui/tabs/HomeTab.kt`, `ExploreTab.kt`, and `CollectionTab.kt`, shared pieces in `ui/components/`. `PlayerScreen`, `PlayerPanels`, `SettingsScreen`, `OnboardingSheet`, `ArtistPickerSheet`, and `GenrePickerSheet` are full-screen overlays in `ui/sheets/`. The bottom navigation and mini player are floating surfaces above the tab content.
 - `MainViewModel` owns screen, Home, and personalization state and calls Room DAOs, `InnerTubeClient`, and `OfflineManager` directly. `PlaybackCoordinator` owns the Media3 `MediaController`, player/queue state, transport, radio growth, queue snapshots, and the stats session; the ViewModel delegates playback to it.
 - `PlaybackService` is a `MediaSessionService` around two `ExoPlayer`s: the session player and a spare used only by crossfade. `ForwardingSimpleBasePlayer` keeps the notification and controller alive across the handoff. Queue rules are pure in `QueueNavigator` and `QueueOps`; `QueueOrigin` is USER / PLAY_NEXT / RADIO.
 - Gapless is the default: resolve the next entry ~20 s before the end and append it to the active player. Crossfade uses the spare player, `CrossfadeCurve`, and PCM for up to 6 s, then swaps the session; it warns on ≤3 GB RAM. FADE and DIRECT keep the one-item path. `PlaybackAudioFocus` manages focus with `handleAudioFocus = false` on both players.
 - Queue survives process death: `QueueStore` writes an atomic JSON snapshot to `filesDir/queue.json` (v2 origins + `sourceLabel`; v1 is decoded as all-USER), restores it paused, and resolves the stream on play.
 - Data: Room stores favorites, history, song stats, hidden recommendations, playlists, and offline metadata; SharedPreferences stores settings. `HomeFeedCache` keeps the home feed and chips and must not overwrite good songs with an empty response; when YouTube returns no songs, Home falls back to local quick picks. `PersonalHomeCache` keeps personal rows for 6 h (12 h in lite mode). Offline audio is in `filesDir/offline`.
 - Remote: `InnerTubeClient` (WEB_REMIX for browse/search, VISIONOS for playback, LRCLIB for lyrics) plus the pure `InnerTubeParser`. `hl` follows the app language; `gl` follows the device region with a supported-region fallback. Do not switch playback to ANDROID_VR; it returns `LOGIN_REQUIRED`.
-- Personalization is local-only: `StatsRecorder` writes `song_stats` and separates `explicitPlayCount` from `radioPlayCount`; only explicit plays, favorites, and onboarding artists seed "Untukmu". `RecommendationEngine` may use radio plays to rank candidates, never to pick seeds. Rows are cached and refreshed after new plays.
+- Personalization is local-only: `StatsRecorder` writes `song_stats` and separates `explicitPlayCount` from `radioPlayCount`. Seeds are explicit plays, then selected genres, then onboarding artists, then favorites; radio plays may rank candidates but never become seeds. Rows are cached and refreshed after new plays.
+- First-run setup is three steps: a non-skippable device check, optional genres plus discovery level, and optional favorite artists. `GenreCatalog` maps 13 stable ids to localized YouTube searches; never hardcode artists or songs. `onboardingDone` is written only when setup finishes.
 - Updates: `data/update` contains the checker, downloader, SHA-256 verifier, and installer. `UpdateController` runs one silent check per 24 h (`UpdatePolicy`), raises a Settings badge plus a snackbar, and never downloads automatically; the Settings "Periksa" button always works. The `github` flavor enables `HAS_UPDATER`; `fdroid` omits it.
 
 ## Where changes go
@@ -62,13 +63,14 @@ One module, one activity, no DI, repository, or navigation layer. Keep small cha
 | API, parsing, lyrics | `InnerTubeParser` / `LrcParser` first; transport in `InnerTubeClient` |
 | Persistence, cache | Room entity + DAO + `AppDatabase` migration; cache class |
 | Setting or preference | `AppPreferences`; add ID/EN strings and a UI control |
+| Setup, device tier, genres | `OnboardingSheet`, `DeviceProfile`, `GenreCatalog`; seed wiring in `MainViewModel` |
 
 ## Invariants and gotchas
 
 Only rules that are not obvious from the code:
 
 - Localization: KDoc, comments, logs, and docs are English. UI strings live in `values/strings.xml` (Indonesian default) and `values-en/strings.xml`; add both. `UiMessage(resId, args)` resolves messages with the activity locale.
-- Lite mode: turns on for `isLowRamDevice` or total RAM ≤3 GB; thumbnails cap at 160 px and motion shortens, it does not turn off. Do not add blur, Palette, DataStore, a JS engine, or a second image loader. Coil is v3 (`coil3.*`).
+- Device budgets: `DeviceProfile` classifies once per process; Low is `isLowRamDevice` or ≤3.2 GiB RAM, Mid ≤6.2, High ≤10.2, else Flagship. The tier drives the Lite default, cover decode, Coil caches, seed count, and nav shadow (Low uses a border). Lite caps thumbnails at 160 px and shortens motion; it never turns motion off. A manual Lite toggle wins. Do not add blur, Palette, DataStore, a JS engine, or a second image loader. Coil is v3 (`coil3.*`).
 - Motion: read `LocalMotion.current`; never hard-code a duration. Full is 150/250/350 ms with a 24 dp slide, lite is 100/120/150 ms with 8 dp and no scale. Tab switches fade the incoming tab only; wrapping both tabs in `AnimatedContent` doubled jank on the Redmi 4A (see `docs/PERFORMANCE.md`).
 - Theme: fixed dark theme (`#0F0F12`, cards `#1B1B21`, lavender `#C9B8FF`); dynamic color is accent-only. Full-screen overlays outside `Scaffold` must provide `LocalContentColor`, or text turns black on the artwork.
 - Karaoke: `LrcParser` + `KaraokeTiming` drive `KaraokeLyrics`; it polls `currentPositionMs()` and auto-scrolls. Lite mode polls at 250 ms and uses a solid active-line highlight instead of the wipe.

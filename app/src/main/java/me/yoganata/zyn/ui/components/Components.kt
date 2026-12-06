@@ -61,6 +61,7 @@ import coil3.compose.AsyncImage
 import coil3.request.ImageRequest
 import coil3.request.crossfade
 import me.yoganata.zyn.R
+import me.yoganata.zyn.data.local.CoverQuality
 import me.yoganata.zyn.data.model.Song
 import me.yoganata.zyn.ui.theme.LocalCoverQuality
 import me.yoganata.zyn.ui.theme.LocalLiteMode
@@ -108,7 +109,11 @@ fun SongThumbnail(
     val liteMode = LocalLiteMode.current
     val targetSizePx = decodeSizePx ?: with(LocalDensity.current) {
         val requested = size.toPx().roundToInt()
-        val cap = if (liteMode) minOf(coverQuality.maxDecodePx, 160) else coverQuality.maxDecodePx
+        val cap = if (liteMode) {
+            minOf(coverQuality.maxDecodePx, CoverQuality.LOW.maxDecodePx)
+        } else {
+            coverQuality.maxDecodePx
+        }
         requested.coerceIn(64, cap)
     }
     val request = remember(url, targetSizePx) {

@@ -26,25 +26,21 @@ object HomeChipMapper {
 
     /** Fallback search for the "chill" quick mix when the feed is not ready. */
     fun chillQuery(language: String): String =
-        if (isIndonesian(language)) "lagu santai" else "chill songs"
+        if (ContentLanguage.isIndonesian(language)) "lagu santai" else "chill songs"
 
     /** Fallback search for the "energetic" mood. */
     fun energeticQuery(language: String): String =
-        if (isIndonesian(language)) "lagu semangat" else "energetic songs"
+        if (ContentLanguage.isIndonesian(language)) "lagu semangat" else "energetic songs"
 
     /** Fallback search for the "heartbreak" mood. */
     fun heartbreakQuery(language: String): String =
-        if (isIndonesian(language)) "lagu galau" else "heartbreak songs"
+        if (ContentLanguage.isIndonesian(language)) "lagu galau" else "heartbreak songs"
 
     /** Fallback search for the "focus" mood. */
     fun focusQuery(language: String): String =
-        if (isIndonesian(language)) "musik fokus" else "focus music"
+        if (ContentLanguage.isIndonesian(language)) "musik fokus" else "focus music"
 
     /** Fallback search for the "trending" quick mix. */
     fun trendingQuery(language: String): String =
-        if (isIndonesian(language)) "musik trending" else "trending music"
-
-    private fun isIndonesian(language: String): Boolean =
-        language == "id" || language == "in" ||
-            language.startsWith("id-") || language.startsWith("in-")
+        if (ContentLanguage.isIndonesian(language)) "musik trending" else "trending music"
 }

@@ -23,9 +23,18 @@ First public release.
 - A queue that survives process death, with play next, add to queue, undo, and a
   radio chain that fills up to 60 songs and resets on a new song.
 - Synchronized lyrics with a karaoke highlight, auto-scroll, and seek on tap.
-- Local personalization seeded only by explicit plays, favorites, and onboarding
-  artists; radio plays can rank candidates but never seed "For you".
-  "Not interested" and "Don't recommend this artist" are undoable.
+- Three-step first-run setup: a device check that cannot be skipped, optional
+  genres with a discovery level, and optional favorite artists.
+- Device-aware budgets: four RAM tiers set lite mode, cover decode, image cache,
+  radio seed count, and navigation shadow; Android's low-RAM flag forces the Low
+  tier, and a manual Lite toggle still wins.
+- Thirteen optional genres with a three-pick limit. Each genre resolves to a
+  localized YouTube search hit, and the catalog never hardcodes artists or songs.
+- A floating bottom navigation pill and a mini player that floats above it.
+- Local personalization seeded only by explicit plays, selected genres,
+  onboarding artists, and favorites; radio plays can rank candidates but never
+  seed "For you". "Not interested" and "Don't recommend this artist" are
+  undoable.
 - On-device play stats with separate explicit and radio counters, plus home and
   personal caches that never replace a good feed with an empty response.
 - Offline downloads with progress and a clearable folder, favorites, a 50-song

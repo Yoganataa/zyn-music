@@ -274,4 +274,54 @@
     <string name="settings_clear_personal_confirm_message">Statistik dengar dan daftar sembunyikan akan dihapus. Favorit dan playlist tetap aman.</string>
     <string name="settings_clear_personal_confirm">Hapus</string>
 
+    <!-- Device check and setup -->
+    <string name="setup_step">Langkah %1$d dari %2$d</string>
+    <string name="setup_continue">Lanjut</string>
+    <string name="setup_start">Mulai</string>
+    <string name="setup_device_title">Zyn sudah menyesuaikan perangkatmu</string>
+    <string name="setup_device_subtitle">Zyn membaca spesifikasi perangkat sekali untuk memilih kualitas gambar, animasi, dan jumlah sumber rekomendasi yang aman.</string>
+    <string name="setup_device_model">Perangkat</string>
+    <string name="setup_device_model_unknown">Android</string>
+    <string name="setup_device_tier">Kelas perangkat</string>
+    <string name="setup_device_ram">RAM</string>
+    <string name="setup_device_ram_value">%1$.1f GB</string>
+    <string name="setup_device_cores">Inti CPU</string>
+    <string name="setup_device_cores_value">%1$d inti</string>
+    <string name="setup_device_mode">Tampilan</string>
+    <string name="setup_device_mode_lite">Ringan (Lite)</string>
+    <string name="setup_device_mode_full">Penuh</string>
+    <string name="setup_device_cover">Kualitas sampul</string>
+    <string name="setup_device_cover_value">%1$d px</string>
+    <string name="setup_device_seeds">Sumber rekomendasi</string>
+    <string name="setup_device_seeds_value">%1$d lagu</string>
+    <string name="setup_device_note">Semua ini bisa diubah nanti di Pengaturan. Langkah ini tidak bisa dilewati karena menentukan batas memori aplikasi.</string>
+    <string name="device_tier_low">Dasar</string>
+    <string name="device_tier_mid">Menengah</string>
+    <string name="device_tier_high">Atas</string>
+    <string name="device_tier_flagship">Flagship</string>
+    <string name="device_profile_summary">%1$s · %2$.1f GB RAM · %3$d inti</string>
+
+    <!-- Genres -->
+    <string name="onboarding_genre_title">Pilih genre yang kamu suka</string>
+    <string name="onboarding_genre_subtitle">Opsional. Genre menjadi benih rekomendasi dari YouTube, bukan daftar lagu bawaan.</string>
+    <string name="onboarding_genre_selected">%1$d dari %2$d genre dipilih</string>
+    <string name="genre_pop">Pop</string>
+    <string name="genre_pop_indonesia">Pop Indonesia</string>
+    <string name="genre_dangdut">Dangdut</string>
+    <string name="genre_rock">Rock</string>
+    <string name="genre_indie">Indie</string>
+    <string name="genre_hip_hop">Hip Hop</string>
+    <string name="genre_rnb">R&amp;B</string>
+    <string name="genre_jazz">Jazz</string>
+    <string name="genre_kpop">K-Pop</string>
+    <string name="genre_jpop">J-Pop</string>
+    <string name="genre_edm">EDM</string>
+    <string name="genre_acoustic">Akustik</string>
+    <string name="genre_lofi">Lo-fi</string>
+    <string name="settings_device_title">Perangkat terdeteksi</string>
+    <string name="settings_genres_title">Genre favorit</string>
+    <string name="settings_genres_subtitle">%1$d genre dipilih</string>
+    <string name="settings_genres_empty">Belum ada genre dipilih</string>
+    <string name="settings_genres_action">Atur</string>
+
 </resources>

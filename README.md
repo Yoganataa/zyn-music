@@ -15,9 +15,10 @@ Anonymous playback, no ads, no analytics, and personalization that stays on the 
 
 ## Why Zyn
 
-- **Light where it matters.** Lite mode turns on automatically on low-RAM
-  devices: smaller cover decodes, shorter motion, and a small APK (about 3 MB).
-  The release build idles around 60 MB PSS on the 1.8 GB test phone.
+- **Light where it matters.** Zyn detects the device tier at launch and picks a
+  matching budget: lite mode, cover decode size, image cache, and radio seed
+  count. Low-RAM phones start in lite mode, and a manual toggle still wins. The
+  release build idles around 60 MB PSS on the 1.8 GB test phone.
 - **Anonymous by design.** No account, no login, no ads, no analytics. Browsing
   and playback use the public InnerTube endpoints; lyrics come from LRCLIB.
 - **Your data stays here.** Favorites, history, playlists, play stats, and
@@ -36,9 +37,10 @@ Anonymous playback, no ads, no analytics, and personalization that stays on the 
   scroll themselves, and seek when tapped. Lite mode keeps karaoke with a solid
   highlight and a slower poll.
 - **Personalization on-device.** "For you" grows from songs you actually chose,
-  favorites, and onboarding artists. Radio autoplay may rank candidates but
-  never seeds the row. "Not interested" and "Don't recommend this artist" are
-  undoable.
+  selected genres, favorite artists, and favorites. Setup is three short screens:
+  a device check, optional genres, and optional artists. Radio autoplay may rank
+  candidates but never seeds the row. "Not interested" and "Don't recommend this
+  artist" are undoable.
 - **Music from YouTube's catalog.** Home moods, mixes, search, radio, and
   related songs follow the app language and the device region.
 - **Offline, favorites, history, playlists.** Sequential downloads with progress,
@@ -67,7 +69,7 @@ Requires JDK 17+ and Android SDK platform 37.2 with build-tools 37.
 git clone https://github.com/Yoganataa/zyn-music.git
 cd zyn-music
 ./gradlew assembleGithubDebug
-./gradlew testGithubDebugUnitTest   # 82 JVM tests
+./gradlew testGithubDebugUnitTest   # 92 JVM tests
 ```
 
 The debug APK is at `app/build/outputs/apk/github/debug/app-github-debug.apk`.

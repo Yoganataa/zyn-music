@@ -26,9 +26,9 @@ import okio.Path.Companion.toPath
  * Uses lazy initialization so the database, preferences, and network client are
  * allocated only when needed, keeping startup fast on 2–3 GB RAM devices.
  *
- * Image caches are bounded instead of following a percentage of device RAM:
- * 16 MB memory and 64 MB disk. The disk cap is intentionally smaller than the
- * original design (150 MB) because target devices have limited storage and RAM.
+ * Image caches follow the detected device tier instead of a percentage of RAM:
+ * 16–32 MB memory and 64–128 MB disk. The Low and Mid tiers keep the original
+ * 16/64 MB budget so scrolling stays smooth on 2–3 GB devices.
  */
 class MusicApplication : Application(), SingletonImageLoader.Factory {
 
@@ -37,27 +37,30 @@ class MusicApplication : Application(), SingletonImageLoader.Factory {
 
     override fun newImageLoader(context: Context): ImageLoader = imageLoader
 
-    private fun buildImageLoader(context: Context): ImageLoader =
-        ImageLoader.Builder(context)
+    private fun buildImageLoader(context: Context): ImageLoader {
+        val profile = preferences.deviceProfile
+        return ImageLoader.Builder(context)
             .crossfade(false)
             .memoryCache {
                 MemoryCache.Builder()
-                    .maxSizeBytes(IMAGE_MEMORY_CACHE_BYTES)
+                    .maxSizeBytes(profile.imageMemoryCacheBytes)
                     .build()
             }
             .diskCache {
                 DiskCache.Builder()
                     .directory(cacheDir.resolve("coil3_disk_cache").absolutePath.toPath())
-                    .maxSizeBytes(IMAGE_DISK_CACHE_BYTES)
+                    .maxSizeBytes(profile.imageDiskCacheBytes)
                     .build()
             }
             .build()
+    }
 
     /** Current image cache size on disk, in bytes. */
     fun imageCacheSizeBytes(): Long = imageLoader.diskCache?.size ?: 0L
 
     /** Maximum image cache size on disk, in bytes. */
-    fun imageCacheMaxBytes(): Long = imageLoader.diskCache?.maxSize ?: IMAGE_DISK_CACHE_BYTES
+    fun imageCacheMaxBytes(): Long =
+        imageLoader.diskCache?.maxSize ?: preferences.deviceProfile.imageDiskCacheBytes
 
     /** Clears memory and disk caches; images are downloaded again when needed. */
     fun clearImageCaches() {
@@ -101,8 +104,4 @@ class MusicApplication : Application(), SingletonImageLoader.Factory {
         OfflineManager(this, database.offlineDao(), innerTube)
     }
 
-    private companion object {
-        const val IMAGE_MEMORY_CACHE_BYTES = 16L * 1024L * 1024L
-        const val IMAGE_DISK_CACHE_BYTES = 64L * 1024L * 1024L
-    }
 }

@@ -74,8 +74,9 @@ object RecommendationEngine {
     }
 
     /**
-     * Selects up to [limit] seeds: the best songs from stats, onboarding artist
-     * picks, and favorites that have never been played.
+     * Selects up to [limit] seeds: the best songs from explicit plays, optional
+     * genre picks, onboarding artist picks, and favorites that have never been
+     * played. Radio autoplay is deliberately not a seed source.
      */
     fun pickSeeds(
         stats: List<PlayStat>,
@@ -83,7 +84,8 @@ object RecommendationEngine {
         onboardingArtists: List<String>,
         fallbackSongs: List<Song>,
         now: Long,
-        limit: Int = 4
+        limit: Int = 4,
+        genreSeeds: List<Song> = emptyList()
     ): List<RecommendationSeed> {
         val favoriteIds = favorites.mapTo(HashSet()) { it.videoId }
         val selected = LinkedHashMap<String, RecommendationSeed>()
@@ -102,12 +104,35 @@ object RecommendationEngine {
             }
         }
 
+        val artistPicks = onboardingArtists
+            .map { it.trim() }
+            .filter { it.isNotEmpty() }
+            .distinct()
         val pool = buildList {
             addAll(rankedStats.map { it.song })
             addAll(favorites)
             addAll(fallbackSongs)
         }
-        for (artist in onboardingArtists.map { it.trim() }.filter { it.isNotEmpty() }.distinct()) {
+        val hasArtistCandidate = artistPicks.any { artist ->
+            pool.any { it.artist.equals(artist, ignoreCase = true) }
+        }
+        // On the Low tier only two seeds exist. When at least two slots are
+        // free, keep one for the artist step so both setup choices matter; with
+        // a single slot left, the earlier genre priority wins.
+        val freeSlots = (limit - selected.size).coerceAtLeast(0)
+        val artistSlots = if (hasArtistCandidate && freeSlots >= 2) 1 else 0
+        val genreLimit = limit - artistSlots
+
+        // Genre picks are explicit setup choices. They fill the remaining slots
+        // before artist picks so a new install can start from selected taste.
+        for (song in genreSeeds) {
+            if (selected.size >= genreLimit) break
+            if (song.videoId !in selected) {
+                selected[song.videoId] = RecommendationSeed(song, 0.50)
+            }
+        }
+
+        for (artist in artistPicks) {
             if (selected.size >= limit) break
             val song = pool.firstOrNull { it.artist.equals(artist, ignoreCase = true) } ?: continue
             if (song.videoId !in selected) {

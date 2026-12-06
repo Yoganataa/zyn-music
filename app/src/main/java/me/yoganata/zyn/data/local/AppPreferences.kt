@@ -1,6 +1,5 @@
 package me.yoganata.zyn.data.local
 
-import android.app.ActivityManager
 import android.content.Context
 import me.yoganata.zyn.data.model.DiscoveryLevel
 import org.json.JSONArray
@@ -88,18 +87,15 @@ class AppPreferences(context: Context) {
     private val appContext = context.applicationContext
     private val prefs = appContext.getSharedPreferences(PREFS_NAME, Context.MODE_PRIVATE)
 
-    /** True on devices with 3 GB RAM or less, or when Android marks the device low-RAM. */
-    val isLowRamDevice: Boolean by lazy {
-        runCatching {
-            val manager = appContext.getSystemService(Context.ACTIVITY_SERVICE) as ActivityManager
-            val info = ActivityManager.MemoryInfo()
-            manager.getMemoryInfo(info)
-            manager.isLowRamDevice || info.totalMem <= LITE_MODE_MAX_RAM_BYTES
-        }.getOrDefault(false)
-    }
+    /** Once-per-process hardware budget; no prefs key and no migration. */
+    val deviceProfile: DeviceProfile by lazy { DeviceProfile.detect(appContext) }
+
+    /** True on the Low tier or when Android marks the device low-RAM. */
+    val isLowRamDevice: Boolean
+        get() = deviceProfile.tier == DeviceTier.LOW
 
     private val defaultLiteMode: Boolean
-        get() = isLowRamDevice
+        get() = deviceProfile.liteByDefault
 
     /** Lite mode: smaller image decode, reduced prefetching, and shorter motion. */
     var liteMode: Boolean
@@ -111,13 +107,14 @@ class AppPreferences(context: Context) {
         get() = prefs.getBoolean(KEY_ANIMATIONS, true)
         set(value) = prefs.edit().putBoolean(KEY_ANIMATIONS, value).apply()
 
-    /** Album cover decode quality. */
+    /** Album cover decode quality, defaulting to the detected device budget. */
     var coverQuality: CoverQuality
-        get() = runCatching {
-            CoverQuality.valueOf(
-                prefs.getString(KEY_COVER_QUALITY, CoverQuality.MEDIUM.name)!!
-            )
-        }.getOrDefault(CoverQuality.MEDIUM)
+        get() {
+            val stored = prefs.getString(KEY_COVER_QUALITY, null)
+                ?: return deviceProfile.defaultCoverQuality
+            return runCatching { CoverQuality.valueOf(stored) }
+                .getOrDefault(deviceProfile.defaultCoverQuality)
+        }
         set(value) = prefs.edit().putString(KEY_COVER_QUALITY, value.name).apply()
 
     /** Active track transition mode (default: [TransitionMode.GAPLESS]). */
@@ -160,24 +157,17 @@ class AppPreferences(context: Context) {
         }.getOrDefault(DiscoveryLevel.BALANCED)
         set(value) = prefs.edit().putString(KEY_DISCOVERY, value.name).apply()
 
-    /** User-selected artists from onboarding; used as recommendation seeds. */
+    /** User-selected artists from setup; used as optional recommendation seeds. */
     var favoriteArtists: List<String>
-        get() = runCatching {
-            val raw = prefs.getString(KEY_FAVORITE_ARTISTS, null)
-                ?: return@runCatching emptyList()
-            val array = JSONArray(raw)
-            buildList {
-                for (index in 0 until array.length()) {
-                    val name = array.optString(index).trim()
-                    if (name.isNotEmpty()) add(name)
-                }
-            }.distinct()
-        }.getOrDefault(emptyList())
-        set(value) = prefs.edit()
-            .putString(KEY_FAVORITE_ARTISTS, JSONArray(value.distinct()).toString())
-            .apply()
+        get() = readStringList(KEY_FAVORITE_ARTISTS)
+        set(value) = writeStringList(KEY_FAVORITE_ARTISTS, value)
 
-    /** True after the user completes or skips the initial artist picker. */
+    /** User-selected genre ids from setup; used as optional recommendation seeds. */
+    var favoriteGenres: List<String>
+        get() = readStringList(KEY_FAVORITE_GENRES)
+        set(value) = writeStringList(KEY_FAVORITE_GENRES, value)
+
+    /** True after the user completes the first-run device and setup flow. */
     var onboardingDone: Boolean
         get() = prefs.getBoolean(KEY_ONBOARDING_DONE, false)
         set(value) = prefs.edit().putBoolean(KEY_ONBOARDING_DONE, value).apply()
@@ -202,6 +192,23 @@ class AppPreferences(context: Context) {
         get() = prefs.getString(KEY_DISMISSED_UPDATE, null)
         set(value) = prefs.edit().putString(KEY_DISMISSED_UPDATE, value).apply()
 
+    private fun readStringList(key: String): List<String> = runCatching {
+        val raw = prefs.getString(key, null) ?: return@runCatching emptyList()
+        val array = JSONArray(raw)
+        buildList {
+            for (index in 0 until array.length()) {
+                val value = array.optString(index).trim()
+                if (value.isNotEmpty()) add(value)
+            }
+        }.distinct()
+    }.getOrDefault(emptyList())
+
+    private fun writeStringList(key: String, values: List<String>) {
+        prefs.edit()
+            .putString(key, JSONArray(values.distinct()).toString())
+            .apply()
+    }
+
     companion object {
         private const val PREFS_NAME = "zyn_prefs"
         private const val KEY_TRANSITION = "transition_mode"
@@ -213,13 +220,11 @@ class AppPreferences(context: Context) {
         private const val KEY_PERSONALIZATION = "personalization_enabled"
         private const val KEY_DISCOVERY = "discovery_level"
         private const val KEY_FAVORITE_ARTISTS = "favorite_artists"
+        private const val KEY_FAVORITE_GENRES = "favorite_genres"
         private const val KEY_ONBOARDING_DONE = "onboarding_done"
         private const val KEY_DYNAMIC_COLOR = "dynamic_color"
         private const val KEY_KARAOKE = "karaoke_enabled"
         private const val KEY_LAST_UPDATE_CHECK = "last_update_check"
         private const val KEY_DISMISSED_UPDATE = "dismissed_update"
-
-        /** RAM threshold for enabling lite mode by default. */
-        private const val LITE_MODE_MAX_RAM_BYTES = 3L * 1024L * 1024L * 1024L
     }
 }

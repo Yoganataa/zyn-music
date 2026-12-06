@@ -27,6 +27,7 @@ import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.filled.ArrowBack
 import androidx.compose.material.icons.filled.AutoAwesome
+import androidx.compose.material.icons.filled.Category
 import androidx.compose.material.icons.filled.Close
 import androidx.compose.material.icons.filled.Cloud
 import androidx.compose.material.icons.filled.DeleteOutline
@@ -39,6 +40,7 @@ import androidx.compose.material.icons.filled.Memory
 import androidx.compose.material.icons.filled.Palette
 import androidx.compose.material.icons.filled.Person
 import androidx.compose.material.icons.filled.PersonOff
+import androidx.compose.material.icons.filled.PhoneAndroid
 import androidx.compose.material.icons.filled.Schedule
 import androidx.compose.material.icons.filled.Storage
 import androidx.compose.material.icons.filled.SwapHoriz
@@ -75,9 +77,11 @@ import me.yoganata.zyn.R
 import me.yoganata.zyn.data.local.AppLanguage
 import me.yoganata.zyn.data.local.AudioQuality
 import me.yoganata.zyn.data.local.CoverQuality
+import me.yoganata.zyn.data.local.DeviceProfile
 import me.yoganata.zyn.data.local.TransitionMode
 import me.yoganata.zyn.data.model.DiscoveryLevel
 import me.yoganata.zyn.ui.PlayerUiState
+import me.yoganata.zyn.ui.components.deviceProfileSummary
 import java.util.Locale
 
 /**
@@ -88,6 +92,7 @@ import java.util.Locale
 @Composable
 fun SettingsScreen(
     state: PlayerUiState,
+    deviceProfile: DeviceProfile,
     imageCacheBytes: Long,
     imageCacheMaxBytes: Long,
     hiddenArtists: List<String>,
@@ -101,6 +106,7 @@ fun SettingsScreen(
     onTogglePersonalization: (Boolean) -> Unit,
     onSelectDiscovery: (DiscoveryLevel) -> Unit,
     onOpenArtistPicker: () -> Unit,
+    onOpenGenrePicker: () -> Unit,
     onRemoveHiddenArtist: (String) -> Unit,
     onClearPersonalization: () -> Unit,
     onToggleDynamicColor: (Boolean) -> Unit,
@@ -165,6 +171,11 @@ fun SettingsScreen(
                         },
                         checked = state.animationsEnabled,
                         onCheckedChange = onToggleAnimations
+                    )
+                    ProfileRow(
+                        icon = Icons.Default.PhoneAndroid,
+                        title = stringResource(R.string.settings_device_title),
+                        subtitle = deviceProfileSummary(deviceProfile)
                     )
                 }
 
@@ -350,6 +361,18 @@ fun SettingsScreen(
                         actionLabel = stringResource(R.string.settings_artists_action),
                         enabled = state.personalizationEnabled,
                         onClick = onOpenArtistPicker
+                    )
+                    ActionRow(
+                        icon = Icons.Default.Category,
+                        title = stringResource(R.string.settings_genres_title),
+                        subtitle = if (state.favoriteGenres.isEmpty()) {
+                            stringResource(R.string.settings_genres_empty)
+                        } else {
+                            stringResource(R.string.settings_genres_subtitle, state.favoriteGenres.size)
+                        },
+                        actionLabel = stringResource(R.string.settings_genres_action),
+                        enabled = state.personalizationEnabled,
+                        onClick = onOpenGenrePicker
                     )
                     HiddenArtistsBlock(
                         artists = hiddenArtists,
@@ -696,6 +719,32 @@ private fun ActionRow(
             color = if (enabled) MaterialTheme.colorScheme.primary
             else MaterialTheme.colorScheme.onSurfaceVariant
         )
+    }
+}
+
+@Composable
+private fun ProfileRow(
+    icon: ImageVector,
+    title: String,
+    subtitle: String
+) {
+    Row(
+        modifier = Modifier
+            .fillMaxWidth()
+            .background(MaterialTheme.colorScheme.surface)
+            .padding(horizontal = 16.dp, vertical = 10.dp),
+        verticalAlignment = Alignment.CenterVertically
+    ) {
+        SettingsIcon(icon)
+        Spacer(Modifier.width(12.dp))
+        Column(modifier = Modifier.weight(1f)) {
+            Text(title, style = MaterialTheme.typography.titleSmall)
+            Text(
+                subtitle,
+                style = MaterialTheme.typography.bodySmall,
+                color = MaterialTheme.colorScheme.onSurfaceVariant
+            )
+        }
     }
 }
 
