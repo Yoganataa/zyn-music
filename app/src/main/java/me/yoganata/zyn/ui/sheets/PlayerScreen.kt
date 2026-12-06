@@ -4,6 +4,8 @@ import androidx.activity.compose.BackHandler
 import androidx.compose.animation.AnimatedContent
 import androidx.compose.animation.fadeIn
 import androidx.compose.animation.fadeOut
+import androidx.compose.animation.scaleIn
+import androidx.compose.animation.scaleOut
 import androidx.compose.animation.togetherWith
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
@@ -78,8 +80,9 @@ import me.yoganata.zyn.player.RepeatOption
 import me.yoganata.zyn.ui.LyricsState
 import me.yoganata.zyn.ui.PlayerUiState
 import me.yoganata.zyn.ui.components.SongThumbnail
-import me.yoganata.zyn.ui.components.rememberArtworkGradient
-import me.yoganata.zyn.ui.theme.LocalAnimations
+import me.yoganata.zyn.ui.components.rememberAnimatedArtworkGradient
+import me.yoganata.zyn.ui.components.rememberReadyCover
+import me.yoganata.zyn.ui.theme.LocalMotion
 
 /**
  * Full player based on the "Now Playing" design: cover gradient, large artwork,
@@ -123,8 +126,9 @@ fun PlayerScreen(
     onClose: () -> Unit
 ) {
     var activePanel by remember { mutableIntStateOf(0) } // 0=artwork, 1=queue, 2=lyrics, 3=related
-    val animations = LocalAnimations.current
-    val gradient = rememberArtworkGradient(song.thumbnailUrl)
+    val motion = LocalMotion.current
+    val gradient = rememberAnimatedArtworkGradient(song.thumbnailUrl, motion)
+    val readyCover = rememberReadyCover(song.thumbnailUrl, coverQualityPx(state.coverQuality))
     val snackbarHostState = remember { SnackbarHostState() }
     val undoMessage = stringResource(R.string.player_queue_removed)
     val undoLabel = stringResource(R.string.player_undo)
@@ -189,19 +193,43 @@ fun PlayerScreen(
                         .weight(1f),
                     contentAlignment = Alignment.Center
                 ) {
-                    if (activePanel == 0) {
-                        SongThumbnail(
-                            url = song.thumbnailUrl,
-                            size = artworkSize,
-                            decodeSizePx = coverQualityPx(state.coverQuality),
-                            cornerRadius = 28.dp
-                        )
-                    } else if (animations) {
-                        AnimatedContent(
-                            targetState = activePanel,
-                            transitionSpec = { fadeIn() togetherWith fadeOut() },
-                            label = "player-panel"
-                        ) { panel ->
+                    AnimatedContent(
+                        targetState = activePanel,
+                        modifier = Modifier.fillMaxSize(),
+                        contentAlignment = Alignment.Center,
+                        transitionSpec = {
+                            (fadeIn(motion.spec(motion.medium)) +
+                                scaleIn(
+                                    animationSpec = motion.spec(motion.long),
+                                    initialScale = motion.scale
+                                )) togetherWith
+                                (fadeOut(motion.spec(motion.short)) +
+                                    scaleOut(
+                                        animationSpec = motion.spec(motion.medium),
+                                        targetScale = motion.scale
+                                    ))
+                        },
+                        label = "player-panel"
+                    ) { panel ->
+                        if (panel == 0) {
+                            AnimatedContent(
+                                targetState = readyCover,
+                                modifier = Modifier.fillMaxSize(),
+                                contentAlignment = Alignment.Center,
+                                transitionSpec = {
+                                    fadeIn(motion.spec(motion.medium)) togetherWith
+                                        fadeOut(motion.spec(motion.short))
+                                },
+                                label = "player-cover"
+                            ) { coverUrl ->
+                                SongThumbnail(
+                                    url = coverUrl,
+                                    size = artworkSize,
+                                    decodeSizePx = coverQualityPx(state.coverQuality),
+                                    cornerRadius = 28.dp
+                                )
+                            }
+                        } else {
                             PlayerPanel(
                                 panel = panel,
                                 state = state,
@@ -218,22 +246,6 @@ fun PlayerScreen(
                                 onPlayRelated = onPlayRelated
                             )
                         }
-                    } else {
-                        PlayerPanel(
-                            panel = activePanel,
-                            state = state,
-                            lyricsState = lyricsState,
-                            relatedSongs = relatedSongs,
-                            isLoadingRelated = isLoadingRelated,
-                            positionProvider = positionProvider,
-                            onSeek = onSeek,
-                            onLoadLyrics = onLoadLyrics,
-                            onLoadRelated = onLoadRelated,
-                            onJumpQueue = onJumpQueue,
-                            onRemoveQueue = onRemoveQueue,
-                            onMoveQueue = onMoveQueue,
-                            onPlayRelated = onPlayRelated
-                        )
                     }
                 }
 
@@ -243,20 +255,33 @@ fun PlayerScreen(
                         .padding(top = 14.dp),
                     verticalAlignment = Alignment.CenterVertically
                 ) {
-                    Column(modifier = Modifier.weight(1f)) {
-                        Text(
-                            text = song.title,
-                            style = MaterialTheme.typography.headlineSmall,
-                            maxLines = 1,
-                            overflow = TextOverflow.Ellipsis
-                        )
-                        Text(
-                            text = song.artist,
-                            style = MaterialTheme.typography.bodyLarge,
-                            color = MaterialTheme.colorScheme.onSurfaceVariant,
-                            maxLines = 1,
-                            overflow = TextOverflow.Ellipsis
-                        )
+                    Box(modifier = Modifier.weight(1f)) {
+                        AnimatedContent(
+                            targetState = song,
+                            contentKey = { it.videoId },
+                            modifier = Modifier.fillMaxWidth(),
+                            transitionSpec = {
+                                fadeIn(motion.spec(motion.medium)) togetherWith
+                                    fadeOut(motion.spec(motion.short))
+                            },
+                            label = "player-track"
+                        ) { current ->
+                            Column(modifier = Modifier.fillMaxWidth()) {
+                                Text(
+                                    text = current.title,
+                                    style = MaterialTheme.typography.headlineSmall,
+                                    maxLines = 1,
+                                    overflow = TextOverflow.Ellipsis
+                                )
+                                Text(
+                                    text = current.artist,
+                                    style = MaterialTheme.typography.bodyLarge,
+                                    color = MaterialTheme.colorScheme.onSurfaceVariant,
+                                    maxLines = 1,
+                                    overflow = TextOverflow.Ellipsis
+                                )
+                            }
+                        }
                     }
                     IconButton(onClick = onAddToPlaylist) {
                         Icon(

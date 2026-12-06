@@ -1,12 +1,17 @@
 package me.yoganata.zyn.ui.components
 
 import android.content.Context
+import android.util.Log
 import android.graphics.Bitmap
 import android.graphics.Canvas
 import android.graphics.Color as AndroidColor
+import androidx.compose.animation.animateColorAsState
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
-import androidx.compose.runtime.produceState
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.remember
+import androidx.compose.runtime.setValue
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.platform.LocalContext
 import coil3.BitmapImage
@@ -16,11 +21,12 @@ import coil3.request.SuccessResult
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.withContext
 import me.yoganata.zyn.ui.theme.AppColors
+import me.yoganata.zyn.ui.theme.Motion
 
 /**
  * Bounded cover color extraction: 32×32 bitmap, simple quantization, and a
- * 32-entry LRU cache. No Palette API, no blur, and no animated cover so it stays
- * light on 2–3 GB devices.
+ * 32-entry LRU cache. No Palette API and no blur, so it stays light on 2–3 GB
+ * devices.
  */
 object ArtworkColorExtractor {
 
@@ -146,17 +152,46 @@ object ArtworkColorExtractor {
 }
 
 /**
- * Returns three gradient colors for [url]. The initial value is the design's
- * maroon gradient so the transition does not flicker while extraction runs.
+ * Returns three gradient colors for [url], animating to the extracted palette.
+ * The previous colors stay on screen while the next cover is decoded, so a song
+ * change never flashes the fallback.
  */
 @Composable
-fun rememberArtworkGradient(url: String): List<Color> {
+fun rememberAnimatedArtworkGradient(url: String, motion: Motion): List<Color> {
     val context = LocalContext.current
-    val colors by produceState(
-        initialValue = ArtworkColorExtractor.fallbackColors(),
-        key1 = url
-    ) {
-        value = ArtworkColorExtractor.load(context, url)
+    var target by remember { mutableStateOf(ArtworkColorExtractor.fallbackColors()) }
+    LaunchedEffect(url) {
+        target = ArtworkColorExtractor.load(context, url)
     }
-    return colors
+    val spec = motion.spec<Color>(motion.long)
+    val first by animateColorAsState(target[0], spec, label = "artwork-1")
+    val second by animateColorAsState(target[1], spec, label = "artwork-2")
+    val third by animateColorAsState(target[2], spec, label = "artwork-3")
+    return remember(first, second, third) { listOf(first, second, third) }
+}
+
+/**
+ * Keeps the previous cover URL until [url] has been decoded, so the player can
+ * crossfade only when the new artwork is ready. Returns [url] immediately when
+ * it is blank or already displayed.
+ */
+@Composable
+fun rememberReadyCover(url: String, sizePx: Int): String {
+    val context = LocalContext.current
+    var ready by remember { mutableStateOf(url) }
+    LaunchedEffect(url, sizePx) {
+        if (url == ready) return@LaunchedEffect
+        if (url.isNotBlank()) {
+            runCatching {
+                SingletonImageLoader.get(context).execute(
+                    ImageRequest.Builder(context)
+                        .data(url)
+                        .size(sizePx, sizePx)
+                        .build()
+                )
+            }.onFailure { Log.w("Zyn", "Cover preload failed", it) }
+        }
+        ready = url
+    }
+    return ready
 }

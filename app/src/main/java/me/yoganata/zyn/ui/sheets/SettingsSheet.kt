@@ -163,8 +163,7 @@ fun SettingsScreen(
                         } else {
                             stringResource(R.string.settings_animations_subtitle)
                         },
-                        checked = state.animationsEnabled && !state.liteMode,
-                        enabled = !state.liteMode,
+                        checked = state.animationsEnabled,
                         onCheckedChange = onToggleAnimations
                     )
                 }

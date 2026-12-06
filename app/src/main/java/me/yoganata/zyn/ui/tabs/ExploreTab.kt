@@ -1,5 +1,9 @@
 package me.yoganata.zyn.ui.tabs
 
+import androidx.compose.animation.AnimatedContent
+import androidx.compose.animation.fadeIn
+import androidx.compose.animation.fadeOut
+import androidx.compose.animation.togetherWith
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.fillMaxSize
@@ -47,6 +51,7 @@ import me.yoganata.zyn.ui.components.SectionHeader
 import me.yoganata.zyn.ui.MainViewModel
 import me.yoganata.zyn.ui.components.BrandHeader
 import me.yoganata.zyn.ui.components.InlineEmptyState
+import me.yoganata.zyn.ui.theme.LocalMotion
 
 @Composable
 internal fun ExploreTab(
@@ -68,6 +73,7 @@ internal fun ExploreTab(
     onAddToPlaylist: (Song) -> Unit
 ) {
     val listState = rememberLazyListState()
+    val motion = LocalMotion.current
     val keyboardController = LocalSoftwareKeyboardController.current
     val sourceLabel = if (submittedQuery.isBlank()) {
         stringResource(R.string.explore_recommended)
@@ -133,10 +139,18 @@ internal fun ExploreTab(
             )
         }
         item(key = "explore_results_header") {
-            SectionHeader(
-                title = sourceLabel,
-                modifier = Modifier.padding(horizontal = 20.dp, vertical = 8.dp)
-            )
+            AnimatedContent(
+                targetState = sourceLabel,
+                transitionSpec = {
+                    fadeIn(motion.spec(motion.short)) togetherWith fadeOut(motion.spec(motion.short))
+                },
+                label = "explore-title"
+            ) { label ->
+                SectionHeader(
+                    title = label,
+                    modifier = Modifier.padding(horizontal = 20.dp, vertical = 8.dp)
+                )
+            }
         }
         if (isLoading) {
             item(key = "explore_loading") {
@@ -174,7 +188,11 @@ internal fun ExploreTab(
                     onAddPlaylistClick = { onAddToPlaylist(song) },
                     onPlayNextClick = { viewModel.playNextInQueue(song) },
                     onAddToQueueClick = { viewModel.addToQueue(song) },
-                    downloadProgress = downloadProgress[song.videoId]
+                    downloadProgress = downloadProgress[song.videoId],
+                    modifier = Modifier.animateItem(
+                        fadeInSpec = motion.spec(motion.short),
+                        fadeOutSpec = motion.spec(motion.short)
+                    )
                 )
             }
         }

@@ -101,14 +101,14 @@ class AppPreferences(context: Context) {
     private val defaultLiteMode: Boolean
         get() = isLowRamDevice
 
-    /** Lite mode: smaller image decode, animations off, reduced prefetching. */
+    /** Lite mode: smaller image decode, reduced prefetching, and shorter motion. */
     var liteMode: Boolean
         get() = prefs.getBoolean(KEY_LITE_MODE, defaultLiteMode)
         set(value) = prefs.edit().putBoolean(KEY_LITE_MODE, value).apply()
 
     /** Smooth UI animations (player transitions, progress waves). */
     var animationsEnabled: Boolean
-        get() = prefs.getBoolean(KEY_ANIMATIONS, !defaultLiteMode)
+        get() = prefs.getBoolean(KEY_ANIMATIONS, true)
         set(value) = prefs.edit().putBoolean(KEY_ANIMATIONS, value).apply()
 
     /** Album cover decode quality. */

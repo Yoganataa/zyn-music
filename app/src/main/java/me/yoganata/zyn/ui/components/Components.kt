@@ -1,5 +1,6 @@
 package me.yoganata.zyn.ui.components
 
+import androidx.compose.animation.animateColorAsState
 import androidx.compose.foundation.Image
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
@@ -63,6 +64,7 @@ import me.yoganata.zyn.R
 import me.yoganata.zyn.data.model.Song
 import me.yoganata.zyn.ui.theme.LocalCoverQuality
 import me.yoganata.zyn.ui.theme.LocalLiteMode
+import me.yoganata.zyn.ui.theme.LocalMotion
 import me.yoganata.zyn.util.Formatters
 import kotlin.math.roundToInt
 
@@ -170,18 +172,23 @@ fun SongRow(
     onAddToQueueClick: (() -> Unit)? = null,
     onDislikeClick: (() -> Unit)? = null,
     onHideArtistClick: (() -> Unit)? = null,
-    downloadProgress: Float? = null
+    downloadProgress: Float? = null,
+    modifier: Modifier = Modifier
 ) {
     var showMenu by remember { mutableStateOf(false) }
+    val motion = LocalMotion.current
+    val rowColor by animateColorAsState(
+        targetValue = if (isCurrent) MaterialTheme.colorScheme.surfaceVariant
+        else MaterialTheme.colorScheme.background,
+        animationSpec = motion.spec(if (motion.enabled) 200 else 0),
+        label = "song-row"
+    )
     Row(
-        modifier = Modifier
+        modifier = modifier
             .fillMaxWidth()
             .clip(RoundedCornerShape(16.dp))
             .clickable(onClick = onPlayClick)
-            .background(
-                if (isCurrent) MaterialTheme.colorScheme.surfaceVariant
-                else MaterialTheme.colorScheme.background
-            )
+            .background(rowColor)
             .padding(horizontal = 12.dp, vertical = 7.dp),
         verticalAlignment = Alignment.CenterVertically
     ) {

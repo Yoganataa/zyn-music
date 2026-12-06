@@ -119,9 +119,6 @@ private val AppShapes = Shapes(
     extraLarge = RoundedCornerShape(28.dp)
 )
 
-/** Determines whether smooth transitions and animations may run. */
-val LocalAnimations = staticCompositionLocalOf { true }
-
 /** Lite mode lowers the image decode size and disables heavy animations. */
 val LocalLiteMode = staticCompositionLocalOf { false }
 

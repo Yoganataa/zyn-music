@@ -33,7 +33,6 @@ import androidx.lifecycle.Lifecycle
 import androidx.lifecycle.compose.LocalLifecycleOwner
 import androidx.lifecycle.repeatOnLifecycle
 import kotlinx.coroutines.delay
-import me.yoganata.zyn.ui.theme.LocalAnimations
 import me.yoganata.zyn.util.Formatters
 
 /**
@@ -54,7 +53,6 @@ internal fun WaveSeekBar(
     var isSeeking by remember(songId) { mutableStateOf(false) }
     var seekPreview by remember(songId) { mutableFloatStateOf(0f) }
     val lifecycleOwner = LocalLifecycleOwner.current
-    val animations = LocalAnimations.current
 
     LaunchedEffect(songId, isPlaying, safeDuration, lifecycleOwner) {
         positionMs = positionProvider()

@@ -10,6 +10,8 @@ User instructions in chat override this file. When a convention changes, update 
 | --- | --- |
 | Build, test, lint, device check | this file |
 | State ownership, playback boundaries, why no DI | `docs/ARCHITECTURE.md` |
+| Motion tokens and surface transitions | `docs/MOTION.md` |
+| Measured jank, cold start, memory | `docs/PERFORMANCE.md` |
 | Product, install, screenshots | `README.md` |
 | Third-party credits | `CREDITS.md` |
 | Version, SDK, `UPDATE_REPO` | `app/build.gradle.kts` |
@@ -25,6 +27,7 @@ Run from the repo root with the checked-in wrapper. JDK 17+ (JDK 21 works) and `
 - Static check: `./gradlew lintGithubDebug`
 - Detekt gate: `./gradlew detekt` (baseline in `config/detekt/baseline.xml`)
 - Repo audit: `bash scripts/audit.sh` (size, catches, TODO, secrets, brand, inventory)
+- UI benchmark: `bash scripts/benchmark-ui.sh <serial>` (release build, playback running)
 - Debug APKs: `./gradlew assembleGithubDebug` and `./gradlew assembleFdroidDebug`
 - Release APK: `./gradlew assembleGithubRelease` (R8 + resource shrinking; signed only when `keystore.properties` exists)
 - Outputs: `app/build/outputs/apk/github/debug/app-github-debug.apk`, `.../fdroid/debug/app-fdroid-debug.apk`, `.../github/release/app-github-release.apk`
@@ -65,7 +68,8 @@ One module, one activity, no DI, repository, or navigation layer. Keep small cha
 Only rules that are not obvious from the code:
 
 - Localization: KDoc, comments, logs, and docs are English. UI strings live in `values/strings.xml` (Indonesian default) and `values-en/strings.xml`; add both. `UiMessage(resId, args)` resolves messages with the activity locale.
-- Lite mode: turns on for `isLowRamDevice` or total RAM ≤3 GB; thumbnails cap at 160 px and animations are reduced. Do not add blur, Palette, DataStore, a JS engine, or a second image loader. Coil is v3 (`coil3.*`).
+- Lite mode: turns on for `isLowRamDevice` or total RAM ≤3 GB; thumbnails cap at 160 px and motion shortens, it does not turn off. Do not add blur, Palette, DataStore, a JS engine, or a second image loader. Coil is v3 (`coil3.*`).
+- Motion: read `LocalMotion.current`; never hard-code a duration. Full is 150/250/350 ms with a 24 dp slide, lite is 100/120/150 ms with 8 dp and no scale. Tab switches fade the incoming tab only; wrapping both tabs in `AnimatedContent` doubled jank on the Redmi 4A (see `docs/PERFORMANCE.md`).
 - Theme: fixed dark theme (`#0F0F12`, cards `#1B1B21`, lavender `#C9B8FF`); dynamic color is accent-only. Full-screen overlays outside `Scaffold` must provide `LocalContentColor`, or text turns black on the artwork.
 - Karaoke: `LrcParser` + `KaraokeTiming` drive `KaraokeLyrics`; it polls `currentPositionMs()` and auto-scrolls. Lite mode polls at 250 ms and uses a solid active-line highlight instead of the wipe.
 - Playback position is not in `PlayerUiState`; `MiniPlayerProgress` and `WaveSeekBar` poll `currentPositionMs()` once per second so a playing track does not recompose the screen.

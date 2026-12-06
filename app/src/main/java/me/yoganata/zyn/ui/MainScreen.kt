@@ -2,6 +2,20 @@ package me.yoganata.zyn.ui
 
 import androidx.activity.compose.BackHandler
 import androidx.activity.compose.LocalActivity
+import androidx.compose.animation.AnimatedContent
+import androidx.compose.animation.AnimatedVisibility
+import androidx.compose.animation.expandVertically
+import androidx.compose.animation.fadeIn
+import androidx.compose.animation.fadeOut
+import androidx.compose.animation.scaleIn
+import androidx.compose.animation.scaleOut
+import androidx.compose.animation.slideInHorizontally
+import androidx.compose.animation.slideInVertically
+import androidx.compose.animation.slideOutHorizontally
+import androidx.compose.animation.slideOutVertically
+import androidx.compose.animation.shrinkVertically
+import androidx.compose.animation.core.Animatable
+import androidx.compose.animation.togetherWith
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.indication
@@ -50,13 +64,16 @@ import androidx.compose.runtime.mutableIntStateOf
 import androidx.compose.runtime.mutableLongStateOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
+import androidx.compose.runtime.saveable.rememberSaveableStateHolder
 import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.graphics.vector.ImageVector
+import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.platform.LocalResources
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.font.FontWeight
@@ -81,7 +98,8 @@ import me.yoganata.zyn.ui.sheets.SettingsScreen
 import me.yoganata.zyn.ui.sheets.UpdateDialog
 import me.yoganata.zyn.ui.theme.LocalCoverQuality
 import me.yoganata.zyn.ui.theme.LocalLiteMode
-import me.yoganata.zyn.ui.theme.LocalAnimations
+import me.yoganata.zyn.ui.theme.LocalMotion
+import me.yoganata.zyn.ui.theme.Motion
 import me.yoganata.zyn.ui.theme.AppColors
 import me.yoganata.zyn.ui.tabs.HomeTab
 import me.yoganata.zyn.ui.tabs.ExploreTab
@@ -184,11 +202,24 @@ fun MainScreen(viewModel: MainViewModel) {
         if (showSettings) viewModel.refreshImageCacheSize()
     }
 
-    val animationsEnabled = playerState.animationsEnabled && !playerState.liteMode
+    val motion = when {
+        !playerState.animationsEnabled -> Motion.Off
+        playerState.liteMode -> Motion.Lite
+        else -> Motion.Full
+    }
+    val slidePx = with(LocalDensity.current) { motion.slide.dp.roundToPx() }
+    val tabStateHolder = rememberSaveableStateHolder()
+    var lastTab by remember { mutableIntStateOf(selectedTab) }
+    val forward = selectedTab > lastTab
+    val tabProgress = remember(selectedTab) { Animatable(if (motion.enabled) 0f else 1f) }
+    LaunchedEffect(selectedTab) {
+        if (motion.enabled) tabProgress.animateTo(1f, motion.spec(motion.medium))
+        lastTab = selectedTab
+    }
 
     CompositionLocalProvider(
         LocalLiteMode provides playerState.liteMode,
-        LocalAnimations provides animationsEnabled,
+        LocalMotion provides motion,
         LocalCoverQuality provides playerState.coverQuality
     ) {
         Box(modifier = Modifier.fillMaxSize()) {
@@ -203,19 +234,48 @@ fun MainScreen(viewModel: MainViewModel) {
                             .padding(horizontal = 8.dp)
                             .padding(bottom = 8.dp)
                     ) {
-                        playerState.currentSong?.let { current ->
-                            MiniPlayerCard(
-                                song = current,
-                                isPlaying = playerState.isPlaying,
-                                isBuffering = playerState.isBuffering,
-                                isFavorite = current.videoId in favoriteIds,
-                                positionProvider = viewModel::currentPositionMs,
-                                durationMs = playerState.durationMs,
-                                onToggleFavorite = { viewModel.toggleFavorite(current) },
-                                onTogglePlayPause = viewModel::togglePlayPause,
-                                onClick = { showPlayer = true }
-                            )
-                            Spacer(Modifier.height(8.dp))
+                        AnimatedVisibility(
+                            visible = playerState.currentSong != null,
+                            enter = fadeIn(motion.spec(motion.medium)) +
+                                slideInVertically(motion.spec(motion.medium)) { it / 2 } +
+                                expandVertically(
+                                    animationSpec = motion.spec(motion.medium),
+                                    expandFrom = Alignment.Bottom
+                                ),
+                            exit = fadeOut(motion.spec(motion.short)) +
+                                slideOutVertically(motion.spec(motion.short)) { it / 2 } +
+                                shrinkVertically(
+                                    animationSpec = motion.spec(motion.short),
+                                    shrinkTowards = Alignment.Bottom
+                                )
+                        ) {
+                            AnimatedContent(
+                                targetState = playerState.currentSong,
+                                contentKey = { it?.videoId },
+                                modifier = Modifier.fillMaxWidth(),
+                                transitionSpec = {
+                                    fadeIn(motion.spec(motion.short)) togetherWith
+                                        fadeOut(motion.spec(motion.short))
+                                },
+                                label = "mini-player"
+                            ) { current ->
+                                if (current != null) {
+                                    Column {
+                                        MiniPlayerCard(
+                                            song = current,
+                                            isPlaying = playerState.isPlaying,
+                                            isBuffering = playerState.isBuffering,
+                                            isFavorite = current.videoId in favoriteIds,
+                                            positionProvider = viewModel::currentPositionMs,
+                                            durationMs = playerState.durationMs,
+                                            onToggleFavorite = { viewModel.toggleFavorite(current) },
+                                            onTogglePlayPause = viewModel::togglePlayPause,
+                                            onClick = { showPlayer = true }
+                                        )
+                                        Spacer(Modifier.height(8.dp))
+                                    }
+                                }
+                            }
                         }
                         BottomNavigationBar(
                             selectedTab = selectedTab,
@@ -232,89 +292,101 @@ fun MainScreen(viewModel: MainViewModel) {
                         .fillMaxSize()
                         .padding(innerPadding)
                 ) {
-                    when (selectedTab) {
-                        TAB_HOME -> HomeTab(
-                            viewModel = viewModel,
-                            contentLanguage = playerState.appLanguage.code,
-                            homeSongs = homeSongs,
-                            homeChips = homeChips,
-                            selectedChip = selectedChip,
-                            chipSongs = chipSongs,
-                            isLoadingChip = isLoadingChip,
-                            history = history,
-                            isLoading = isLoading,
-                            personalRows = personalRows,
-                            isLoadingPersonal = isLoadingPersonal,
-                            personalizationEnabled = playerState.personalizationEnabled,
-                            currentSongId = playerState.currentSong?.videoId,
-                            favoriteIds = favoriteIds,
-                            offlineIds = offlineIds,
-                            downloadProgress = downloadProgress,
-                            onOpenSettings = { showSettings = true },
-                            onOpenExplore = { selectedTab = TAB_EXPLORE },
-                            onOpenCollection = { section ->
-                                collectionFromHome = true
-                                selectedTab = TAB_COLLECTION
-                                collectionSection = section
-                                selectedPlaylistId = -1L
-                            },
-                            onAddToPlaylist = { songForPlaylistDialog = it },
-                            hasUpdate = availableUpdate != null
-                        )
-                        TAB_EXPLORE -> ExploreTab(
-                            viewModel = viewModel,
-                            songs = exploreSongs,
-                            query = exploreQuery,
-                            submittedQuery = submittedQuery,
-                            isLoading = isLoading,
-                            isLoadingMore = isLoadingMore,
-                            canLoadMore = canLoadMoreExplore,
-                            currentSongId = playerState.currentSong?.videoId,
-                            favoriteIds = favoriteIds,
-                            offlineIds = offlineIds,
-                            downloadProgress = downloadProgress,
-                            onQueryChange = { exploreQuery = it },
-                            onSearch = { query ->
-                                submittedQuery = query.trim()
-                                viewModel.search(query)
-                            },
-                            onOpenSettings = { showSettings = true },
-                            onAddToPlaylist = { songForPlaylistDialog = it },
-                            hasUpdate = availableUpdate != null
-                        )
-                        else -> CollectionTab(
-                            viewModel = viewModel,
-                            section = collectionSection,
-                            selectedPlaylistId = selectedPlaylistId,
-                            favorites = favorites,
-                            history = history,
-                            playlists = playlists,
-                            offlineSongs = offlineSongs,
-                            currentSongId = playerState.currentSong?.videoId,
-                            favoriteIds = favoriteIds,
-                            offlineIds = offlineIds,
-                            downloadProgress = downloadProgress,
-                            onSectionChange = { section ->
-                                collectionFromHome = false
-                                collectionSection = section
-                                selectedPlaylistId = -1L
-                            },
-                            onBack = {
-                                val returnHome = collectionFromHome
-                                collectionFromHome = false
-                                selectedPlaylistId = -1L
-                                collectionSection = SECTION_HUB
-                                if (returnHome) selectedTab = TAB_HOME
-                            },
-                            onSelectPlaylist = { id ->
-                                collectionSection = SECTION_PLAYLISTS
-                                selectedPlaylistId = id
-                            },
-                            onNewPlaylist = { showNewPlaylistDialog = true },
-                            onOpenSettings = { showSettings = true },
-                            onAddToPlaylist = { songForPlaylistDialog = it },
-                            hasUpdate = availableUpdate != null
-                        )
+                    Box(
+                        modifier = Modifier
+                            .fillMaxSize()
+                            .graphicsLayer {
+                                val progress = tabProgress.value
+                                alpha = if (motion.lite) 1f else 0.35f + 0.65f * progress
+                                translationX = (1f - progress) * slidePx * if (forward) 1 else -1
+                            }
+                    ) {
+                        tabStateHolder.SaveableStateProvider(selectedTab) {
+                            when (selectedTab) {
+                                TAB_HOME -> HomeTab(
+                                    viewModel = viewModel,
+                                    contentLanguage = playerState.appLanguage.code,
+                                    homeSongs = homeSongs,
+                                    homeChips = homeChips,
+                                    selectedChip = selectedChip,
+                                    chipSongs = chipSongs,
+                                    isLoadingChip = isLoadingChip,
+                                    history = history,
+                                    isLoading = isLoading,
+                                    personalRows = personalRows,
+                                    isLoadingPersonal = isLoadingPersonal,
+                                    personalizationEnabled = playerState.personalizationEnabled,
+                                    currentSongId = playerState.currentSong?.videoId,
+                                    favoriteIds = favoriteIds,
+                                    offlineIds = offlineIds,
+                                    downloadProgress = downloadProgress,
+                                    onOpenSettings = { showSettings = true },
+                                    onOpenExplore = { selectedTab = TAB_EXPLORE },
+                                    onOpenCollection = { section ->
+                                        collectionFromHome = true
+                                        selectedTab = TAB_COLLECTION
+                                        collectionSection = section
+                                        selectedPlaylistId = -1L
+                                    },
+                                    onAddToPlaylist = { songForPlaylistDialog = it },
+                                    hasUpdate = availableUpdate != null
+                                )
+                                TAB_EXPLORE -> ExploreTab(
+                                    viewModel = viewModel,
+                                    songs = exploreSongs,
+                                    query = exploreQuery,
+                                    submittedQuery = submittedQuery,
+                                    isLoading = isLoading,
+                                    isLoadingMore = isLoadingMore,
+                                    canLoadMore = canLoadMoreExplore,
+                                    currentSongId = playerState.currentSong?.videoId,
+                                    favoriteIds = favoriteIds,
+                                    offlineIds = offlineIds,
+                                    downloadProgress = downloadProgress,
+                                    onQueryChange = { exploreQuery = it },
+                                    onSearch = { query ->
+                                        submittedQuery = query.trim()
+                                        viewModel.search(query)
+                                    },
+                                    onOpenSettings = { showSettings = true },
+                                    onAddToPlaylist = { songForPlaylistDialog = it },
+                                    hasUpdate = availableUpdate != null
+                                )
+                                else -> CollectionTab(
+                                    viewModel = viewModel,
+                                    section = collectionSection,
+                                    selectedPlaylistId = selectedPlaylistId,
+                                    favorites = favorites,
+                                    history = history,
+                                    playlists = playlists,
+                                    offlineSongs = offlineSongs,
+                                    currentSongId = playerState.currentSong?.videoId,
+                                    favoriteIds = favoriteIds,
+                                    offlineIds = offlineIds,
+                                    downloadProgress = downloadProgress,
+                                    onSectionChange = { section ->
+                                        collectionFromHome = false
+                                        collectionSection = section
+                                        selectedPlaylistId = -1L
+                                    },
+                                    onBack = {
+                                        val returnHome = collectionFromHome
+                                        collectionFromHome = false
+                                        selectedPlaylistId = -1L
+                                        collectionSection = SECTION_HUB
+                                        if (returnHome) selectedTab = TAB_HOME
+                                    },
+                                    onSelectPlaylist = { id ->
+                                        collectionSection = SECTION_PLAYLISTS
+                                        selectedPlaylistId = id
+                                    },
+                                    onNewPlaylist = { showNewPlaylistDialog = true },
+                                    onOpenSettings = { showSettings = true },
+                                    onAddToPlaylist = { songForPlaylistDialog = it },
+                                    hasUpdate = availableUpdate != null
+                                )
+                            }
+                        }
                     }
                 }
             }
@@ -334,52 +406,74 @@ fun MainScreen(viewModel: MainViewModel) {
             }
 
             val currentSong = playerState.currentSong
-            if (showPlayer && currentSong != null) {
-                // The player is hosted outside the Scaffold, so it must set the
-                // content color itself; the default is black on the artwork
-                // gradient.
-                CompositionLocalProvider(
-                    LocalContentColor provides MaterialTheme.colorScheme.onBackground
-                ) {
-                    PlayerScreen(
-                        song = currentSong,
-                        state = playerState,
-                        positionProvider = viewModel::currentPositionMs,
-                        isFavorite = currentSong.videoId in favoriteIds,
-                        isOffline = currentSong.videoId in offlineIds,
-                        downloadProgress = downloadProgress[currentSong.videoId],
-                        lyricsState = lyricsState,
-                        relatedSongs = relatedSongs,
-                        isLoadingRelated = isLoadingRelated,
-                        queueUndo = queueUndo,
-                        onSeek = viewModel::seekTo,
-                        onTogglePlayPause = viewModel::togglePlayPause,
-                        onPrevious = viewModel::playPrevious,
-                        onNext = { viewModel.playNext(false) },
-                        onToggleFavorite = { viewModel.toggleFavorite(currentSong) },
-                        onToggleOffline = { viewModel.toggleOfflineDownload(currentSong) },
-                        onToggleShuffle = viewModel::toggleShuffle,
-                        onCycleRepeat = viewModel::cycleRepeatMode,
-                        onSetSleepTimer = viewModel::setSleepTimer,
-                        onLoadLyrics = viewModel::loadLyricsForCurrent,
-                        onLoadRelated = viewModel::loadRelated,
-                        onJumpQueue = viewModel::jumpToQueueIndex,
-                        onRemoveQueue = viewModel::removeQueueItems,
-                        onUndoRemove = viewModel::undoQueueRemoval,
-                        onClearUndo = viewModel::clearQueueUndo,
-                        onMoveQueue = viewModel::moveQueueItem,
-                        onAddToPlaylist = { songForPlaylistDialog = currentSong },
-                        onDislikeSong = { viewModel.hideSong(currentSong) },
-                        onHideArtist = { viewModel.hideArtist(currentSong.artist) },
-                        onPlayRelated = { song ->
-                            viewModel.playSongFromList(song, relatedSongs, relatedLabel)
-                        },
-                        onClose = { showPlayer = false }
+            AnimatedVisibility(
+                visible = showPlayer && currentSong != null,
+                enter = fadeIn(motion.spec(motion.medium)) +
+                    slideInVertically(motion.spec(motion.medium)) { it / 4 } +
+                    scaleIn(
+                        animationSpec = motion.spec(motion.long),
+                        initialScale = motion.scale
+                    ),
+                exit = fadeOut(motion.spec(motion.short)) +
+                    slideOutVertically(motion.spec(motion.short)) { it / 4 } +
+                    scaleOut(
+                        animationSpec = motion.spec(motion.medium),
+                        targetScale = motion.scale
                     )
+            ) {
+                if (currentSong != null) {
+                    // The player is hosted outside the Scaffold, so it must set the
+                    // content color itself; the default is black on the artwork
+                    // gradient.
+                    CompositionLocalProvider(
+                        LocalContentColor provides MaterialTheme.colorScheme.onBackground
+                    ) {
+                        PlayerScreen(
+                            song = currentSong,
+                            state = playerState,
+                            positionProvider = viewModel::currentPositionMs,
+                            isFavorite = currentSong.videoId in favoriteIds,
+                            isOffline = currentSong.videoId in offlineIds,
+                            downloadProgress = downloadProgress[currentSong.videoId],
+                            lyricsState = lyricsState,
+                            relatedSongs = relatedSongs,
+                            isLoadingRelated = isLoadingRelated,
+                            queueUndo = queueUndo,
+                            onSeek = viewModel::seekTo,
+                            onTogglePlayPause = viewModel::togglePlayPause,
+                            onPrevious = viewModel::playPrevious,
+                            onNext = { viewModel.playNext(false) },
+                            onToggleFavorite = { viewModel.toggleFavorite(currentSong) },
+                            onToggleOffline = { viewModel.toggleOfflineDownload(currentSong) },
+                            onToggleShuffle = viewModel::toggleShuffle,
+                            onCycleRepeat = viewModel::cycleRepeatMode,
+                            onSetSleepTimer = viewModel::setSleepTimer,
+                            onLoadLyrics = viewModel::loadLyricsForCurrent,
+                            onLoadRelated = viewModel::loadRelated,
+                            onJumpQueue = viewModel::jumpToQueueIndex,
+                            onRemoveQueue = viewModel::removeQueueItems,
+                            onUndoRemove = viewModel::undoQueueRemoval,
+                            onClearUndo = viewModel::clearQueueUndo,
+                            onMoveQueue = viewModel::moveQueueItem,
+                            onAddToPlaylist = { songForPlaylistDialog = currentSong },
+                            onDislikeSong = { viewModel.hideSong(currentSong) },
+                            onHideArtist = { viewModel.hideArtist(currentSong.artist) },
+                            onPlayRelated = { song ->
+                                viewModel.playSongFromList(song, relatedSongs, relatedLabel)
+                            },
+                            onClose = { showPlayer = false }
+                        )
+                    }
                 }
             }
 
-            if (showSettings) {
+            AnimatedVisibility(
+                visible = showSettings,
+                enter = fadeIn(motion.spec(motion.medium)) +
+                    slideInHorizontally(motion.spec(motion.medium)) { it / 8 },
+                exit = fadeOut(motion.spec(motion.short)) +
+                    slideOutHorizontally(motion.spec(motion.short)) { it / 8 }
+            ) {
                 SettingsScreen(
                     state = playerState,
                     imageCacheBytes = imageCacheBytes,
@@ -407,7 +501,13 @@ fun MainScreen(viewModel: MainViewModel) {
                 )
             }
 
-            if (showOnboarding) {
+            AnimatedVisibility(
+                visible = showOnboarding,
+                enter = fadeIn(motion.spec(motion.medium)) +
+                    slideInVertically(motion.spec(motion.medium)) { it / 6 },
+                exit = fadeOut(motion.spec(motion.short)) +
+                    slideOutVertically(motion.spec(motion.short)) { it / 6 }
+            ) {
                 OnboardingSheet(
                     initialArtists = playerState.favoriteArtists,
                     suggestions = artistSuggestions(

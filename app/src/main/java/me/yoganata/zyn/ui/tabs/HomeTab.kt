@@ -2,6 +2,11 @@ package me.yoganata.zyn.ui.tabs
 
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
+import androidx.compose.animation.AnimatedVisibility
+import androidx.compose.animation.expandVertically
+import androidx.compose.animation.fadeIn
+import androidx.compose.animation.fadeOut
+import androidx.compose.animation.shrinkVertically
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
@@ -67,7 +72,7 @@ import me.yoganata.zyn.ui.components.SongSubtitleText
 import me.yoganata.zyn.ui.components.FilterPill
 import me.yoganata.zyn.ui.components.SectionHeader
 import me.yoganata.zyn.ui.components.SongThumbnail
-import me.yoganata.zyn.ui.theme.LocalAnimations
+import me.yoganata.zyn.ui.theme.LocalMotion
 import me.yoganata.zyn.ui.theme.AppColors
 import me.yoganata.zyn.ui.MainViewModel
 import me.yoganata.zyn.ui.SECTION_FAVORITES
@@ -110,7 +115,7 @@ internal fun HomeTab(
 ) {
     val listState = rememberLazyListState()
     val scope = rememberCoroutineScope()
-    val animations = LocalAnimations.current
+    val motion = LocalMotion.current
     val picksLabel = stringResource(R.string.home_picks_title)
     val recentLabel = stringResource(R.string.home_recent_title)
     val mixTitle = selectedChip?.let {
@@ -161,7 +166,11 @@ internal fun HomeTab(
     fun openMix(chip: HomeChip) {
         viewModel.loadQuickMix(chip)
         scope.launch {
-            if (animations) listState.animateScrollToItem(0) else listState.scrollToItem(0)
+            if (motion.enabled && !motion.lite) {
+                listState.animateScrollToItem(0)
+            } else {
+                listState.scrollToItem(0)
+            }
         }
     }
 
@@ -276,62 +285,70 @@ internal fun HomeTab(
             }
         }
 
-        if (selectedChip != null && mixTitle != null) {
-            item(key = "home_mix_header") {
-                SectionHeader(
-                    title = mixTitle,
-                    actionLabel = if (mixSongs.isNotEmpty()) {
-                        stringResource(R.string.home_mix_play)
-                    } else {
-                        null
-                    },
-                    onAction = if (mixSongs.isNotEmpty()) {
-                        {
-                            viewModel.playAll(mixSongs, mixTitle)
-                        }
-                    } else {
-                        null
-                    },
-                    modifier = Modifier.padding(horizontal = 20.dp, vertical = 6.dp)
-                )
-            }
-            if (isLoadingChip) {
-                item(key = "home_mix_loading") {
-                    Row(
-                        modifier = Modifier
-                            .fillMaxWidth()
-                            .padding(horizontal = 20.dp, vertical = 12.dp),
-                        verticalAlignment = Alignment.CenterVertically,
-                        horizontalArrangement = Arrangement.spacedBy(10.dp)
-                    ) {
-                        CircularProgressIndicator(
-                            modifier = Modifier.size(18.dp),
-                            strokeWidth = 2.dp
+        item(key = "home_mix") {
+            AnimatedVisibility(
+                visible = selectedChip != null && mixTitle != null,
+                enter = fadeIn(motion.spec(motion.medium)) +
+                    expandVertically(
+                        animationSpec = motion.spec(motion.medium),
+                        expandFrom = Alignment.Top
+                    ),
+                exit = fadeOut(motion.spec(motion.short)) +
+                    shrinkVertically(
+                        animationSpec = motion.spec(motion.short),
+                        shrinkTowards = Alignment.Top
+                    )
+            ) {
+                Column {
+                    if (selectedChip != null && mixTitle != null) {
+                        SectionHeader(
+                            title = mixTitle,
+                            actionLabel = if (mixSongs.isNotEmpty()) {
+                                stringResource(R.string.home_mix_play)
+                            } else {
+                                null
+                            },
+                            onAction = if (mixSongs.isNotEmpty()) {
+                                { viewModel.playAll(mixSongs, mixTitle) }
+                            } else {
+                                null
+                            },
+                            modifier = Modifier.padding(horizontal = 20.dp, vertical = 6.dp)
                         )
-                        Text(
-                            text = stringResource(R.string.home_mix_loading),
-                            style = MaterialTheme.typography.bodySmall,
-                            color = MaterialTheme.colorScheme.onSurfaceVariant
-                        )
-                    }
-                }
-            } else if (mixSongs.isEmpty()) {
-                item(key = "home_mix_empty") {
-                    InlineEmptyState(stringResource(R.string.home_empty_picks))
-                }
-            } else {
-                item(key = "home_mix_row") {
-                    LazyRow(
-                        contentPadding = PaddingValues(horizontal = 20.dp),
-                        horizontalArrangement = Arrangement.spacedBy(14.dp)
-                    ) {
-                        items(items = mixSongs, key = { "mix_${it.videoId}" }) { song ->
-                            RecentSongCard(
-                                song = song,
-                                onClick = {
-                                    viewModel.playSongFromList(song, mixSongs, mixTitle)
+                        if (isLoadingChip) {
+                            Row(
+                                modifier = Modifier
+                                    .fillMaxWidth()
+                                    .padding(horizontal = 20.dp, vertical = 12.dp),
+                                verticalAlignment = Alignment.CenterVertically,
+                                horizontalArrangement = Arrangement.spacedBy(10.dp)
+                            ) {
+                                CircularProgressIndicator(
+                                    modifier = Modifier.size(18.dp),
+                                    strokeWidth = 2.dp
+                                )
+                                Text(
+                                    text = stringResource(R.string.home_mix_loading),
+                                    style = MaterialTheme.typography.bodySmall,
+                                    color = MaterialTheme.colorScheme.onSurfaceVariant
+                                )
+                            }
+                        } else if (mixSongs.isEmpty()) {
+                            InlineEmptyState(stringResource(R.string.home_empty_picks))
+                        } else {
+                            LazyRow(
+                                contentPadding = PaddingValues(horizontal = 20.dp),
+                                horizontalArrangement = Arrangement.spacedBy(14.dp)
+                            ) {
+                                items(items = mixSongs, key = { "mix_${it.videoId}" }) { song ->
+                                    RecentSongCard(
+                                        song = song,
+                                        onClick = {
+                                            viewModel.playSongFromList(song, mixSongs, mixTitle)
+                                        }
+                                    )
                                 }
-                            )
+                            }
                         }
                     }
                 }

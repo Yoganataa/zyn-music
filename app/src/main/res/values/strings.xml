@@ -167,7 +167,7 @@
     <string name="settings_lite_subtitle">Otomatis aktif di HP RAM 3 GB ke bawah</string>
     <string name="settings_animations_title">Animasi</string>
     <string name="settings_animations_subtitle">Gelombang progres &amp; transisi layar</string>
-    <string name="settings_animations_lite_subtitle">Dimatikan otomatis saat mode ringan aktif</string>
+    <string name="settings_animations_lite_subtitle">Otomatis lebih singkat saat mode ringan aktif</string>
     <string name="settings_section_quality">Kualitas</string>
     <string name="settings_cover_title">Sampul album</string>
     <string name="settings_cover_subtitle">Rendah = lebih hemat memori</string>

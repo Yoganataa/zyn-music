@@ -1,5 +1,6 @@
 package me.yoganata.zyn.ui.tabs
 
+import androidx.compose.animation.core.Animatable
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
@@ -37,11 +38,18 @@ import androidx.compose.material3.OutlinedButton
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableIntStateOf
 import androidx.compose.runtime.remember
+import androidx.compose.runtime.setValue
+import androidx.compose.runtime.saveable.rememberSaveableStateHolder
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
+import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.graphics.Brush
+import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.res.pluralStringResource
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.style.TextOverflow
@@ -54,6 +62,7 @@ import me.yoganata.zyn.ui.components.SectionEmptyState
 import me.yoganata.zyn.ui.components.SongListState
 import me.yoganata.zyn.ui.components.SongRow
 import me.yoganata.zyn.ui.components.SectionHeader
+import me.yoganata.zyn.ui.theme.LocalMotion
 import me.yoganata.zyn.ui.MainViewModel
 import me.yoganata.zyn.ui.SECTION_HUB
 import me.yoganata.zyn.ui.SECTION_PLAYLISTS
@@ -87,107 +96,145 @@ internal fun CollectionTab(
     val offlineLabel = stringResource(R.string.tab_offline)
     val historyLabel = stringResource(R.string.tab_history)
     val songListState = SongListState(currentSongId, favoriteIds, offlineIds, downloadProgress)
-
-    when (section) {
-        SECTION_HUB -> CollectionHub(
-            playlists = playlists,
-            favorites = favorites,
-            offlineSongs = offlineSongs,
-            history = history,
-            onOpenSection = onSectionChange,
-            onOpenPlaylist = onSelectPlaylist,
-            onNewPlaylist = onNewPlaylist,
-            onOpenSettings = onOpenSettings,
-            hasUpdate = hasUpdate
-        )
-        SECTION_PLAYLISTS -> {
-            val active = playlists.firstOrNull { it.playlist.playlistId == selectedPlaylistId }
-            if (active == null) {
-                PlaylistListContent(
-                    playlists = playlists,
-                    onBack = onBack,
-                    onOpenPlaylist = onSelectPlaylist,
-                    onNewPlaylist = onNewPlaylist,
-                    onDeletePlaylist = viewModel::deletePlaylist
-                )
-            } else {
-                PlaylistDetailContent(
-                    playlist = active,
-                    state = songListState,
-                    onBack = { onSelectPlaylist(-1L) },
-                    onPlayAll = { songs ->
-                        viewModel.playAll(songs, active.playlist.name)
-                    },
-                    onDownloadAll = viewModel::downloadAllSongs,
-                    onPlaySong = { song, songs ->
-                        viewModel.playSongFromList(song, songs, active.playlist.name)
-                    },
-                    onToggleFavorite = viewModel::toggleFavorite,
-                    onToggleOffline = viewModel::toggleOfflineDownload,
-                    onAddToPlaylist = onAddToPlaylist,
-                    onPlayNext = viewModel::playNextInQueue,
-                    onAddToQueue = viewModel::addToQueue,
-                    onDelete = {
-                        viewModel.deletePlaylist(active.playlist.playlistId)
-                        onSelectPlaylist(-1L)
-                    }
-                )
+    SectionTransition(section, selectedPlaylistId) {
+        when (section) {
+            SECTION_HUB -> CollectionHub(
+                playlists = playlists,
+                favorites = favorites,
+                offlineSongs = offlineSongs,
+                history = history,
+                onOpenSection = onSectionChange,
+                onOpenPlaylist = onSelectPlaylist,
+                onNewPlaylist = onNewPlaylist,
+                onOpenSettings = onOpenSettings,
+                hasUpdate = hasUpdate
+            )
+            SECTION_PLAYLISTS -> {
+                val active = playlists.firstOrNull { it.playlist.playlistId == selectedPlaylistId }
+                if (active == null) {
+                    PlaylistListContent(
+                        playlists = playlists,
+                        onBack = onBack,
+                        onOpenPlaylist = onSelectPlaylist,
+                        onNewPlaylist = onNewPlaylist,
+                        onDeletePlaylist = viewModel::deletePlaylist
+                    )
+                } else {
+                    PlaylistDetailContent(
+                        playlist = active,
+                        state = songListState,
+                        onBack = { onSelectPlaylist(-1L) },
+                        onPlayAll = { songs ->
+                            viewModel.playAll(songs, active.playlist.name)
+                        },
+                        onDownloadAll = viewModel::downloadAllSongs,
+                        onPlaySong = { song, songs ->
+                            viewModel.playSongFromList(song, songs, active.playlist.name)
+                        },
+                        onToggleFavorite = viewModel::toggleFavorite,
+                        onToggleOffline = viewModel::toggleOfflineDownload,
+                        onAddToPlaylist = onAddToPlaylist,
+                        onPlayNext = viewModel::playNextInQueue,
+                        onAddToQueue = viewModel::addToQueue,
+                        onDelete = {
+                            viewModel.deletePlaylist(active.playlist.playlistId)
+                            onSelectPlaylist(-1L)
+                        }
+                    )
+                }
             }
+            SECTION_FAVORITES -> SongCollectionDetail(
+                title = favoritesLabel,
+                songs = favorites,
+                emptyText = stringResource(R.string.empty_favorites),
+                state = songListState,
+                showDownload = true,
+                onBack = onBack,
+                onPlayAll = { songs -> viewModel.playAll(songs, favoritesLabel) },
+                onDownloadAll = viewModel::downloadAllSongs,
+                onPlaySong = { song, songs ->
+                    viewModel.playSongFromList(song, songs, favoritesLabel)
+                },
+                onToggleFavorite = viewModel::toggleFavorite,
+                onToggleOffline = viewModel::toggleOfflineDownload,
+                onAddToPlaylist = onAddToPlaylist,
+                onPlayNext = viewModel::playNextInQueue,
+                onAddToQueue = viewModel::addToQueue
+            )
+            SECTION_OFFLINE -> SongCollectionDetail(
+                title = offlineLabel,
+                songs = offlineSongs,
+                emptyText = stringResource(R.string.empty_offline),
+                state = songListState,
+                showDownload = false,
+                onBack = onBack,
+                onPlayAll = { songs -> viewModel.playAll(songs, offlineLabel) },
+                onDownloadAll = null,
+                onPlaySong = { song, songs ->
+                    viewModel.playSongFromList(song, songs, offlineLabel)
+                },
+                onToggleFavorite = viewModel::toggleFavorite,
+                onToggleOffline = viewModel::toggleOfflineDownload,
+                onAddToPlaylist = onAddToPlaylist,
+                onPlayNext = viewModel::playNextInQueue,
+                onAddToQueue = viewModel::addToQueue
+            )
+            else -> SongCollectionDetail(
+                title = historyLabel,
+                songs = history,
+                emptyText = stringResource(R.string.empty_history),
+                state = songListState,
+                showDownload = false,
+                onBack = onBack,
+                onPlayAll = { songs -> viewModel.playAll(songs, historyLabel) },
+                onDownloadAll = null,
+                onPlaySong = { song, songs ->
+                    viewModel.playSongFromList(song, songs, historyLabel)
+                },
+                onToggleFavorite = viewModel::toggleFavorite,
+                onToggleOffline = viewModel::toggleOfflineDownload,
+                onAddToPlaylist = onAddToPlaylist,
+                onPlayNext = viewModel::playNextInQueue,
+                onAddToQueue = viewModel::addToQueue
+            )
         }
-        SECTION_FAVORITES -> SongCollectionDetail(
-            title = favoritesLabel,
-            songs = favorites,
-            emptyText = stringResource(R.string.empty_favorites),
-            state = songListState,
-            showDownload = true,
-            onBack = onBack,
-            onPlayAll = { songs -> viewModel.playAll(songs, favoritesLabel) },
-            onDownloadAll = viewModel::downloadAllSongs,
-            onPlaySong = { song, songs ->
-                viewModel.playSongFromList(song, songs, favoritesLabel)
-            },
-            onToggleFavorite = viewModel::toggleFavorite,
-            onToggleOffline = viewModel::toggleOfflineDownload,
-            onAddToPlaylist = onAddToPlaylist,
-            onPlayNext = viewModel::playNextInQueue,
-            onAddToQueue = viewModel::addToQueue
-        )
-        SECTION_OFFLINE -> SongCollectionDetail(
-            title = offlineLabel,
-            songs = offlineSongs,
-            emptyText = stringResource(R.string.empty_offline),
-            state = songListState,
-            showDownload = false,
-            onBack = onBack,
-            onPlayAll = { songs -> viewModel.playAll(songs, offlineLabel) },
-            onDownloadAll = null,
-            onPlaySong = { song, songs ->
-                viewModel.playSongFromList(song, songs, offlineLabel)
-            },
-            onToggleFavorite = viewModel::toggleFavorite,
-            onToggleOffline = viewModel::toggleOfflineDownload,
-            onAddToPlaylist = onAddToPlaylist,
-            onPlayNext = viewModel::playNextInQueue,
-            onAddToQueue = viewModel::addToQueue
-        )
-        else -> SongCollectionDetail(
-            title = historyLabel,
-            songs = history,
-            emptyText = stringResource(R.string.empty_history),
-            state = songListState,
-            showDownload = false,
-            onBack = onBack,
-            onPlayAll = { songs -> viewModel.playAll(songs, historyLabel) },
-            onDownloadAll = null,
-            onPlaySong = { song, songs ->
-                viewModel.playSongFromList(song, songs, historyLabel)
-            },
-            onToggleFavorite = viewModel::toggleFavorite,
-            onToggleOffline = viewModel::toggleOfflineDownload,
-            onAddToPlaylist = onAddToPlaylist,
-            onPlayNext = viewModel::playNextInQueue,
-            onAddToQueue = viewModel::addToQueue
-        )
+    }
+}
+
+/**
+ * Fades and shifts the incoming collection section, then hands composition to
+ * [content]. Only the incoming section is composed; a crossfade of both would
+ * double the layout work on low-end devices.
+ */
+@Composable
+private fun SectionTransition(
+    section: Int,
+    playlistId: Long,
+    content: @Composable () -> Unit
+) {
+    val motion = LocalMotion.current
+    val states = rememberSaveableStateHolder()
+    var lastSection by remember { mutableIntStateOf(section) }
+    val forward = section > lastSection ||
+        (section == SECTION_PLAYLISTS && playlistId >= 0)
+    val slidePx = with(LocalDensity.current) { motion.slide.dp.roundToPx() }
+    val progress = remember(section, playlistId) {
+        Animatable(if (motion.enabled) 0f else 1f)
+    }
+    LaunchedEffect(section, playlistId) {
+        if (motion.enabled) progress.animateTo(1f, motion.spec(motion.medium))
+        lastSection = section
+    }
+    Box(
+        modifier = Modifier
+            .fillMaxSize()
+            .graphicsLayer {
+                val value = progress.value
+                alpha = if (motion.lite) 1f else 0.35f + 0.65f * value
+                translationX = (1f - value) * slidePx * if (forward) 1 else -1
+            }
+    ) {
+        states.SaveableStateProvider("$section-$playlistId") { content() }
     }
 }
 

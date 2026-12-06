@@ -168,7 +168,7 @@
     <string name="settings_lite_subtitle">Automatically on for 3 GB RAM devices and below</string>
     <string name="settings_animations_title">Animations</string>
     <string name="settings_animations_subtitle">Progress wave &amp; screen transitions</string>
-    <string name="settings_animations_lite_subtitle">Automatically off while lite mode is on</string>
+    <string name="settings_animations_lite_subtitle">Automatically shorter while lite mode is on</string>
     <string name="settings_section_quality">Quality</string>
     <string name="settings_cover_title">Album cover</string>
     <string name="settings_cover_subtitle">Low = saves more memory</string>
