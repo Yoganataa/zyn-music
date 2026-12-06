@@ -1,0 +1,95 @@
+# Testing
+
+Two layers: fast JVM tests for pure logic, and a manual smoke checklist on the
+low-end device for anything that touches the UI, playback, Room, downloads, or
+the updater.
+
+## JVM tests
+
+```bash
+./gradlew testGithubDebugUnitTest
+./gradlew testGithubDebugUnitTest --tests me.yoganata.zyn.QueueOpsTest
+```
+
+82 tests currently. They must stay free of Android APIs; add the real
+`org.json` test dependency when a parser needs it.
+
+| Area | Suites |
+| --- | --- |
+| InnerTube, locale, chips | `InnerTubeParserTest`, `ContentLocaleTest`, `HomeChipMapperTest` |
+| Queue and playback helpers | `QueueNavigatorTest`, `QueueOpsTest`, `QueueSnapshotCodecTest`, `CrossfadeCurveTest` |
+| Personalization and data | `RecommendationEngineTest`, `PersonalHomeCacheTest`, `SongEntitiesTest`, `AppLanguageTest` |
+| Lyrics | `LrcParserTest`, `KaraokeTimingTest` |
+| Updates | `UpdateCheckerTest`, `UpdatePolicyTest` |
+| Formatting | `FormattersTest` |
+
+Rules:
+
+- Test pure logic, not `MainViewModel`. Extract a helper when a test would need
+  an Android runtime.
+- One behaviour per test, descriptive name, no shared mutable state.
+- Cover the failure path: cancellation, empty response, invalid JSON, stale
+  cache, 404, corrupt queue snapshot.
+- Never delete or skip a test to make a build pass. If a test is wrong, fix the
+  test and the behaviour in the same commit.
+
+## Gates
+
+```bash
+./gradlew lintGithubDebug
+./gradlew detekt
+bash scripts/audit.sh
+```
+
+Detekt 2.x is required for Kotlin 2.4/Gradle 9. Its baseline is in
+`config/detekt/baseline.xml`; new findings fail the build. Regenerate the
+baseline only after checking each new finding is acceptable.
+
+`scripts/audit.sh` reports files ≥1,500 lines, empty or unhandled broad catches,
+TODO/FIXME, secrets, project names outside `CREDITS.md`, and the test/dependency
+inventory. It exits non-zero only for a tracked secret.
+
+## Device smoke
+
+Use the debug APK for iteration and the release APK for the final check. Debug
+and release use different keys, so uninstall one before installing the other.
+Device: Redmi 4A, Android 10, ~1.9 GB RAM.
+
+```bash
+./gradlew assembleGithubDebug
+adb -s <serial> install -r app/build/outputs/apk/github/debug/app-github-debug.apk
+```
+
+Checklist:
+
+1. Cold start; Home is never empty and "Pilihan untukmu" is filled.
+2. Switch all three tabs and open a collection section; back returns correctly.
+3. Play a song, pause, resume, previous, next; open the queue panel and confirm
+   radio entries append.
+4. Open the player: cover, title, artist, and gradient crossfade on a track
+   change. Load lyrics; karaoke follows.
+5. Favorite a song and add it to a playlist.
+6. Start an offline download; wait for "Selesai", then check the row and
+   `filesDir/offline`.
+7. Search, open a result, and return.
+8. Settings: language switch recreates the activity, lite mode and animations
+   toggle, cover quality changes, cache clears.
+9. Update check: the "Periksa" button reports the current state; a silent check
+   writes `last_update_check` and never downloads.
+10. Motion: with lite mode on, tabs, player, and track changes still animate;
+    toggle lite off for full motion.
+
+Useful evidence commands:
+
+```bash
+adb shell dumpsys gfxinfo me.yoganata.zyn reset
+adb shell dumpsys media_session | grep PlaybackState
+adb shell "run-as me.yoganata.zyn sqlite3 databases/zyn_local.db 'SELECT videoId, explicitPlayCount, radioPlayCount FROM song_stats LIMIT 5;'"
+adb exec-out screencap -p > /tmp/zyn-screen.png
+```
+
+## When a test fails
+
+Try to fix it three times with real evidence. If it still fails, stop and report
+the failing test with the full output. Do not bypass with flags, delete tests, or
+disable checks.

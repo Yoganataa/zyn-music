@@ -86,6 +86,11 @@ Only rules that are not obvious from the code:
 - Counts use Android plurals (`playlist_song_count`, `collection_playlist_count`); keep ID and EN `<plurals>` in sync.
 - Component names are intentionally generic. Keep the Zyn brand to product identity: app id, label, strings, launcher, user-agent, log tag, persisted keys. No project or brand prefixes in folders, files, functions, classes, or tests.
 - Reuse before adding: extract at the second or third repetition, keep one source of truth, inline single-use wrappers, and delete the old copies. Never cut tests, error handling, accessibility, or "why" comments to reduce LOC.
+- Changelog: the unreleased 0.1.0 section uses only `### Added`; no `Changed`, `Fixed`, date, or compare links. Release notes are generated from that section, so the heading must stay `## [0.1.0]`.
+
+## Docs and skills
+
+`docs/` owns the detail: `ARCHITECTURE`, `MOTION`, `PERFORMANCE`, `TESTING`, `RELEASE`; `docs/README.md` is the index. On-demand procedures live in `.agents/skills/`: `verify`, `motion`, `benchmark`, `release`, `personalization`, `docs`. Keep this file short and link instead of copying a procedure.
 
 ## Verification
 

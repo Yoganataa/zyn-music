@@ -1,0 +1,69 @@
+# Release
+
+Zyn ships from GitHub Releases. The `github` flavor includes the in-app updater;
+the `fdroid` flavor does not.
+
+## Before tagging
+
+1. Bump `versionCode` and `versionName` in `app/build.gradle.kts`.
+2. Add the matching `## [x.y.z]` section to `CHANGELOG.md`. For 0.1.0 use only
+   `### Added`; no `Changed`, `Fixed`, date, or compare links.
+3. Confirm `UPDATE_REPO` points at the real repository. It is currently
+   `Yoganataa/zyn`; the rename to `Yoganataa/zyn-music` must land here first.
+4. Run the gates from `docs/TESTING.md` and the device smoke checklist.
+5. Build the signed APK:
+
+   ```bash
+   ./gradlew assembleGithubRelease
+   ```
+
+   Signing needs `keystore.properties` in the repo root (never committed) with
+   `storeFile`, `storePassword`, `keyAlias`, and `keyPassword`. Without it the
+   release APK is unsigned and the workflow will not use it.
+6. Verify the signature:
+
+   ```bash
+   "$ANDROID_HOME/build-tools/37.0.0/apksigner" verify --print-certs \
+     app/build/outputs/apk/github/release/app-github-release.apk
+   ```
+
+7. Check the tag matches `versionName` before pushing it. A mismatch fails the
+   workflow.
+
+## Tag and publish
+
+```bash
+git tag -a v0.1.0 -m "Zyn 0.1.0"
+git push origin v0.1.0
+```
+
+Pushing the tag runs `.github/workflows/release.yml`:
+
+- decodes the keystore from `RELEASE_KEYSTORE_BASE64`;
+- writes `keystore.properties` from `RELEASE_KEYSTORE_PASSWORD`,
+  `RELEASE_KEY_ALIAS`, and `RELEASE_KEY_PASSWORD`;
+- runs `testGithubDebugUnitTest assembleGithubRelease`;
+- fails if the tag does not equal `v` + `versionName`;
+- uploads `Zyn.apk` and `version.json` to the GitHub release;
+- writes release notes from the matching `CHANGELOG.md` section.
+
+`version.json` contains `versionCode`, `versionName`, `apk`, `sha256`, and
+`notes`. The updater reads it from
+`https://github.com/<UPDATE_REPO>/releases/latest/download/version.json`; a 404
+is treated as "already up to date", so the app is quiet before the first release.
+
+## Verify the release
+
+1. Open the release page and confirm `Zyn.apk`, `version.json`, and the notes.
+2. `version.json` has a 64-character lowercase `sha256` and a `versionCode`
+   greater than the installed build.
+3. Install the asset on the Redmi 4A and check the in-app "Periksa" button.
+4. For a real update path, install the previous `versionCode`, publish the new
+   release, then confirm the silent check raises the badge and snackbar and that
+   the manual check offers the download. Installation still requires the user to
+   confirm the system installer.
+5. `fdroid` builds must have `HAS_UPDATER = false`; they never check GitHub.
+
+If the workflow fails, fix the cause and push a new tag; do not move or delete a
+tag that other people may have received. Never commit the keystore, passwords,
+APKs, or `version.json` generated locally.
