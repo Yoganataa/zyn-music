@@ -1,0 +1,24 @@
+# Detekt gate for Zyn. Only the rules that caught real problems in the audit
+# are active; the baseline records findings that existed when the gate landed.
+complexity:
+  active: true
+  LargeClass:
+    active: true
+    allowedLines: 1500
+  LongMethod:
+    active: true
+    allowedLines: 120
+exceptions:
+  active: true
+  SwallowedException:
+    active: true
+  TooGenericExceptionCaught:
+    active: true
+style:
+  active: true
+  UnusedPrivateClass:
+    active: true
+  UnusedPrivateFunction:
+    active: true
+  UnusedPrivateProperty:
+    active: true

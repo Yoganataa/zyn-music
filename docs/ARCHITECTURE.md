@@ -1,0 +1,129 @@
+# Architecture
+
+Zyn is a single-module Android app. The shape is deliberately small: one
+activity, one ViewModel, one playback coordinator, and direct use of Room,
+InnerTube, and Media3. There is no DI container, repository layer, or navigation
+library. This document explains the boundaries so a change lands in the right
+place instead of adding a layer.
+
+## Runtime flow
+
+```
+MusicApplication (lazy singletons)
+  └── MainActivity
+        └── MainScreen (shell + tabs)
+              └── MainViewModel (screen, Home, personalization)
+                    └── PlaybackCoordinator (player + queue)
+                          ├── MediaController → PlaybackService (two ExoPlayers)
+                          ├── InnerTubeClient (browse, radio, stream, lyrics)
+                          ├── Room DAOs (favorites, history, stats, playlists, offline)
+                          └── QueueStore (JSON snapshot in filesDir)
+```
+
+`MainScreen` owns the three-tab shell (`Beranda`, `Jelajahi`, `Koleksi`) and the
+full-screen player, settings, and onboarding overlays. Tab bodies live in
+`ui/tabs/`; shared cards and rows live in `ui/components/`; the player is split
+into `PlayerScreen`, `PlayerPanels`, and `WaveSeekBar`.
+
+## State ownership
+
+| State | Owner | Notes |
+| --- | --- | --- |
+| Screen, selected tab, section | `MainScreen` | Compose `rememberSaveable`, no ViewModel round trip |
+| Home feed, chips, search, personal rows | `MainViewModel` | Network + cache work, hidden feedback |
+| Playback, queue, radio, transitions, stats session | `PlaybackCoordinator` | Single writer for `PlayerUiState` |
+| Settings fields in `PlayerUiState` | `MainViewModel` | Written through `PlaybackCoordinator.updateState` |
+| Favorites, history, playlists, offline metadata | Room | Observed as `StateFlow` from DAOs |
+| Preferences | `AppPreferences` | SharedPreferences, one key per setting |
+
+`PlayerUiState` is the one observable player model. The ViewModel exposes it and
+delegates commands; it does not keep a second copy of the queue or current song.
+Settings such as language, theme quality, and lite mode are copied into the same
+state so screens observe one object, but only the coordinator writes playback
+fields.
+
+## Playback boundaries
+
+`PlaybackCoordinator` owns:
+
+- MediaController binding and the player listener, including the 350 ms delayed
+  bind that keeps ExoPlayer creation off the first frame.
+- Transport and queue commands (`playSongFromList`, `playAll`, play next, seek,
+  shuffle, repeat, sleep timer).
+- Radio growth and reset. Radio entries are `QueueOrigin.RADIO`; starting a new
+  explicit song trims stale radio entries after it, while auto-advance keeps the
+  chain.
+- Queue snapshots and restore. Saves are bounded and written by `appScope` so a
+  process death does not lose the queue.
+- Gapless prefetch and crossfade commands. The service performs the player swap;
+  the coordinator decides when to prepare and start it.
+- The listening session used by `StatsRecorder` (`explicit` vs radio origin).
+
+Pure queue rules live in `player/QueueNavigator.kt` and `player/QueueOps.kt`.
+They are unit-tested without Android. The coordinator contains the Android and
+Media3 wiring; the ViewModel contains no queue policy.
+
+`PlaybackService` is a `MediaSessionService` around two ExoPlayers. The session
+player handles normal playback; the spare player is used only by crossfade.
+`ForwardingSimpleBasePlayer` keeps the notification and controller alive across
+the handoff. Do not move playback into the ViewModel or the UI.
+
+## Data and remote
+
+- Room is version 3 with migrations `1→2` and `2→3`. Song metadata is duplicated
+  across entities by design; `SongEntities.kt` owns the `Song → entity` mappers.
+  New entity fields need a version bump and a migration, never destructive
+  fallback on an existing install.
+- `InnerTubeClient` is the remote boundary: WEB_REMIX for browse/search, VISIONOS
+  for playback, LRCLIB for lyrics. `InnerTubeParser` is pure and unit-tested.
+  Playback must not use ANDROID_VR; it returns `LOGIN_REQUIRED`.
+- `HomeFeedCache` keeps the last good Home feed and chips. An empty response must
+  not overwrite good songs; Home falls back to local quick picks.
+- `PersonalHomeCache` keeps personal rows for 6 hours (12 in lite mode).
+- `StatsRecorder` writes `song_stats` with separate `explicitPlayCount` and
+  `radioPlayCount`. Only explicit plays, favorites, and onboarding artists seed
+  `Untukmu`; radio plays rank candidates but never choose seeds.
+
+## Updates
+
+`UpdateController` owns the update dialog and the silent check. `UpdatePolicy`
+allows one automatic check per 24 hours. The silent path only raises the Settings
+badge and a snackbar; it never downloads or installs. The Settings "Periksa"
+button is a manual check and always runs. The `github` flavor sets
+`HAS_UPDATER`; the `fdroid` flavor omits the feature.
+
+## Threading and failure handling
+
+- State changes run on the main dispatcher; network, disk, and parsing use
+  `Dispatchers.IO`.
+- Queue snapshot saves use `MusicApplication.appScope` so they finish after the
+  ViewModel is cleared.
+- `CancellationException` must be rethrown in playback, download, and update
+  coroutines. A cancelled download is not a failed download.
+- Every catch logs, rethrows, or sets a user-visible error. Empty catches are
+  forbidden. Detekt and `scripts/audit.sh` gate this in CI.
+
+## Why no DI, repository, or navigation layer
+
+There is one module and a fixed set of singletons created lazily in
+`MusicApplication`. Constructor wiring is short and visible; a DI framework would
+add startup cost, generated code, and a second way to reach the same objects on
+2–3 GB devices. Room DAOs are already a narrow data API, and `InnerTubeClient` is
+already the remote boundary, so a repository would mostly forward calls.
+
+This is a deliberate trade-off, not a claim that the app could never grow into
+those layers. If a second feature module appears, revisit the boundary instead of
+adding an abstraction speculatively.
+
+## Where a change goes
+
+| Change | Start here |
+| --- | --- |
+| Screen, layout, tab | `MainScreen`, `ui/tabs/*`, `ui/sheets/*`, `ui/components/*` |
+| Playback, queue, radio, transitions | `PlaybackCoordinator`, then pure rules in `QueueNavigator`/`QueueOps` |
+| Home feed, search, personalization | `MainViewModel`, `HomeFeedCache`, `RecommendationEngine` |
+| API, parsing, lyrics | `InnerTubeParser` or `LrcParser` first; transport in `InnerTubeClient` |
+| Persistence | Entity + DAO + `AppDatabase` migration; mapper in `SongEntities.kt` |
+| Settings | `AppPreferences`, ID/EN strings, and a control in `SettingsScreen` |
+
+See `AGENTS.md` for commands, invariants, and the device verification checklist.

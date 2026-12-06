@@ -1,0 +1,18 @@
+<?xml version="1.0" ?>
+<SmellBaseline>
+  <ManuallySuppressedIssues/>
+  <CurrentIssues>
+    <ID>LongMethod:Components.kt:@Composable fun SongRow</ID>
+    <ID>LongMethod:ExploreTab.kt:@Composable internal fun ExploreTab</ID>
+    <ID>LongMethod:HomeTab.kt:@Composable internal fun HomeTab</ID>
+    <ID>LongMethod:MainScreen.kt:@Composable fun MainScreen</ID>
+    <ID>LongMethod:MainViewModel.kt:MainViewModel$private fun loadPersonalHome</ID>
+    <ID>LongMethod:OnboardingSheet.kt:@Composable fun OnboardingSheet</ID>
+    <ID>LongMethod:PlayerScreen.kt:@Composable fun PlayerScreen</ID>
+    <ID>LongMethod:SettingsSheet.kt:@Composable fun SettingsScreen</ID>
+    <ID>TooGenericExceptionCaught:MainViewModel.kt:MainViewModel$e: Exception</ID>
+    <ID>TooGenericExceptionCaught:PlaybackCoordinator.kt:PlaybackCoordinator$e: Exception</ID>
+    <ID>TooGenericExceptionCaught:StatsRecorder.kt:StatsRecorder$e: Exception</ID>
+    <ID>TooGenericExceptionCaught:UpdateController.kt:UpdateController$e: Exception</ID>
+  </CurrentIssues>
+</SmellBaseline>
