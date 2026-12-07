@@ -45,12 +45,12 @@ import androidx.compose.foundation.layout.widthIn
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.filled.Explore
-import androidx.compose.material.icons.filled.Favorite
-import androidx.compose.material.icons.filled.FavoriteBorder
 import androidx.compose.material.icons.filled.Home
 import androidx.compose.material.icons.filled.LibraryMusic
 import androidx.compose.material.icons.filled.Pause
 import androidx.compose.material.icons.filled.PlayArrow
+import androidx.compose.material.icons.filled.SkipNext
+import androidx.compose.material.icons.filled.SkipPrevious
 import androidx.compose.material3.CircularProgressIndicator
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
@@ -120,17 +120,17 @@ import me.yoganata.zyn.ui.tabs.CollectionTab
 
 /**
  * Bottom padding for tab lists so the last row can scroll above the floating
- * mini player and navigation pill instead of stopping behind them.
+ * playback dock instead of stopping behind it.
  */
 internal val LocalBottomContentPadding = staticCompositionLocalOf { 8.dp }
 
-private val NavPillHeight = 64.dp
+private val NavRowHeight = 64.dp
 
-/** 64 dp row plus the 2 dp progress line inside the mini player card. */
-private val MiniPlayerCardHeight = 66.dp
-private val MiniPlayerGap = 8.dp
-private val ChromeBottomMargin = 10.dp
-private val BottomContentGap = 8.dp
+/** 64 dp row plus the 2 dp progress line that doubles as the dock seam. */
+private val MiniPlayerSectionHeight = 66.dp
+private val ChromeSideMargin = 20.dp
+private val ChromeBottomMargin = 16.dp
+private val BottomContentGap = 12.dp
 
 @Composable
 fun MainScreen(viewModel: MainViewModel) {
@@ -241,8 +241,8 @@ fun MainScreen(viewModel: MainViewModel) {
     val slidePx = with(LocalDensity.current) { motion.slide.dp.roundToPx() }
     val navBarInset = WindowInsets.navigationBars.asPaddingValues().calculateBottomPadding()
     val miniPlayerVisible = playerState.currentSong != null
-    val chromeHeight = NavPillHeight + ChromeBottomMargin + navBarInset +
-        if (miniPlayerVisible) MiniPlayerCardHeight + MiniPlayerGap else 0.dp
+    val chromeHeight = NavRowHeight + ChromeBottomMargin + navBarInset +
+        if (miniPlayerVisible) MiniPlayerSectionHeight else 0.dp
     val contentBottomPadding by animateDpAsState(
         targetValue = chromeHeight + BottomContentGap,
         animationSpec = motion.spec(motion.medium),
@@ -375,11 +375,11 @@ fun MainScreen(viewModel: MainViewModel) {
                         currentSong = playerState.currentSong,
                         isPlaying = playerState.isPlaying,
                         isBuffering = playerState.isBuffering,
-                        favoriteIds = favoriteIds,
                         positionProvider = viewModel::currentPositionMs,
                         durationMs = playerState.durationMs,
-                        onToggleFavorite = viewModel::toggleFavorite,
                         onTogglePlayPause = viewModel::togglePlayPause,
+                        onPrevious = viewModel::playPrevious,
+                        onNext = { viewModel.playNext(false) },
                         onOpenPlayer = { showPlayer = true },
                         selectedTab = selectedTab,
                         shadowDp = viewModel.deviceProfile.navShadowDp,
@@ -619,11 +619,11 @@ private fun BottomChrome(
     currentSong: Song?,
     isPlaying: Boolean,
     isBuffering: Boolean,
-    favoriteIds: Set<String>,
     positionProvider: () -> Long,
     durationMs: Long,
-    onToggleFavorite: (Song) -> Unit,
     onTogglePlayPause: () -> Unit,
+    onPrevious: () -> Unit,
+    onNext: () -> Unit,
     onOpenPlayer: () -> Unit,
     selectedTab: Int,
     shadowDp: Int,
@@ -631,68 +631,86 @@ private fun BottomChrome(
     motion: Motion,
     modifier: Modifier = Modifier
 ) {
-    Column(
+    val shape = RoundedCornerShape(28.dp)
+    Box(
         modifier = modifier
             .fillMaxWidth()
             .navigationBarsPadding()
-            .padding(bottom = ChromeBottomMargin)
+            .padding(
+                start = ChromeSideMargin,
+                end = ChromeSideMargin,
+                bottom = ChromeBottomMargin
+            ),
+        contentAlignment = Alignment.BottomCenter
     ) {
-        AnimatedVisibility(
-            visible = currentSong != null,
-            enter = fadeIn(motion.spec(motion.medium)) +
-                slideInVertically(motion.spec(motion.medium)) { it / 2 } +
-                expandVertically(
-                    animationSpec = motion.spec(motion.medium),
-                    expandFrom = Alignment.Bottom
-                ),
-            exit = fadeOut(motion.spec(motion.short)) +
-                slideOutVertically(motion.spec(motion.short)) { it / 2 } +
-                shrinkVertically(
-                    animationSpec = motion.spec(motion.short),
-                    shrinkTowards = Alignment.Bottom
+        Column(
+            modifier = Modifier
+                .widthIn(max = 420.dp)
+                .fillMaxWidth()
+                .then(
+                    if (shadowDp > 0) {
+                        Modifier.shadow(shadowDp.dp, shape)
+                    } else {
+                        Modifier
+                    }
+                )
+                .clip(shape)
+                .background(AppColors.SurfaceElevated)
+                .then(
+                    if (shadowDp == 0) {
+                        Modifier.border(
+                            width = 1.dp,
+                            color = MaterialTheme.colorScheme.outline.copy(alpha = 0.55f),
+                            shape = shape
+                        )
+                    } else {
+                        Modifier
+                    }
                 )
         ) {
-            AnimatedContent(
-                targetState = currentSong,
-                contentKey = { it?.videoId },
-                modifier = Modifier.fillMaxWidth(),
-                transitionSpec = {
-                    fadeIn(motion.spec(motion.short)) togetherWith
-                        fadeOut(motion.spec(motion.short))
-                },
-                label = "mini-player"
-            ) { current ->
-                if (current != null) {
-                    Column(modifier = Modifier.padding(horizontal = 16.dp)) {
-                        MiniPlayerCard(
+            AnimatedVisibility(
+                visible = currentSong != null,
+                enter = fadeIn(motion.spec(motion.medium)) +
+                    slideInVertically(motion.spec(motion.medium)) { it / 2 } +
+                    expandVertically(
+                        animationSpec = motion.spec(motion.medium),
+                        expandFrom = Alignment.Bottom
+                    ),
+                exit = fadeOut(motion.spec(motion.short)) +
+                    slideOutVertically(motion.spec(motion.short)) { it / 2 } +
+                    shrinkVertically(
+                        animationSpec = motion.spec(motion.short),
+                        shrinkTowards = Alignment.Bottom
+                    )
+            ) {
+                AnimatedContent(
+                    targetState = currentSong,
+                    contentKey = { it?.videoId },
+                    modifier = Modifier.fillMaxWidth(),
+                    transitionSpec = {
+                        fadeIn(motion.spec(motion.short)) togetherWith
+                            fadeOut(motion.spec(motion.short))
+                    },
+                    label = "mini-player"
+                ) { current ->
+                    if (current != null) {
+                        MiniPlayerSection(
                             song = current,
                             isPlaying = isPlaying,
                             isBuffering = isBuffering,
-                            isFavorite = current.videoId in favoriteIds,
                             positionProvider = positionProvider,
                             durationMs = durationMs,
-                            onToggleFavorite = { onToggleFavorite(current) },
                             onTogglePlayPause = onTogglePlayPause,
+                            onPrevious = onPrevious,
+                            onNext = onNext,
                             onClick = onOpenPlayer
                         )
-                        Spacer(Modifier.height(MiniPlayerGap))
                     }
                 }
             }
-        }
-        Box(
-            modifier = Modifier
-                .fillMaxWidth()
-                .padding(horizontal = 24.dp),
-            contentAlignment = Alignment.Center
-        ) {
             BottomNavigationBar(
                 selectedTab = selectedTab,
-                shadowDp = shadowDp,
-                onSelect = onSelectTab,
-                modifier = Modifier
-                    .widthIn(max = 420.dp)
-                    .fillMaxWidth()
+                onSelect = onSelectTab
             )
         }
     }
@@ -701,34 +719,13 @@ private fun BottomChrome(
 @Composable
 private fun BottomNavigationBar(
     selectedTab: Int,
-    shadowDp: Int,
     onSelect: (Int) -> Unit,
     modifier: Modifier = Modifier
 ) {
-    val shape = RoundedCornerShape(32.dp)
     Row(
         modifier = modifier
-            .height(NavPillHeight)
-            .then(
-                if (shadowDp > 0) {
-                    Modifier.shadow(shadowDp.dp, shape)
-                } else {
-                    Modifier
-                }
-            )
-            .clip(shape)
-            .background(AppColors.SurfaceElevated)
-            .then(
-                if (shadowDp == 0) {
-                    Modifier.border(
-                        width = 1.dp,
-                        color = MaterialTheme.colorScheme.outline.copy(alpha = 0.55f),
-                        shape = shape
-                    )
-                } else {
-                    Modifier
-                }
-            )
+            .fillMaxWidth()
+            .height(NavRowHeight)
             .padding(horizontal = 6.dp),
         verticalAlignment = Alignment.CenterVertically
     ) {
@@ -817,37 +814,32 @@ private fun BottomNavigationItem(
 }
 
 @Composable
-private fun MiniPlayerCard(
+private fun MiniPlayerSection(
     song: Song,
     isPlaying: Boolean,
     isBuffering: Boolean,
-    isFavorite: Boolean,
     positionProvider: () -> Long,
     durationMs: Long,
-    onToggleFavorite: () -> Unit,
     onTogglePlayPause: () -> Unit,
+    onPrevious: () -> Unit,
+    onNext: () -> Unit,
     onClick: () -> Unit
 ) {
-    Column(
-        modifier = Modifier
-            .fillMaxWidth()
-            .height(MiniPlayerCardHeight)
-            .clip(RoundedCornerShape(24.dp))
-            .background(AppColors.SurfaceElevated)
-    ) {
+    Column(modifier = Modifier.fillMaxWidth()) {
         Row(
             modifier = Modifier
                 .fillMaxWidth()
                 .height(64.dp)
-                .padding(start = 10.dp, end = 4.dp),
+                .padding(start = 12.dp, end = 8.dp),
             verticalAlignment = Alignment.CenterVertically
         ) {
             Row(
                 modifier = Modifier
                     .weight(1f)
                     .fillMaxHeight()
-                    .clip(RoundedCornerShape(24.dp))
-                    .clickable(onClick = onClick),
+                    .clip(RoundedCornerShape(20.dp))
+                    .clickable(onClick = onClick)
+                    .padding(end = 8.dp),
                 verticalAlignment = Alignment.CenterVertically,
                 horizontalArrangement = Arrangement.spacedBy(12.dp)
             ) {
@@ -863,16 +855,12 @@ private fun MiniPlayerCard(
                     SongSubtitleText(text = song.artist)
                 }
             }
-            IconButton(onClick = onToggleFavorite, modifier = Modifier.size(44.dp)) {
+            IconButton(onClick = onPrevious, modifier = Modifier.size(44.dp)) {
                 Icon(
-                    imageVector = if (isFavorite) Icons.Default.Favorite else Icons.Default.FavoriteBorder,
-                    contentDescription = stringResource(R.string.content_favorite),
-                    tint = if (isFavorite) {
-                        MaterialTheme.colorScheme.primary
-                    } else {
-                        MaterialTheme.colorScheme.onBackground
-                    },
-                    modifier = Modifier.size(20.dp)
+                    imageVector = Icons.Default.SkipPrevious,
+                    contentDescription = stringResource(R.string.content_previous),
+                    tint = MaterialTheme.colorScheme.onBackground,
+                    modifier = Modifier.size(24.dp)
                 )
             }
             Box(
@@ -897,6 +885,14 @@ private fun MiniPlayerCard(
                         modifier = Modifier.size(22.dp)
                     )
                 }
+            }
+            IconButton(onClick = onNext, modifier = Modifier.size(44.dp)) {
+                Icon(
+                    imageVector = Icons.Default.SkipNext,
+                    contentDescription = stringResource(R.string.content_next),
+                    tint = MaterialTheme.colorScheme.onBackground,
+                    modifier = Modifier.size(24.dp)
+                )
             }
         }
         MiniPlayerProgress(

@@ -22,12 +22,13 @@ MusicApplication (lazy singletons)
 
 `MainScreen` owns the three-tab shell (`Beranda`, `Jelajahi`, `Koleksi`) and the
 full-screen player, settings, setup wizard, and artist/genre picker overlays. The
-bottom navigation is a floating 64 dp pill with 24 dp side margins and a 420 dp
-maximum width; the mini player floats 8 dp above it. Both surfaces overlay the
-tab lists, and `LocalBottomContentPadding` animates the list inset so the last
-row can scroll clear above them. Tab bodies live in `ui/tabs/`; shared cards and
-rows live in `ui/components/`; the player is split into `PlayerScreen`,
-`PlayerPanels`, and `WaveSeekBar`.
+bottom chrome is one floating dock: a 64 dp navigation row under an optional
+mini player section, with 20 dp side margins, a 16 dp bottom margin, 28 dp
+corners, and a 420 dp maximum width. The dock overlays the tab lists, and
+`LocalBottomContentPadding` animates the list inset so the last row scrolls
+clear above it. Tab bodies live in `ui/tabs/`; shared cards and rows live in
+`ui/components/`; the player is split into `PlayerScreen`, `PlayerPanels`, and
+`WaveSeekBar`.
 
 ## State ownership
 
