@@ -1,7 +1,12 @@
 # Support
 
-Zyn is maintained by one person on a best-effort basis. There is no service
-level agreement, but clear reports are read and answered when possible.
+Zyn is maintained by [Yoganata](https://github.com/Yoganataa) on a best-effort
+basis. There is no service level agreement, but clear reports are read and
+answered when possible.
+
+Donations are optional and go to
+[payment.yoganata.me](https://payment.yoganata.me). They do not buy priority
+support or change the roadmap.
 
 ## Where to ask
 

@@ -74,9 +74,11 @@ Playback of downloaded songs does not need a network connection.
 - **Personalization** sets local personalization, the discovery level, favorite
   artists and genres, hidden artists, and clears listening stats plus hidden
   songs/artists. Favorites and playlists stay.
-- **About** checks GitHub for updates, shows the detected device, and lists the
-  music source, buffer, and version. Only the `github` build includes the
-  updater.
+- **About** checks GitHub for updates, shows the detected device, the YouTube
+  Music source, buffer, and version, and opens the maintainer, repository,
+  donation, credits, and license pages. Donations go to
+  [payment.yoganata.me](https://payment.yoganata.me). Only the `github` build
+  includes the updater.
 
 ## Updates
 

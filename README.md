@@ -140,4 +140,7 @@ never in a public issue. See [SUPPORT.md](SUPPORT.md) for what to include.
 Zyn is licensed under the **GNU General Public License v3.0**. See
 [LICENSE](LICENSE), [CREDITS.md](CREDITS.md), and [PRIVACY.md](PRIVACY.md).
 
+Maintained by [Yoganata](https://github.com/Yoganataa). Donations go to
+[payment.yoganata.me](https://payment.yoganata.me).
+
 Zyn is not affiliated with YouTube, Google, or LRCLIB.

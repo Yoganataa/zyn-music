@@ -67,12 +67,22 @@
     <string name="quality_normal_short">Normal</string>
     <string name="quality_high_short">High</string>
     <string name="settings_source_label">Music Source</string>
-    <string name="settings_source_value">InnerTube (No Login)</string>
+    <string name="settings_source_value">YouTube Music (No Login)</string>
     <string name="settings_buffer_label">Audio Buffer</string>
     <string name="settings_buffer_value">15s – 30s</string>
     <string name="settings_version_label">Version</string>
     <string name="settings_version_value">Zyn %1$s</string>
-    <string name="settings_about">A lightweight music player for low-RAM devices.</string>
+    <string name="settings_maintainer_title">Maintainer</string>
+    <string name="settings_maintainer_value">Yoganata · @%1$s</string>
+    <string name="settings_repo_title">Repository</string>
+    <string name="settings_repo_value">github.com/%1$s</string>
+    <string name="settings_donation_title">Donate</string>
+    <string name="settings_donation_value">payment.yoganata.me</string>
+    <string name="settings_donation_url">https://payment.yoganata.me</string>
+    <string name="settings_credits_title">Credits</string>
+    <string name="settings_credits_value">Libraries and services</string>
+    <string name="settings_license_title">License</string>
+    <string name="settings_license_value">GNU GPL v3.0</string>
 
     <!-- Status messages -->
     <string name="error_search">Failed to search songs</string>
@@ -80,6 +90,7 @@
     <string name="error_controller">Player not ready, try again</string>
     <string name="error_playback">Failed to play song</string>
     <string name="error_download">Download failed</string>
+    <string name="error_open_link">No app can open this link</string>
     <string name="sleep_timer_done">Sleep timer finished, music paused.</string>
     <string name="playlist_created">Playlist \"%1$s\" created</string>
     <string name="playlist_song_added">Added to playlist</string>

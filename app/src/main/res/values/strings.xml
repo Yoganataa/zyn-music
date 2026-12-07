@@ -67,12 +67,22 @@
     <string name="quality_normal_short">Normal</string>
     <string name="quality_high_short">Tinggi</string>
     <string name="settings_source_label">Sumber Musik</string>
-    <string name="settings_source_value">InnerTube (Tanpa Login)</string>
+    <string name="settings_source_value">YouTube Music (Tanpa Login)</string>
     <string name="settings_buffer_label">Buffer Audio</string>
     <string name="settings_buffer_value">15s – 30s</string>
     <string name="settings_version_label">Versi</string>
     <string name="settings_version_value">Zyn %1$s</string>
-    <string name="settings_about">Pemutar musik ringan untuk perangkat RAM kecil.</string>
+    <string name="settings_maintainer_title">Pengembang</string>
+    <string name="settings_maintainer_value">Yoganata · @%1$s</string>
+    <string name="settings_repo_title">Repositori</string>
+    <string name="settings_repo_value">github.com/%1$s</string>
+    <string name="settings_donation_title">Donasi</string>
+    <string name="settings_donation_value">payment.yoganata.me</string>
+    <string name="settings_donation_url">https://payment.yoganata.me</string>
+    <string name="settings_credits_title">Kredit</string>
+    <string name="settings_credits_value">Daftar pustaka dan layanan</string>
+    <string name="settings_license_title">Lisensi</string>
+    <string name="settings_license_value">GNU GPL v3.0</string>
 
     <!-- Status messages -->
     <string name="error_search">Gagal mencari lagu</string>
@@ -80,6 +90,7 @@
     <string name="error_controller">Pemutar belum siap, coba lagi</string>
     <string name="error_playback">Gagal memutar lagu</string>
     <string name="error_download">Gagal mengunduh</string>
+    <string name="error_open_link">Tidak ada aplikasi untuk membuka tautan</string>
     <string name="sleep_timer_done">Sleep timer selesai, musik dijeda.</string>
     <string name="playlist_created">Playlist \"%1$s\" dibuat</string>
     <string name="playlist_song_added">Ditambahkan ke playlist</string>

@@ -1,6 +1,11 @@
 package me.yoganata.zyn.ui.sheets
 
+import android.content.Context
+import android.content.Intent
+import android.net.Uri
 import android.os.Build
+import android.util.Log
+import android.widget.Toast
 import androidx.activity.compose.BackHandler
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
@@ -27,12 +32,16 @@ import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.filled.ArrowBack
+import androidx.compose.material.icons.automirrored.filled.OpenInNew
 import androidx.compose.material.icons.filled.AutoAwesome
 import androidx.compose.material.icons.filled.Category
 import androidx.compose.material.icons.filled.Close
 import androidx.compose.material.icons.filled.Cloud
+import androidx.compose.material.icons.filled.Code
 import androidx.compose.material.icons.filled.DeleteOutline
+import androidx.compose.material.icons.filled.Description
 import androidx.compose.material.icons.filled.Equalizer
+import androidx.compose.material.icons.filled.Favorite
 import androidx.compose.material.icons.filled.Image
 import androidx.compose.material.icons.filled.Info
 import androidx.compose.material.icons.filled.Language
@@ -42,6 +51,7 @@ import androidx.compose.material.icons.filled.Palette
 import androidx.compose.material.icons.filled.Person
 import androidx.compose.material.icons.filled.PersonOff
 import androidx.compose.material.icons.filled.PhoneAndroid
+import androidx.compose.material.icons.filled.Policy
 import androidx.compose.material.icons.filled.Schedule
 import androidx.compose.material.icons.filled.Storage
 import androidx.compose.material.icons.filled.SwapHoriz
@@ -70,6 +80,7 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.vector.ImageVector
+import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.text.font.FontWeight
@@ -121,6 +132,15 @@ fun SettingsScreen(
     var showClearConfirm by remember { mutableStateOf(false) }
     var showCrossfadeWarning by remember { mutableStateOf(false) }
     val dynamicColorSupported = Build.VERSION.SDK_INT >= Build.VERSION_CODES.S
+    val context = LocalContext.current
+    val repository = BuildConfig.UPDATE_REPO
+    val maintainerUrl = "https://github.com/${repository.substringBefore('/')}"
+    val repositoryUrl = "https://github.com/$repository"
+    val creditsUrl = "$repositoryUrl/blob/main/CREDITS.md"
+    val licenseUrl = "$repositoryUrl/blob/main/LICENSE"
+    val donationUrl = stringResource(R.string.settings_donation_url)
+    val linkError = stringResource(R.string.error_open_link)
+    val openLink: (String) -> Unit = { url -> openExternalLink(context, url, linkError) }
 
     CompositionLocalProvider(LocalContentColor provides MaterialTheme.colorScheme.onBackground) {
         Column(
@@ -484,10 +504,41 @@ fun SettingsScreen(
                         label = stringResource(R.string.settings_version_label),
                         value = stringResource(R.string.settings_version_value, BuildConfig.VERSION_NAME)
                     )
-                    Text(
-                        text = stringResource(R.string.settings_about),
-                        style = MaterialTheme.typography.bodySmall,
-                        color = MaterialTheme.colorScheme.onSurfaceVariant
+                }
+                Spacer(Modifier.height(8.dp))
+                SettingsGroup {
+                    LinkRow(
+                        icon = Icons.Default.Person,
+                        title = stringResource(R.string.settings_maintainer_title),
+                        subtitle = stringResource(
+                            R.string.settings_maintainer_value,
+                            repository.substringBefore('/')
+                        ),
+                        onClick = { openLink(maintainerUrl) }
+                    )
+                    LinkRow(
+                        icon = Icons.Default.Code,
+                        title = stringResource(R.string.settings_repo_title),
+                        subtitle = stringResource(R.string.settings_repo_value, repository),
+                        onClick = { openLink(repositoryUrl) }
+                    )
+                    LinkRow(
+                        icon = Icons.Default.Favorite,
+                        title = stringResource(R.string.settings_donation_title),
+                        subtitle = stringResource(R.string.settings_donation_value),
+                        onClick = { openLink(donationUrl) }
+                    )
+                    LinkRow(
+                        icon = Icons.Default.Description,
+                        title = stringResource(R.string.settings_credits_title),
+                        subtitle = stringResource(R.string.settings_credits_value),
+                        onClick = { openLink(creditsUrl) }
+                    )
+                    LinkRow(
+                        icon = Icons.Default.Policy,
+                        title = stringResource(R.string.settings_license_title),
+                        subtitle = stringResource(R.string.settings_license_value),
+                        onClick = { openLink(licenseUrl) }
                     )
                 }
                 Spacer(Modifier.height(24.dp))
@@ -783,6 +834,40 @@ private fun ProfileRow(
 }
 
 @Composable
+private fun LinkRow(
+    icon: ImageVector,
+    title: String,
+    subtitle: String,
+    onClick: () -> Unit
+) {
+    Row(
+        modifier = Modifier
+            .fillMaxWidth()
+            .background(MaterialTheme.colorScheme.surface)
+            .clickable(onClick = onClick)
+            .padding(start = 16.dp, top = 10.dp, bottom = 10.dp, end = 12.dp),
+        verticalAlignment = Alignment.CenterVertically
+    ) {
+        SettingsIcon(icon)
+        Spacer(Modifier.width(12.dp))
+        Column(modifier = Modifier.weight(1f)) {
+            Text(title, style = MaterialTheme.typography.titleSmall)
+            Text(
+                subtitle,
+                style = MaterialTheme.typography.bodySmall,
+                color = MaterialTheme.colorScheme.onSurfaceVariant
+            )
+        }
+        Icon(
+            imageVector = Icons.AutoMirrored.Filled.OpenInNew,
+            contentDescription = null,
+            tint = MaterialTheme.colorScheme.onSurfaceVariant,
+            modifier = Modifier.size(18.dp)
+        )
+    }
+}
+
+@Composable
 private fun HiddenArtistsBlock(
     artists: List<String>,
     onRemove: (String) -> Unit
@@ -912,4 +997,14 @@ private fun formatBytes(bytes: Long): String {
     if (bytes <= 0L) return "0 MB"
     val mb = bytes / (1024.0 * 1024.0)
     return String.format(Locale.US, "%.1f MB", mb)
+}
+
+private fun openExternalLink(context: Context, url: String, failureMessage: String) {
+    val intent = Intent(Intent.ACTION_VIEW, Uri.parse(url))
+        .addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)
+    runCatching { context.startActivity(intent) }
+        .onFailure {
+            Log.w("Zyn", "No app can open $url", it)
+            Toast.makeText(context, failureMessage, Toast.LENGTH_SHORT).show()
+        }
 }

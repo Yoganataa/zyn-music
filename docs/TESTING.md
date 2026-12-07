@@ -82,7 +82,8 @@ Checklist:
 9. Settings: Playback, Appearance & language, Storage, Personalization, and
    About are grouped as five sections; the detected device row sits under About;
    tapping anywhere on a switch row toggles it, language switches, cover quality
-   changes, and the cache clears.
+   changes, and the cache clears. The maintainer, repository, donation, credits,
+   and license rows open the browser.
 10. Update check: the "Periksa" button reports the current state; a silent check
     writes `last_update_check` and never downloads.
 11. Floating dock: the navigation row and the optional mini player section share
