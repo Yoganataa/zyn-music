@@ -8,7 +8,7 @@ place instead of adding a layer.
 
 ## Runtime flow
 
-```
+```text
 MusicApplication (lazy singletons)
   └── MainActivity
         └── MainScreen (shell + tabs)
@@ -142,6 +142,6 @@ adding an abstraction speculatively.
 | Home feed, search, personalization | `MainViewModel`, `HomeFeedCache`, `RecommendationEngine` |
 | API, parsing, lyrics | `InnerTubeParser` or `LrcParser` first; transport in `InnerTubeClient` |
 | Persistence | Entity + DAO + `AppDatabase` migration; mapper in `SongEntities.kt` |
-| Settings | `AppPreferences`, ID/EN strings, and a control in `SettingsScreen` |
+| Settings | `AppPreferences`, ID/EN strings, and a control in `SettingsSheet` |
 
 See `AGENTS.md` for commands, invariants, and the device verification checklist.

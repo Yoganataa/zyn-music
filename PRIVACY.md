@@ -10,10 +10,12 @@ and all library data are stored on the device.
 - A queue snapshot at `filesDir/queue.json` so playback can resume.
 - Home feed and personal recommendation caches.
 - Offline audio files at `filesDir/offline`.
-- Coil image cache (16 MB memory, 64 MB disk).
+- Coil image cache, sized by device tier: 16–32 MB in memory and 64–128 MB
+  on disk. See [device budgets](docs/ARCHITECTURE.md#device-budgets).
 
-This data is not uploaded to a Zyn server. Users can clear the cache,
-personalization history, and downloads from Settings or by clearing app data.
+This data is not uploaded to a Zyn server. Users can clear the image cache and
+personalization history from Settings, remove downloads from a song's menu, or
+clear app data in Android settings.
 
 ## Network connections
 

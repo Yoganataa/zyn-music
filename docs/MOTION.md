@@ -66,7 +66,7 @@ animations off does not fork the UI.
 ## Verification
 
 `docs/PERFORMANCE.md` has the device, methodology, and measured jank. The short
-version: track changes stay at 0% jank (p99 12 ms); opening the player and
+version: track changes stay at 0% jank (p99 9–10 ms); opening the player and
 switching tabs is dominated by recomposition, and the animations-off baseline
-shows the same spikes. Lite mode removes roughly ten points of jank from the
-player compared with full motion.
+shows the same spikes. Lite mode lowers player jank by about six points compared
+with full motion (36.5% vs 42.4%).
