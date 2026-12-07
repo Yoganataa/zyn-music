@@ -171,7 +171,7 @@ class MainViewModel(application: Application) : AndroidViewModel(application) {
     private val _isLoadingPersonal = MutableStateFlow(false)
     val isLoadingPersonal: StateFlow<Boolean> = _isLoadingPersonal.asStateFlow()
 
-    private val _showOnboarding = MutableStateFlow(false)
+    private val _showOnboarding = MutableStateFlow(!prefs.onboardingDone)
     val showOnboarding: StateFlow<Boolean> = _showOnboarding.asStateFlow()
 
     private val _showArtistPicker = MutableStateFlow(false)
@@ -453,12 +453,9 @@ class MainViewModel(application: Application) : AndroidViewModel(application) {
                 )
                 personalSignalPlays = cached.signalPlays
             }
-            // Give the first frame and Home feed room before setup appears.
-            if (!prefs.onboardingDone) {
-                delay(1_500)
-                _showOnboarding.value = true
-                return@launch
-            }
+            // Setup is already visible from the first frame on a fresh install.
+            // Do not build personal rows behind it; finishing setup refreshes them.
+            if (!prefs.onboardingDone) return@launch
             if (!prefs.personalizationEnabled) return@launch
             delay(1_500)
             loadPersonalHome()
