@@ -84,7 +84,9 @@ Checklist:
 10. Update check: the "Periksa" button reports the current state; a silent check
     writes `last_update_check` and never downloads.
 11. Floating chrome: the navigation is a 64 dp pill with three tabs and the mini
-    player floats above it. The Low tier uses a border instead of a shadow.
+    player floats above it. List content is visible behind both surfaces, and
+    the last row can scroll clear above them. The Low tier uses a border instead
+    of a shadow.
 12. Motion: with lite mode on, tabs, player, and track changes still animate;
     toggle lite off for full motion.
 

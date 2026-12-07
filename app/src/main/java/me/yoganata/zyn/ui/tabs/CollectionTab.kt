@@ -63,6 +63,7 @@ import me.yoganata.zyn.ui.components.SongListState
 import me.yoganata.zyn.ui.components.SongRow
 import me.yoganata.zyn.ui.components.SectionHeader
 import me.yoganata.zyn.ui.theme.LocalMotion
+import me.yoganata.zyn.ui.LocalBottomContentPadding
 import me.yoganata.zyn.ui.MainViewModel
 import me.yoganata.zyn.ui.SECTION_HUB
 import me.yoganata.zyn.ui.SECTION_PLAYLISTS
@@ -250,6 +251,7 @@ private fun CollectionHub(
     onOpenSettings: () -> Unit,
     hasUpdate: Boolean = false
 ) {
+    val bottomPadding = LocalBottomContentPadding.current
     val playlistCountText = pluralStringResource(R.plurals.collection_playlist_count, playlists.size, playlists.size)
     val songCountText = pluralStringResource(R.plurals.playlist_song_count, favorites.size, favorites.size)
     val offlineCountText = pluralStringResource(R.plurals.playlist_song_count, offlineSongs.size, offlineSongs.size)
@@ -257,7 +259,7 @@ private fun CollectionHub(
 
     LazyColumn(
         modifier = Modifier.fillMaxSize(),
-        contentPadding = PaddingValues(bottom = 8.dp),
+        contentPadding = PaddingValues(bottom = bottomPadding),
         cacheWindow = LazyLayoutCacheWindow(ahead = 320.dp, behind = 120.dp)
     ) {
         item(key = "collection_header") {
@@ -376,6 +378,7 @@ private fun PlaylistListContent(
     onNewPlaylist: () -> Unit,
     onDeletePlaylist: (Long) -> Unit
 ) {
+    val bottomPadding = LocalBottomContentPadding.current
     Column(modifier = Modifier.fillMaxSize()) {
         DetailHeader(
             title = stringResource(R.string.tab_playlists),
@@ -404,7 +407,7 @@ private fun PlaylistListContent(
         } else {
             LazyColumn(
                 modifier = Modifier.fillMaxSize(),
-                contentPadding = PaddingValues(bottom = 8.dp),
+                contentPadding = PaddingValues(bottom = bottomPadding),
                 cacheWindow = LazyLayoutCacheWindow(ahead = 240.dp, behind = 80.dp)
             ) {
                 items(
@@ -699,6 +702,7 @@ private fun SongListContent(
     onAddToQueue: (Song) -> Unit,
     modifier: Modifier = Modifier
 ) {
+    val bottomPadding = LocalBottomContentPadding.current
     if (songs.isEmpty()) {
         Box(modifier = modifier.fillMaxSize()) {
             SectionEmptyState(emptyText)
@@ -707,7 +711,7 @@ private fun SongListContent(
     }
     LazyColumn(
         modifier = modifier.fillMaxSize(),
-        contentPadding = PaddingValues(bottom = 8.dp),
+        contentPadding = PaddingValues(bottom = bottomPadding),
         // Precompose about two rows ahead so the first scroll stays smooth.
         cacheWindow = LazyLayoutCacheWindow(ahead = 320.dp, behind = 120.dp)
     ) {

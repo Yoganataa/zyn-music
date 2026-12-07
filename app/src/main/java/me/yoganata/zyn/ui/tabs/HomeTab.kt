@@ -74,6 +74,7 @@ import me.yoganata.zyn.ui.components.SectionHeader
 import me.yoganata.zyn.ui.components.SongThumbnail
 import me.yoganata.zyn.ui.theme.LocalMotion
 import me.yoganata.zyn.ui.theme.AppColors
+import me.yoganata.zyn.ui.LocalBottomContentPadding
 import me.yoganata.zyn.ui.MainViewModel
 import me.yoganata.zyn.ui.SECTION_FAVORITES
 import me.yoganata.zyn.ui.SECTION_OFFLINE
@@ -116,6 +117,7 @@ internal fun HomeTab(
     val listState = rememberLazyListState()
     val scope = rememberCoroutineScope()
     val motion = LocalMotion.current
+    val bottomPadding = LocalBottomContentPadding.current
     val picksLabel = stringResource(R.string.home_picks_title)
     val recentLabel = stringResource(R.string.home_recent_title)
     val mixTitle = selectedChip?.let {
@@ -224,7 +226,7 @@ internal fun HomeTab(
     LazyColumn(
         state = listState,
         modifier = Modifier.fillMaxSize(),
-        contentPadding = PaddingValues(bottom = 8.dp),
+        contentPadding = PaddingValues(bottom = bottomPadding),
         cacheWindow = LazyLayoutCacheWindow(ahead = 320.dp, behind = 120.dp)
     ) {
         item(key = "home_header") {

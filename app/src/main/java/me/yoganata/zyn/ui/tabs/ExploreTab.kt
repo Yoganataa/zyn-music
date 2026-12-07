@@ -51,6 +51,7 @@ import me.yoganata.zyn.ui.components.SectionHeader
 import me.yoganata.zyn.ui.MainViewModel
 import me.yoganata.zyn.ui.components.BrandHeader
 import me.yoganata.zyn.ui.components.InlineEmptyState
+import me.yoganata.zyn.ui.LocalBottomContentPadding
 import me.yoganata.zyn.ui.theme.LocalMotion
 
 @Composable
@@ -74,6 +75,7 @@ internal fun ExploreTab(
 ) {
     val listState = rememberLazyListState()
     val motion = LocalMotion.current
+    val bottomPadding = LocalBottomContentPadding.current
     val keyboardController = LocalSoftwareKeyboardController.current
     val sourceLabel = if (submittedQuery.isBlank()) {
         stringResource(R.string.explore_recommended)
@@ -85,7 +87,7 @@ internal fun ExploreTab(
     LazyColumn(
         state = listState,
         modifier = Modifier.fillMaxSize(),
-        contentPadding = PaddingValues(bottom = 8.dp),
+        contentPadding = PaddingValues(bottom = bottomPadding),
         cacheWindow = LazyLayoutCacheWindow(ahead = 320.dp, behind = 120.dp)
     ) {
         item(key = "explore_header") {
