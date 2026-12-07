@@ -140,6 +140,8 @@ fun MainScreen(viewModel: MainViewModel) {
     val showOnboarding by viewModel.showOnboarding.collectAsState()
     val showArtistPicker by viewModel.showArtistPicker.collectAsState()
     val showGenrePicker by viewModel.showGenrePicker.collectAsState()
+    val genreArtistSuggestions by viewModel.genreArtistSuggestions.collectAsState()
+    val isLoadingGenreArtists by viewModel.isLoadingGenreArtists.collectAsState()
     val hiddenArtists by viewModel.hiddenArtists.collectAsState()
     val hiddenUndo by viewModel.hiddenUndo.collectAsState()
     val updateState by viewModel.updateState.collectAsState()
@@ -529,11 +531,17 @@ fun MainScreen(viewModel: MainViewModel) {
             ) {
                 ArtistPickerSheet(
                     initialArtists = playerState.favoriteArtists,
-                    suggestions = artistSuggestions(
-                        homeSongs = homeSongs,
-                        history = history,
-                        favorites = favorites
-                    ),
+                    suggestions = if (playerState.favoriteGenres.isEmpty()) {
+                        artistSuggestions(
+                            homeSongs = homeSongs,
+                            history = history,
+                            favorites = favorites
+                        )
+                    } else {
+                        genreArtistSuggestions
+                    },
+                    hasGenres = playerState.favoriteGenres.isNotEmpty(),
+                    isLoading = isLoadingGenreArtists && playerState.favoriteGenres.isNotEmpty(),
                     onDismiss = viewModel::closeArtistPicker,
                     onSave = viewModel::saveFavoriteArtists
                 )
@@ -570,6 +578,9 @@ fun MainScreen(viewModel: MainViewModel) {
                         history = history,
                         favorites = favorites
                     ),
+                    genreSuggestions = genreArtistSuggestions,
+                    isLoadingGenreSuggestions = isLoadingGenreArtists,
+                    onRequestArtistSuggestions = viewModel::suggestArtists,
                     onFinish = viewModel::completeOnboarding
                 )
             }

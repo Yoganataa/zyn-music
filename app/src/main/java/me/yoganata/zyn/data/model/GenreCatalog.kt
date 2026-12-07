@@ -17,9 +17,9 @@ enum class Genre(
     HIP_HOP("hip_hop", "lagu hip hop populer", "popular hip hop songs"),
     RNB("rnb", "lagu r&b populer", "popular r&b songs"),
     JAZZ("jazz", "lagu jazz populer", "popular jazz songs"),
-    KPOP("kpop", "kpop populer", "popular kpop songs"),
-    JPOP("jpop", "jpop populer", "popular jpop songs"),
-    EDM("edm", "edm populer", "popular edm songs"),
+    KPOP("kpop", "kpop", "popular kpop songs"),
+    JPOP("jpop", "jpop", "popular jpop songs"),
+    EDM("edm", "edm songs", "popular edm songs"),
     ACOUSTIC("acoustic", "lagu akustik populer", "popular acoustic songs"),
     LOFI("lofi", "musik lofi", "lofi music");
 

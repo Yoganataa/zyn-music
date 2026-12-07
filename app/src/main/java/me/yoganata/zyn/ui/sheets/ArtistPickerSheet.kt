@@ -24,6 +24,7 @@ import androidx.compose.material.icons.filled.Add
 import androidx.compose.material.icons.filled.Check
 import androidx.compose.material.icons.filled.Close
 import androidx.compose.material3.Button
+import androidx.compose.material3.CircularProgressIndicator
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
 import androidx.compose.material3.LocalContentColor
@@ -52,13 +53,16 @@ import me.yoganata.zyn.R
 internal const val MAX_ARTISTS = 5
 
 /**
- * Artist picker used by the first-run setup and by Settings. Suggestions come
- * from the loaded feed, history, and favorites; the user can also type a name.
+ * Artist picker used by the first-run setup and by Settings. Suggestions
+ * follow the selected genres when there are any; otherwise they come from the
+ * loaded feed, history, and favorites. The user can also type a name.
  */
 @Composable
 fun ArtistPickerSheet(
     initialArtists: List<String>,
     suggestions: List<String>,
+    hasGenres: Boolean,
+    isLoading: Boolean,
     onDismiss: () -> Unit,
     onSave: (List<String>) -> Unit
 ) {
@@ -105,7 +109,13 @@ fun ArtistPickerSheet(
                 modifier = Modifier.padding(top = 8.dp)
             )
             Text(
-                text = stringResource(R.string.onboarding_subtitle),
+                text = stringResource(
+                    if (hasGenres) {
+                        R.string.onboarding_subtitle_genres
+                    } else {
+                        R.string.onboarding_subtitle
+                    }
+                ),
                 style = MaterialTheme.typography.bodyMedium,
                 color = MaterialTheme.colorScheme.onSurfaceVariant,
                 modifier = Modifier.padding(top = 8.dp, bottom = 18.dp)
@@ -114,6 +124,7 @@ fun ArtistPickerSheet(
             ArtistSelector(
                 selected = selected,
                 suggestions = suggestions,
+                isLoading = isLoading,
                 modifier = Modifier
                     .weight(1f)
                     .fillMaxWidth()
@@ -156,6 +167,7 @@ fun ArtistPickerSheet(
 internal fun ArtistSelector(
     selected: SnapshotStateList<String>,
     suggestions: List<String>,
+    isLoading: Boolean = false,
     modifier: Modifier = Modifier
 ) {
     var query by remember { mutableStateOf("") }
@@ -209,6 +221,28 @@ internal fun ArtistSelector(
             contentPadding = androidx.compose.foundation.layout.PaddingValues(vertical = 12.dp),
             verticalArrangement = Arrangement.spacedBy(6.dp)
         ) {
+            if (isLoading) {
+                item(key = "loading") {
+                    Row(
+                        modifier = Modifier
+                            .fillMaxWidth()
+                            .padding(vertical = 12.dp),
+                        verticalAlignment = Alignment.CenterVertically
+                    ) {
+                        CircularProgressIndicator(
+                            modifier = Modifier.size(18.dp),
+                            strokeWidth = 2.dp,
+                            color = MaterialTheme.colorScheme.primary
+                        )
+                        Spacer(Modifier.width(10.dp))
+                        Text(
+                            text = stringResource(R.string.setup_artists_loading),
+                            style = MaterialTheme.typography.bodyMedium,
+                            color = MaterialTheme.colorScheme.onSurfaceVariant
+                        )
+                    }
+                }
+            }
             if (canAddTyped) {
                 item(key = "add_typed") {
                     ArtistChoiceRow(
@@ -238,7 +272,7 @@ internal fun ArtistSelector(
                     onClick = { toggleArtist(artist) }
                 )
             }
-            if (filtered.isEmpty() && !canAddTyped) {
+            if (filtered.isEmpty() && !canAddTyped && !isLoading) {
                 item(key = "empty") {
                     Text(
                         text = stringResource(R.string.onboarding_empty),

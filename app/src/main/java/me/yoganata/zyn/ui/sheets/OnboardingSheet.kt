@@ -66,6 +66,9 @@ fun OnboardingSheet(
     initialGenres: List<String>,
     initialDiscovery: DiscoveryLevel,
     suggestions: List<String>,
+    genreSuggestions: List<String>,
+    isLoadingGenreSuggestions: Boolean,
+    onRequestArtistSuggestions: (genres: List<String>) -> Unit,
     onFinish: (artists: List<String>, genres: List<String>, discovery: DiscoveryLevel) -> Unit
 ) {
     var step by rememberSaveable { mutableIntStateOf(STEP_DEVICE) }
@@ -84,6 +87,11 @@ fun OnboardingSheet(
     // The device step has no back action; later steps can return one page.
     BackHandler(enabled = step > STEP_DEVICE) {
         step = (step - 1).coerceAtLeast(STEP_DEVICE)
+    }
+
+    fun goToArtists() {
+        onRequestArtistSuggestions(selectedGenres.toList())
+        step = STEP_ARTISTS
     }
 
     fun finish() {
@@ -139,7 +147,13 @@ fun OnboardingSheet(
                 )
                 else -> ArtistStep(
                     selected = selectedArtists,
-                    suggestions = suggestions,
+                    suggestions = if (selectedGenres.isEmpty()) {
+                        suggestions
+                    } else {
+                        genreSuggestions
+                    },
+                    hasGenres = selectedGenres.isNotEmpty(),
+                    isLoading = isLoadingGenreSuggestions && selectedGenres.isNotEmpty(),
                     modifier = Modifier.weight(1f)
                 )
             }
@@ -154,10 +168,11 @@ fun OnboardingSheet(
                 if (step > STEP_DEVICE) {
                     TextButton(
                         onClick = {
-                            if (step == STEP_ARTISTS) {
-                                onFinish(emptyList(), selectedGenres.toList(), discovery)
-                            } else {
-                                step += 1
+                            when (step) {
+                                STEP_ARTISTS ->
+                                    onFinish(emptyList(), selectedGenres.toList(), discovery)
+                                STEP_GENRES -> goToArtists()
+                                else -> step += 1
                             }
                         },
                         modifier = Modifier.height(52.dp)
@@ -167,7 +182,11 @@ fun OnboardingSheet(
                 }
                 Button(
                     onClick = {
-                        if (step == STEP_ARTISTS) finish() else step += 1
+                        when (step) {
+                            STEP_ARTISTS -> finish()
+                            STEP_GENRES -> goToArtists()
+                            else -> step += 1
+                        }
                     },
                     modifier = Modifier
                         .weight(1f)
@@ -389,6 +408,8 @@ private fun DiscoveryPill(
 private fun ArtistStep(
     selected: androidx.compose.runtime.snapshots.SnapshotStateList<String>,
     suggestions: List<String>,
+    hasGenres: Boolean,
+    isLoading: Boolean,
     modifier: Modifier = Modifier
 ) {
     Column(modifier = modifier.fillMaxWidth()) {
@@ -398,7 +419,13 @@ private fun ArtistStep(
             modifier = Modifier.padding(top = 8.dp)
         )
         Text(
-            text = stringResource(R.string.onboarding_subtitle),
+            text = stringResource(
+                if (hasGenres) {
+                    R.string.onboarding_subtitle_genres
+                } else {
+                    R.string.onboarding_subtitle
+                }
+            ),
             style = MaterialTheme.typography.bodyMedium,
             color = MaterialTheme.colorScheme.onSurfaceVariant,
             modifier = Modifier.padding(top = 8.dp, bottom = 8.dp)
@@ -416,6 +443,7 @@ private fun ArtistStep(
         ArtistSelector(
             selected = selected,
             suggestions = suggestions,
+            isLoading = isLoading,
             modifier = Modifier
                 .weight(1f)
                 .fillMaxWidth()

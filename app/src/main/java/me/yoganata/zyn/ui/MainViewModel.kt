@@ -10,6 +10,7 @@ import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.Job
 import kotlinx.coroutines.delay
+import kotlinx.coroutines.ensureActive
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.SharingStarted
 import kotlinx.coroutines.flow.StateFlow
@@ -36,6 +37,7 @@ import me.yoganata.zyn.data.local.toFavoriteEntity
 import me.yoganata.zyn.data.local.toPlayStat
 import me.yoganata.zyn.data.local.toPlaylistSongEntity
 import me.yoganata.zyn.data.local.toSong
+import me.yoganata.zyn.data.model.ArtistSuggestions
 import me.yoganata.zyn.data.model.DiscoveryLevel
 import me.yoganata.zyn.data.model.GenreCatalog
 import me.yoganata.zyn.data.model.HomeChip
@@ -173,6 +175,14 @@ class MainViewModel(application: Application) : AndroidViewModel(application) {
 
     private val _showOnboarding = MutableStateFlow(!prefs.onboardingDone)
     val showOnboarding: StateFlow<Boolean> = _showOnboarding.asStateFlow()
+
+    private val _genreArtistSuggestions = MutableStateFlow<List<String>>(emptyList())
+    val genreArtistSuggestions: StateFlow<List<String>> = _genreArtistSuggestions.asStateFlow()
+
+    private val _isLoadingGenreArtists = MutableStateFlow(false)
+    val isLoadingGenreArtists: StateFlow<Boolean> = _isLoadingGenreArtists.asStateFlow()
+
+    private var genreArtistSuggestionsJob: Job? = null
 
     private val _showArtistPicker = MutableStateFlow(false)
     val showArtistPicker: StateFlow<Boolean> = _showArtistPicker.asStateFlow()
@@ -638,8 +648,38 @@ class MainViewModel(application: Application) : AndroidViewModel(application) {
     }
 
     /**
-     * Resolves selected genres to one YouTube search hit each. Results are
-     * cached per genre and language for a few hours, and artists are kept
+     * Returns the cached search hits for [genreId], or searches once and keeps
+     * the first [GENRE_SEED_CANDIDATES] results. Setup artist suggestions and
+     * recommendation seeds share this cache, so finishing setup does not
+     * repeat the same genre requests.
+     */
+    private suspend fun genreCandidates(genreId: String, language: String): List<Song> {
+        val key = "$genreId|$language"
+        val now = System.currentTimeMillis()
+        genreSeedCache[key]?.takeIf { now - it.savedAt <= GENRE_CACHE_TTL_MS }?.let {
+            return it.songs
+        }
+        if (!app.hasNetwork()) return emptyList()
+        val query = GenreCatalog.byId(genreId)?.query(language) ?: return emptyList()
+        val found = try {
+            innerTube.searchSongs(query)
+        } catch (e: CancellationException) {
+            throw e
+        } catch (e: Exception) {
+            Log.d("Zyn", "Genre search failed: $genreId", e)
+            emptyList()
+        }
+        if (found.isNotEmpty()) {
+            genreSeedCache[key] = CachedGenreSeeds(
+                songs = found.take(GENRE_SEED_CANDIDATES),
+                savedAt = now
+            )
+        }
+        return found.take(GENRE_SEED_CANDIDATES)
+    }
+
+    /**
+     * Resolves selected genres to one YouTube search hit each, keeping artists
      * distinct so three genres do not all become the same seed.
      */
     private suspend fun resolveGenreSeeds(genreIds: List<String>, limit: Int): List<Song> {
@@ -650,33 +690,7 @@ class MainViewModel(application: Application) : AndroidViewModel(application) {
         val artists = HashSet<String>()
         val knownIds = HashSet<String>()
         for (id in ids) {
-            val key = "$id|$language"
-            val now = System.currentTimeMillis()
-            val cached = genreSeedCache[key]?.takeIf {
-                now - it.savedAt <= GENRE_CACHE_TTL_MS
-            }
-            val candidates: List<Song> = if (cached != null) {
-                cached.songs
-            } else {
-                val query = GenreCatalog.byId(id)?.query(language) ?: continue
-                if (!app.hasNetwork()) continue
-                val found = try {
-                    innerTube.searchSongs(query)
-                } catch (e: CancellationException) {
-                    throw e
-                } catch (e: Exception) {
-                    Log.d("Zyn", "Genre seed search failed: $id", e)
-                    emptyList()
-                }
-                if (found.isNotEmpty()) {
-                    genreSeedCache[key] = CachedGenreSeeds(
-                        songs = found.take(GENRE_SEED_CANDIDATES),
-                        savedAt = now
-                    )
-                }
-                found.take(GENRE_SEED_CANDIDATES)
-            }
-            val song = candidates.firstOrNull {
+            val song = genreCandidates(id, language).firstOrNull {
                 it.videoId !in knownIds && it.artist.trim().lowercase() !in artists
             } ?: continue
             songs += song
@@ -761,6 +775,7 @@ class MainViewModel(application: Application) : AndroidViewModel(application) {
     /** Opens the optional artist picker from Settings. */
     fun openArtistPicker() {
         _showArtistPicker.value = true
+        suggestArtists(prefs.favoriteGenres)
     }
 
     /** Closes the artist picker without saving. */
@@ -776,6 +791,35 @@ class MainViewModel(application: Application) : AndroidViewModel(application) {
     /** Closes the genre picker without saving. */
     fun closeGenrePicker() {
         _showGenrePicker.value = false
+    }
+
+    /**
+     * Fills the artist picker from the selected genres. Uses the same genre
+     * search cache as the recommendation seeds; the list is never hardcoded.
+     */
+    fun suggestArtists(genres: List<String>) {
+        genreArtistSuggestionsJob?.cancel()
+        _genreArtistSuggestions.value = emptyList()
+        val ids = GenreCatalog.sanitize(genres)
+        if (ids.isEmpty()) {
+            _isLoadingGenreArtists.value = false
+            return
+        }
+        _isLoadingGenreArtists.value = true
+        genreArtistSuggestionsJob = viewModelScope.launch {
+            try {
+                val language = prefs.appLanguage.code
+                val genreSongs = ids.map { genreCandidates(it, language) }
+                ensureActive()
+                _genreArtistSuggestions.value = ArtistSuggestions.fromGenreSongs(
+                    genreSongs = genreSongs,
+                    perGenre = ARTISTS_PER_GENRE,
+                    limit = ARTIST_SUGGESTION_LIMIT
+                )
+            } finally {
+                if (isActive) _isLoadingGenreArtists.value = false
+            }
+        }
     }
 
     /**
@@ -801,7 +845,9 @@ class MainViewModel(application: Application) : AndroidViewModel(application) {
             )
         }
         _showOnboarding.value = false
-        genreSeedCache.clear()
+        genreArtistSuggestionsJob?.cancel()
+        _genreArtistSuggestions.value = emptyList()
+        _isLoadingGenreArtists.value = false
         refreshAfterArtistChange(cleanedArtists)
     }
 
@@ -1413,8 +1459,12 @@ class MainViewModel(application: Application) : AndroidViewModel(application) {
 
         /** Genres kept in memory and the songs remembered per genre. */
         const val GENRE_CACHE_MAX = 8
-        const val GENRE_SEED_CANDIDATES = 3
+        const val GENRE_SEED_CANDIDATES = 8
         const val GENRE_CACHE_TTL_MS = 6L * 60L * 60L * 1000L
+
+        /** Artists taken from each selected genre for the setup artist list. */
+        const val ARTISTS_PER_GENRE = 4
+        const val ARTIST_SUGGESTION_LIMIT = 12
 
         /** Favorite artist limit from setup. */
         const val MAX_FAVORITE_ARTISTS = 5

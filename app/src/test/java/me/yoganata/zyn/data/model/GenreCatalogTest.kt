@@ -10,6 +10,8 @@ class GenreCatalogTest {
     fun `queries follow the content language`() {
         assertEquals("lagu pop populer", GenreCatalog.byId("pop")?.query("id"))
         assertEquals("popular pop songs", GenreCatalog.byId("pop")?.query("en"))
+        assertEquals("kpop", GenreCatalog.byId("kpop")?.query("id"))
+        assertEquals("popular kpop songs", GenreCatalog.byId("kpop")?.query("en"))
         assertEquals("lagu pop populer", GenreCatalog.byId("pop")?.query("id-ID"))
         assertEquals("popular pop songs", GenreCatalog.byId("pop")?.query("de"))
     }

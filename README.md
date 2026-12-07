@@ -46,8 +46,8 @@ Anonymous playback, no ads, no analytics, and personalization that stays on the 
   highlight and a slower poll.
 - **Personalization on-device.** "For you" grows from songs you actually chose,
   selected genres, favorite artists, and favorites. Setup is three short screens:
-  a device check, optional genres, and optional artists. Radio autoplay may rank
-  candidates but never seeds the row. "Not interested" and "Don't recommend this
+  a device check, optional genres, and optional artists that follow those
+  genres. Radio autoplay may rank candidates but never seeds the row. "Not interested" and "Don't recommend this
   artist" are undoable.
 - **Music from YouTube's catalog.** Home moods, mixes, search, radio, and
   related songs follow the app language and the device region.

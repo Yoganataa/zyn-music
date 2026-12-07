@@ -212,6 +212,7 @@
     <!-- Artist onboarding -->
     <string name="onboarding_title">Pilih artis favoritmu</string>
     <string name="onboarding_subtitle">Zyn memakai pilihan ini untuk memulai rekomendasi di perangkat. Bisa diubah kapan saja.</string>
+    <string name="onboarding_subtitle_genres">Saran di bawah mengikuti genre pilihanmu. Ketik nama lain kalau artis yang kamu cari belum ada.</string>
     <string name="onboarding_search_hint">Cari atau ketik nama artis…</string>
     <string name="onboarding_add_artist">Tambahkan \"%1$s\"</string>
     <string name="onboarding_skip">Lewati</string>
@@ -278,6 +279,7 @@
     <string name="setup_step">Langkah %1$d dari %2$d</string>
     <string name="setup_continue">Lanjut</string>
     <string name="setup_start">Mulai</string>
+    <string name="setup_artists_loading">Mencari artis dari genre pilihan…</string>
     <string name="setup_device_title">Zyn sudah menyesuaikan perangkatmu</string>
     <string name="setup_device_subtitle">Zyn membaca spesifikasi perangkat sekali untuk memilih kualitas gambar, animasi, dan jumlah sumber rekomendasi yang aman.</string>
     <string name="setup_device_model">Perangkat</string>
