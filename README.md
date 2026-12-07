@@ -7,18 +7,18 @@ Anonymous playback, no ads, no analytics, and personalization that stays on the 
 [![License: GPL-3.0](https://img.shields.io/badge/License-GPL--3.0-blue)](LICENSE)
 [![Version 0.1.0](https://img.shields.io/badge/version-0.1.0-C9B8FF)](https://github.com/Yoganataa/zyn-music/releases/latest)
 
-| Home | Player |
-| :---: | :---: |
-| <img src="docs/screenshots/home.png" alt="Home screen with mood chips, quick access, For you, and the mini player" width="250"> | <img src="docs/screenshots/player.png" alt="Full player with artwork, wave seek bar, and transport controls" width="250"> |
-| **Lyrics** | **Settings** |
-| <img src="docs/screenshots/lyrics.png" alt="Synchronized lyrics with the active line highlighted" width="250"> | <img src="docs/screenshots/settings.png" alt="Settings with lite mode, animations, cover and audio quality" width="250"> |
+| Home | Player | Queue |
+| :---: | :---: | :---: |
+| <img src="docs/screenshots/home.png" alt="Home screen with mood chips, quick access, For you, and the floating mini player" width="250"> | <img src="docs/screenshots/player.png" alt="Full player with artwork, wave seek bar, and transport controls" width="250"> | <img src="docs/screenshots/queue.png" alt="Up Next with the playing song, reorder and remove controls" width="250"> |
+| **Lyrics** | **Setup** | **Settings** |
+| <img src="docs/screenshots/lyrics.png" alt="Synchronized lyrics with the active karaoke line highlighted" width="250"> | <img src="docs/screenshots/setup.png" alt="First-run device check showing the detected tier and its budgets" width="250"> | <img src="docs/screenshots/settings.png" alt="Settings with the detected device, lite mode, and animation controls" width="250"> |
 
 ## Why Zyn
 
 - **Light where it matters.** Zyn detects the device tier at launch and picks a
   matching budget: lite mode, cover decode size, image cache, and radio seed
   count. Low-RAM phones start in lite mode, and a manual toggle still wins. The
-  release build idles around 60 MB PSS on the 1.8 GB test phone.
+  release build idles around 55 MB PSS on the 1.8 GB test phone.
 - **Anonymous by design.** No account, no login, no ads, no analytics. Browsing
   and playback use the public InnerTube endpoints; lyrics come from LRCLIB.
 - **Your data stays here.** Favorites, history, playlists, play stats, and
