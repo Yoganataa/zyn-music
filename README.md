@@ -11,7 +11,7 @@ Anonymous playback, no ads, no analytics, and personalization that stays on the 
 
 | Home (Beranda) | Player |
 | :---: | :---: |
-| <img src="docs/screenshots/home.webp" alt="Home with mood chips, quick access cards, recently played, and the playback dock" width="320"> | <img src="docs/screenshots/player.webp" alt="Full player with artwork, wave seek bar, and transport controls" width="320"> |
+| <img src="docs/screenshots/home.webp" alt="Home with mood chips, quick access cards, For you, and the playback dock" width="320"> | <img src="docs/screenshots/player.webp" alt="Full player with artwork, wave seek bar, and transport controls" width="320"> |
 
 | Queue (Up Next) | Lyrics |
 | :---: | :---: |
