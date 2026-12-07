@@ -827,7 +827,7 @@ class MainViewModel(application: Application) : AndroidViewModel(application) {
                 ensureActive()
                 _genreArtistSuggestions.value = ArtistSuggestions.fromGenreArtists(
                     genreArtists = genreArtists,
-                    perGenre = ARTISTS_PER_GENRE,
+                    perGenre = artistShare(ids.size),
                     limit = ARTIST_SUGGESTION_LIMIT
                 )
             } finally {
@@ -882,6 +882,17 @@ class MainViewModel(application: Application) : AndroidViewModel(application) {
         _showGenrePicker.value = false
         genreSeedCache.clear()
         if (prefs.personalizationEnabled) loadPersonalHome(force = true)
+    }
+
+    /**
+     * Splits the suggestion budget across the selected genres. One genre can
+     * fill the whole list; two or three share it so the first cannot crowd out
+     * the rest.
+     */
+    private fun artistShare(genreCount: Int): Int = when (genreCount) {
+        1 -> ARTIST_SUGGESTION_LIMIT
+        2 -> ARTIST_SUGGESTION_LIMIT / 2
+        else -> ARTISTS_PER_GENRE
     }
 
     private fun cleanArtists(artists: List<String>): List<String> = artists
