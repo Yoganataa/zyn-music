@@ -53,6 +53,9 @@ jobs:
           keyPassword=$KEY_PASSWORD
           EOF
 
+      - name: Check docs
+        run: bash scripts/check-docs.sh
+
       - name: Test and build release
         run: ./gradlew testGithubDebugUnitTest assembleGithubRelease
 
