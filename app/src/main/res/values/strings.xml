@@ -94,7 +94,7 @@
     <string name="content_delete">Hapus</string>
     <string name="content_back">Kembali</string>
     <string name="content_close">Tutup</string>
-    <string name="content_download_offline">Download offline</string>
+    <string name="content_download_offline">Unduh offline</string>
     <string name="content_add_playlist">Tambah ke playlist</string>
     <string name="content_favorite">Favorit</string>
     <string name="content_shuffle">Shuffle</string>

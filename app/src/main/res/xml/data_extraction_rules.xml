@@ -1,7 +1,7 @@
 <?xml version="1.0" encoding="utf-8"?>
 <!--
-  Riwayat, playlist, statistik, dan preferensi bersifat lokal. Tidak ada data
-  yang perlu dicadangkan atau dipindahkan ke perangkat lain.
+  History, playlists, statistics, and preferences stay on this device. Nothing
+  here needs to be backed up or moved to another device.
 -->
 <data-extraction-rules>
     <cloud-backup>
