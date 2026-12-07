@@ -26,7 +26,7 @@ Anonymous playback, no ads, no analytics, and personalization that stays on the 
 - **Light where it matters.** Zyn detects the device tier at launch and picks a
   matching budget: lite mode, cover decode size, image cache, and radio seed
   count. Low-RAM phones start in lite mode, and a manual toggle still wins. The
-  release build idles around 55 MB PSS on the 1.8 GB test phone.
+  release build idles around 46 MB PSS on the 1.8 GB test phone.
 - **Anonymous by design.** No account, no login, no ads, no analytics. Browsing
   and playback use the public InnerTube endpoints; lyrics come from LRCLIB.
 - **Your data stays here.** Favorites, history, playlists, play stats, and
