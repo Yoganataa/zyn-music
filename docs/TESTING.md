@@ -79,9 +79,10 @@ Checklist:
 7. Start an offline download; wait for "Selesai", then check the row and
    `filesDir/offline`.
 8. Search, open a result, and return.
-9. Settings: the detected device and favorite genres rows are present; language
-   switch recreates the activity, lite mode and animations toggle, cover quality
-   changes, cache clears.
+9. Settings: Playback, Appearance & language, Storage, Personalization, and
+   About are grouped as five sections; the detected device row sits under About;
+   tapping anywhere on a switch row toggles it, language switches, cover quality
+   changes, and the cache clears.
 10. Update check: the "Periksa" button reports the current state; a silent check
     writes `last_update_check` and never downloads.
 11. Floating dock: the navigation row and the optional mini player section share

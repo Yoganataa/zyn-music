@@ -19,7 +19,7 @@ Anonymous playback, no ads, no analytics, and personalization that stays on the 
 
 | Setup | Settings |
 | :---: | :---: |
-| <img src="docs/screenshots/setup.webp" alt="First-run setup showing the detected device mode, class, cover quality, and recommendation seeds" width="320"> | <img src="docs/screenshots/settings.webp" alt="Settings with the detected device, lite mode, animations, and storage controls" width="320"> |
+| <img src="docs/screenshots/setup.webp" alt="First-run setup showing the detected device mode, class, cover quality, and recommendation seeds" width="320"> | <img src="docs/screenshots/settings.webp" alt="Settings grouped into Playback and Appearance, with track transition, audio quality, karaoke, lite mode, and animations" width="320"> |
 
 ## Why Zyn
 

@@ -22,6 +22,7 @@ import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.lazy.LazyRow
 import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.rememberScrollState
+import androidx.compose.foundation.selection.toggleable
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.icons.Icons
@@ -48,6 +49,7 @@ import androidx.compose.material.icons.filled.SystemUpdate
 import androidx.compose.material.icons.filled.Tune
 import androidx.compose.material.icons.filled.Waves
 import androidx.compose.material3.AlertDialog
+import androidx.compose.material3.HorizontalDivider
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
 import androidx.compose.material3.LinearProgressIndicator
@@ -69,6 +71,7 @@ import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.res.stringResource
+import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.dp
@@ -85,9 +88,9 @@ import me.yoganata.zyn.ui.components.deviceProfileSummary
 import java.util.Locale
 
 /**
- * Full Settings screen from the design: Performance, Quality, Storage, General,
- * and About. Every switch and segmented control is wired to a preference that
- * the UI and playback actually use.
+ * Full Settings screen from the design: Playback, Appearance & language, Storage,
+ * Personalization, and About. Every switch and segmented control is wired to a
+ * preference that the UI and playback actually use.
  */
 @Composable
 fun SettingsScreen(
@@ -146,13 +149,100 @@ fun SettingsScreen(
                     modifier = Modifier.padding(start = 4.dp)
                 )
             }
+            HorizontalDivider(
+                color = MaterialTheme.colorScheme.outline.copy(alpha = 0.3f)
+            )
             Column(
                 modifier = Modifier
                     .weight(1f)
                     .verticalScroll(rememberScrollState())
                     .padding(horizontal = 20.dp)
             ) {
-                SettingsSectionLabel(stringResource(R.string.settings_section_performance))
+                SettingsSectionLabel(stringResource(R.string.settings_section_playback))
+                SettingsGroup {
+                    SegmentRow(
+                        icon = Icons.Default.SwapHoriz,
+                        title = stringResource(R.string.settings_transition_title),
+                        subtitle = stringResource(R.string.settings_transition_subtitle),
+                        warning = if (state.lowRamDevice &&
+                            state.transitionMode == TransitionMode.CROSSFADE
+                        ) {
+                            stringResource(R.string.crossfade_low_ram_active)
+                        } else {
+                            null
+                        }
+                    ) {
+                        OptionPill(
+                            label = stringResource(R.string.transition_gapless),
+                            selected = state.transitionMode == TransitionMode.GAPLESS,
+                            onClick = { onSelectTransition(TransitionMode.GAPLESS) },
+                            modifier = Modifier.weight(1f)
+                        )
+                        OptionPill(
+                            label = stringResource(R.string.transition_crossfade),
+                            selected = state.transitionMode == TransitionMode.CROSSFADE,
+                            onClick = {
+                                if (state.lowRamDevice &&
+                                    state.transitionMode != TransitionMode.CROSSFADE
+                                ) {
+                                    showCrossfadeWarning = true
+                                } else {
+                                    onSelectTransition(TransitionMode.CROSSFADE)
+                                }
+                            },
+                            modifier = Modifier.weight(1f)
+                        )
+                        OptionPill(
+                            label = stringResource(R.string.transition_fade),
+                            selected = state.transitionMode == TransitionMode.FADE,
+                            onClick = { onSelectTransition(TransitionMode.FADE) },
+                            modifier = Modifier.weight(1f)
+                        )
+                        OptionPill(
+                            label = stringResource(R.string.transition_direct),
+                            selected = state.transitionMode == TransitionMode.DIRECT,
+                            onClick = { onSelectTransition(TransitionMode.DIRECT) },
+                            modifier = Modifier.weight(1f)
+                        )
+                    }
+                    SegmentRow(
+                        icon = Icons.Default.Equalizer,
+                        title = stringResource(R.string.settings_audio_title),
+                        subtitle = stringResource(R.string.settings_audio_subtitle)
+                    ) {
+                        OptionPill(
+                            label = stringResource(R.string.quality_low_short),
+                            selected = state.audioQuality == AudioQuality.LOW,
+                            onClick = { onSelectQuality(AudioQuality.LOW) },
+                            modifier = Modifier.weight(1f)
+                        )
+                        OptionPill(
+                            label = stringResource(R.string.quality_normal_short),
+                            selected = state.audioQuality == AudioQuality.NORMAL,
+                            onClick = { onSelectQuality(AudioQuality.NORMAL) },
+                            modifier = Modifier.weight(1f)
+                        )
+                        OptionPill(
+                            label = stringResource(R.string.quality_high_short),
+                            selected = state.audioQuality == AudioQuality.HIGH,
+                            onClick = { onSelectQuality(AudioQuality.HIGH) },
+                            modifier = Modifier.weight(1f)
+                        )
+                    }
+                    SwitchRow(
+                        icon = Icons.Default.Lyrics,
+                        title = stringResource(R.string.settings_karaoke_title),
+                        subtitle = if (state.liteMode) {
+                            stringResource(R.string.settings_karaoke_lite_subtitle)
+                        } else {
+                            stringResource(R.string.settings_karaoke_subtitle)
+                        },
+                        checked = state.karaokeEnabled,
+                        onCheckedChange = onToggleKaraoke
+                    )
+                }
+
+                SettingsSectionLabel(stringResource(R.string.settings_section_appearance))
                 SettingsGroup {
                     SwitchRow(
                         icon = Icons.Default.Memory,
@@ -172,15 +262,18 @@ fun SettingsScreen(
                         checked = state.animationsEnabled,
                         onCheckedChange = onToggleAnimations
                     )
-                    ProfileRow(
-                        icon = Icons.Default.PhoneAndroid,
-                        title = stringResource(R.string.settings_device_title),
-                        subtitle = deviceProfileSummary(deviceProfile)
+                    SwitchRow(
+                        icon = Icons.Default.Palette,
+                        title = stringResource(R.string.settings_dynamic_color_title),
+                        subtitle = if (dynamicColorSupported) {
+                            stringResource(R.string.settings_dynamic_color_subtitle)
+                        } else {
+                            stringResource(R.string.settings_dynamic_color_unavailable)
+                        },
+                        checked = dynamicColorSupported && state.dynamicColorEnabled,
+                        enabled = dynamicColorSupported,
+                        onCheckedChange = onToggleDynamicColor
                     )
-                }
-
-                SettingsSectionLabel(stringResource(R.string.settings_section_quality))
-                SettingsGroup {
                     SegmentRow(
                         icon = Icons.Default.Image,
                         title = stringResource(R.string.settings_cover_title),
@@ -206,26 +299,20 @@ fun SettingsScreen(
                         )
                     }
                     SegmentRow(
-                        icon = Icons.Default.Equalizer,
-                        title = stringResource(R.string.settings_audio_title),
-                        subtitle = stringResource(R.string.settings_audio_subtitle)
+                        icon = Icons.Default.Language,
+                        title = stringResource(R.string.settings_language_title),
+                        subtitle = stringResource(R.string.settings_language_subtitle)
                     ) {
                         OptionPill(
-                            label = stringResource(R.string.quality_low_short),
-                            selected = state.audioQuality == AudioQuality.LOW,
-                            onClick = { onSelectQuality(AudioQuality.LOW) },
+                            label = stringResource(R.string.language_indonesian),
+                            selected = state.appLanguage == AppLanguage.INDONESIAN,
+                            onClick = { onSelectLanguage(AppLanguage.INDONESIAN) },
                             modifier = Modifier.weight(1f)
                         )
                         OptionPill(
-                            label = stringResource(R.string.quality_normal_short),
-                            selected = state.audioQuality == AudioQuality.NORMAL,
-                            onClick = { onSelectQuality(AudioQuality.NORMAL) },
-                            modifier = Modifier.weight(1f)
-                        )
-                        OptionPill(
-                            label = stringResource(R.string.quality_high_short),
-                            selected = state.audioQuality == AudioQuality.HIGH,
-                            onClick = { onSelectQuality(AudioQuality.HIGH) },
+                            label = stringResource(R.string.language_english),
+                            selected = state.appLanguage == AppLanguage.ENGLISH,
+                            onClick = { onSelectLanguage(AppLanguage.ENGLISH) },
                             modifier = Modifier.weight(1f)
                         )
                     }
@@ -264,7 +351,6 @@ fun SettingsScreen(
                             Text(stringResource(R.string.settings_cache_clear))
                         }
                     }
-                    Spacer(Modifier.height(8.dp))
                     LinearProgressIndicator(
                         progress = {
                             if (imageCacheMaxBytes > 0L) {
@@ -275,41 +361,11 @@ fun SettingsScreen(
                         },
                         modifier = Modifier
                             .fillMaxWidth()
+                            .padding(start = 52.dp, top = 8.dp)
                             .height(6.dp)
                             .clip(RoundedCornerShape(3.dp)),
                         color = MaterialTheme.colorScheme.primary,
                         trackColor = MaterialTheme.colorScheme.surfaceVariant
-                    )
-                }
-
-                SettingsSectionLabel(stringResource(R.string.settings_section_appearance))
-                SettingsGroup {
-                    SwitchRow(
-                        icon = Icons.Default.Palette,
-                        title = stringResource(R.string.settings_dynamic_color_title),
-                        subtitle = if (dynamicColorSupported) {
-                            stringResource(R.string.settings_dynamic_color_subtitle)
-                        } else {
-                            stringResource(R.string.settings_dynamic_color_unavailable)
-                        },
-                        checked = dynamicColorSupported && state.dynamicColorEnabled,
-                        enabled = dynamicColorSupported,
-                        onCheckedChange = onToggleDynamicColor
-                    )
-                }
-
-                SettingsSectionLabel(stringResource(R.string.settings_section_lyrics))
-                SettingsGroup {
-                    SwitchRow(
-                        icon = Icons.Default.Lyrics,
-                        title = stringResource(R.string.settings_karaoke_title),
-                        subtitle = if (state.liteMode) {
-                            stringResource(R.string.settings_karaoke_lite_subtitle)
-                        } else {
-                            stringResource(R.string.settings_karaoke_subtitle)
-                        },
-                        checked = state.karaokeEnabled,
-                        onCheckedChange = onToggleKaraoke
                     )
                 }
 
@@ -378,94 +434,17 @@ fun SettingsScreen(
                         artists = hiddenArtists,
                         onRemove = onRemoveHiddenArtist
                     )
-                }
-                TextButton(
-                    onClick = { showClearConfirm = true },
-                    modifier = Modifier.padding(start = 4.dp, top = 4.dp)
-                ) {
-                    Icon(
-                        Icons.Default.DeleteOutline,
-                        contentDescription = null,
-                        tint = MaterialTheme.colorScheme.error,
-                        modifier = Modifier.size(18.dp)
-                    )
-                    Spacer(Modifier.width(8.dp))
-                    Text(
-                        text = stringResource(R.string.settings_clear_personal),
-                        color = MaterialTheme.colorScheme.error
+                    DestructiveRow(
+                        icon = Icons.Default.DeleteOutline,
+                        title = stringResource(R.string.settings_clear_personal),
+                        subtitle = stringResource(R.string.settings_clear_personal_subtitle),
+                        onClick = { showClearConfirm = true }
                     )
                 }
 
-                SettingsSectionLabel(stringResource(R.string.settings_section_general))
+                SettingsSectionLabel(stringResource(R.string.settings_section_about))
                 SettingsGroup {
-                    SegmentRow(
-                        icon = Icons.Default.Language,
-                        title = stringResource(R.string.settings_language_title),
-                        subtitle = stringResource(R.string.settings_language_subtitle)
-                    ) {
-                        OptionPill(
-                            label = stringResource(R.string.language_indonesian),
-                            selected = state.appLanguage == AppLanguage.INDONESIAN,
-                            onClick = { onSelectLanguage(AppLanguage.INDONESIAN) },
-                            modifier = Modifier.weight(1f)
-                        )
-                        OptionPill(
-                            label = stringResource(R.string.language_english),
-                            selected = state.appLanguage == AppLanguage.ENGLISH,
-                            onClick = { onSelectLanguage(AppLanguage.ENGLISH) },
-                            modifier = Modifier.weight(1f)
-                        )
-                    }
-                    SegmentRow(
-                        icon = Icons.Default.SwapHoriz,
-                        title = stringResource(R.string.settings_transition_title),
-                        subtitle = stringResource(R.string.settings_transition_subtitle),
-                        warning = if (state.lowRamDevice &&
-                            state.transitionMode == TransitionMode.CROSSFADE
-                        ) {
-                            stringResource(R.string.crossfade_low_ram_active)
-                        } else {
-                            null
-                        }
-                    ) {
-                        OptionPill(
-                            label = stringResource(R.string.transition_gapless),
-                            selected = state.transitionMode == TransitionMode.GAPLESS,
-                            onClick = { onSelectTransition(TransitionMode.GAPLESS) },
-                            modifier = Modifier.weight(1f)
-                        )
-                        OptionPill(
-                            label = stringResource(R.string.transition_crossfade),
-                            selected = state.transitionMode == TransitionMode.CROSSFADE,
-                            onClick = {
-                                if (state.lowRamDevice &&
-                                    state.transitionMode != TransitionMode.CROSSFADE
-                                ) {
-                                    showCrossfadeWarning = true
-                                } else {
-                                    onSelectTransition(TransitionMode.CROSSFADE)
-                                }
-                            },
-                            modifier = Modifier.weight(1f)
-                        )
-                        OptionPill(
-                            label = stringResource(R.string.transition_fade),
-                            selected = state.transitionMode == TransitionMode.FADE,
-                            onClick = { onSelectTransition(TransitionMode.FADE) },
-                            modifier = Modifier.weight(1f)
-                        )
-                        OptionPill(
-                            label = stringResource(R.string.transition_direct),
-                            selected = state.transitionMode == TransitionMode.DIRECT,
-                            onClick = { onSelectTransition(TransitionMode.DIRECT) },
-                            modifier = Modifier.weight(1f)
-                        )
-                    }
-                }
-
-                if (BuildConfig.HAS_UPDATER) {
-                    SettingsSectionLabel(stringResource(R.string.settings_section_update))
-                    SettingsGroup {
+                    if (BuildConfig.HAS_UPDATER) {
                         ActionRow(
                             icon = Icons.Default.SystemUpdate,
                             title = stringResource(R.string.settings_update_title),
@@ -475,9 +454,13 @@ fun SettingsScreen(
                             onClick = onCheckUpdate
                         )
                     }
+                    ProfileRow(
+                        icon = Icons.Default.PhoneAndroid,
+                        title = stringResource(R.string.settings_device_title),
+                        subtitle = deviceProfileSummary(deviceProfile)
+                    )
                 }
-
-                SettingsSectionLabel(stringResource(R.string.settings_section_about))
+                Spacer(Modifier.height(8.dp))
                 Column(
                     modifier = Modifier
                         .fillMaxWidth()
@@ -574,8 +557,8 @@ private fun SettingsSectionLabel(text: String) {
         text = text,
         style = MaterialTheme.typography.labelMedium,
         fontWeight = FontWeight.Bold,
-        color = MaterialTheme.colorScheme.primary,
-        modifier = Modifier.padding(start = 4.dp, top = 18.dp, bottom = 8.dp)
+        color = MaterialTheme.colorScheme.onSurfaceVariant,
+        modifier = Modifier.padding(start = 4.dp, top = 24.dp, bottom = 10.dp)
     )
 }
 
@@ -603,10 +586,16 @@ private fun SwitchRow(
         modifier = Modifier
             .fillMaxWidth()
             .background(MaterialTheme.colorScheme.surface)
+            .toggleable(
+                value = checked,
+                enabled = enabled,
+                role = Role.Switch,
+                onValueChange = onCheckedChange
+            )
             .padding(start = 16.dp, top = 10.dp, bottom = 10.dp, end = 8.dp),
         verticalAlignment = Alignment.CenterVertically
     ) {
-        SettingsIcon(icon)
+        SettingsIcon(icon, enabled = enabled)
         Spacer(Modifier.width(12.dp))
         Column(modifier = Modifier.weight(1f)) {
             Text(title, style = MaterialTheme.typography.titleSmall)
@@ -618,7 +607,7 @@ private fun SwitchRow(
         }
         Switch(
             checked = checked,
-            onCheckedChange = onCheckedChange,
+            onCheckedChange = null,
             enabled = enabled,
             colors = SwitchDefaults.colors(
                 checkedThumbColor = MaterialTheme.colorScheme.onPrimary,
@@ -719,6 +708,51 @@ private fun ActionRow(
             color = if (enabled) MaterialTheme.colorScheme.primary
             else MaterialTheme.colorScheme.onSurfaceVariant
         )
+    }
+}
+
+@Composable
+private fun DestructiveRow(
+    icon: ImageVector,
+    title: String,
+    subtitle: String,
+    onClick: () -> Unit
+) {
+    Row(
+        modifier = Modifier
+            .fillMaxWidth()
+            .background(MaterialTheme.colorScheme.surface)
+            .clickable(onClick = onClick)
+            .padding(horizontal = 16.dp, vertical = 10.dp),
+        verticalAlignment = Alignment.CenterVertically
+    ) {
+        Box(
+            modifier = Modifier
+                .size(40.dp)
+                .clip(RoundedCornerShape(14.dp))
+                .background(MaterialTheme.colorScheme.error.copy(alpha = 0.12f)),
+            contentAlignment = Alignment.Center
+        ) {
+            Icon(
+                imageVector = icon,
+                contentDescription = null,
+                tint = MaterialTheme.colorScheme.error,
+                modifier = Modifier.size(20.dp)
+            )
+        }
+        Spacer(Modifier.width(12.dp))
+        Column(modifier = Modifier.weight(1f)) {
+            Text(
+                text = title,
+                style = MaterialTheme.typography.titleSmall,
+                color = MaterialTheme.colorScheme.error
+            )
+            Text(
+                text = subtitle,
+                style = MaterialTheme.typography.bodySmall,
+                color = MaterialTheme.colorScheme.onSurfaceVariant
+            )
+        }
     }
 }
 

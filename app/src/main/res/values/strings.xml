@@ -163,13 +163,12 @@
     <string name="player_move_up">Naikkan</string>
 
     <!-- New settings -->
-    <string name="settings_section_performance">Performa</string>
+    <string name="settings_section_playback">Pemutaran</string>
     <string name="settings_lite_title">Mode ringan</string>
     <string name="settings_lite_subtitle">Otomatis aktif di HP RAM 3 GB ke bawah</string>
     <string name="settings_animations_title">Animasi</string>
     <string name="settings_animations_subtitle">Gelombang progres &amp; transisi layar</string>
     <string name="settings_animations_lite_subtitle">Otomatis lebih singkat saat mode ringan aktif</string>
-    <string name="settings_section_quality">Kualitas</string>
     <string name="settings_cover_title">Sampul album</string>
     <string name="settings_cover_subtitle">Rendah = lebih hemat memori</string>
     <string name="settings_audio_title">Audio</string>
@@ -178,7 +177,6 @@
     <string name="settings_cache_title">Cache gambar</string>
     <string name="settings_cache_usage">%1$s dari %2$s</string>
     <string name="settings_cache_clear">Bersihkan</string>
-    <string name="settings_section_general">Umum</string>
     <string name="settings_section_about">Tentang</string>
     <string name="cover_low">Rendah</string>
     <string name="cover_medium">Sedang</string>
@@ -224,15 +222,13 @@
     <string name="onboarding_clear_search">Hapus pencarian</string>
 
     <!-- Personalization and appearance settings -->
-    <string name="settings_section_appearance">Tampilan</string>
+    <string name="settings_section_appearance">Tampilan &amp; bahasa</string>
     <string name="settings_dynamic_color_title">Warna dinamis</string>
     <string name="settings_dynamic_color_subtitle">Aksen mengikuti wallpaper perangkat</string>
     <string name="settings_dynamic_color_unavailable">Tersedia di Android 12 ke atas</string>
-    <string name="settings_section_lyrics">Lirik</string>
     <string name="settings_karaoke_title">Karaoke</string>
     <string name="settings_karaoke_subtitle">Sorot lirik mengikuti lagu</string>
     <string name="settings_karaoke_lite_subtitle">Mode ringan: sorot per baris tanpa animasi</string>
-    <string name="settings_section_update">Pembaruan</string>
     <string name="settings_update_title">Perbarui aplikasi</string>
     <string name="settings_update_subtitle">Periksa rilis terbaru dari GitHub</string>
     <string name="settings_update_action">Periksa</string>
@@ -277,8 +273,9 @@
     <string name="settings_hidden_title">Artis disembunyikan</string>
     <string name="settings_hidden_empty">Tidak ada artis yang disembunyikan</string>
     <string name="settings_clear_personal">Hapus data personalisasi</string>
+    <string name="settings_clear_personal_subtitle">Menghapus statistik dengar dan daftar yang disembunyikan.</string>
     <string name="settings_clear_personal_confirm_title">Hapus data personalisasi?</string>
-    <string name="settings_clear_personal_confirm_message">Statistik dengar dan daftar sembunyikan akan dihapus. Favorit dan playlist tetap aman.</string>
+    <string name="settings_clear_personal_confirm_message">Statistik dengar dan daftar yang disembunyikan akan dihapus. Favorit dan playlist tetap aman.</string>
     <string name="settings_clear_personal_confirm">Hapus</string>
 
     <!-- Device check and setup -->

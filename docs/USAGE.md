@@ -40,7 +40,7 @@ Open the player and choose **Lyrics**. Zyn looks the song up on LRCLIB:
 - synchronized lyrics highlight the active line and scroll themselves; tap a
   line to seek;
 - plain lyrics appear when the song has no timing data;
-- karaoke can be turned off in **Settings → Lyrics**.
+- karaoke can be turned off in **Settings → Playback**.
 
 Lyrics need a network connection. An offline download does not include lyrics.
 
@@ -65,16 +65,18 @@ Playback of downloaded songs does not need a network connection.
 
 ## Settings
 
-- **Language** switches Indonesian and English. A fresh install follows the
-  device language.
-- **Lite mode** lowers cover decode size, shortens motion, and uses a solid
-  karaoke highlight. It is on by default on low-RAM devices.
-- **Animations** can be turned off independently from Lite mode.
-- **Quality** sets cover resolution and audio bitrate.
+- **Playback** sets the track transition, audio quality, and karaoke.
+- **Appearance & language** holds Lite mode, animations, dynamic color, cover
+  quality, and the Indonesian/English switch. A fresh install follows the device
+  language. Lite mode lowers cover decode size, shortens motion, and uses a
+  solid karaoke highlight; animations can be turned off independently.
 - **Storage** shows the image cache and clears it.
-- **Personalization** clears listening stats and hidden songs/artists. Favorites
-  and playlists stay.
-- **Update** checks GitHub. Only the `github` build includes the updater.
+- **Personalization** sets local personalization, the discovery level, favorite
+  artists and genres, hidden artists, and clears listening stats plus hidden
+  songs/artists. Favorites and playlists stay.
+- **About** checks GitHub for updates, shows the detected device, and lists the
+  music source, buffer, and version. Only the `github` build includes the
+  updater.
 
 ## Updates
 
