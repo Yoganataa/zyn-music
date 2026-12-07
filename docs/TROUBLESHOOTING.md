@@ -76,8 +76,8 @@ signals; favorites and playlists stay.
 **Cause:** A fresh install follows the device language: Indonesian devices start
 in Indonesian, every other locale starts in English.
 
-**Fix:** Open **Settings → General → Language** and choose Indonesian or English.
-Playback continues while the screen recreates.
+**Fix:** Open **Settings → Appearance & language → Language** and choose
+Indonesian or English. Playback continues while the screen recreates.
 
 ## Zyn uses too much memory or battery
 
