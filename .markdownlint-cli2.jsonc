@@ -1,0 +1,21 @@
+{
+  "globs": ["**/*.md"],
+  "config": {
+    "MD013": {
+      "line_length": 80,
+      "tables": false,
+      "code_blocks": false,
+      "headings": false
+    },
+    "MD033": {
+      "allowed_elements": ["img", "br", "details", "summary"]
+    }
+  },
+  "ignores": [
+    "AGENTS.md",
+    ".agents/**",
+    "node_modules/**",
+    ".codebase-memory/**",
+    "app/build/**"
+  ]
+}

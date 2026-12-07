@@ -1,0 +1,100 @@
+# Using Zyn
+
+Zyn plays music from YouTube's public catalog without an account. This guide
+covers the tasks you will use most; the README has the feature overview.
+
+The screenshots and labels here use the English UI. Indonesian is the default
+on Indonesian devices, and you can switch at any time in Settings.
+
+## Install and first run
+
+1. Download `Zyn.apk` from
+   [GitHub Releases](https://github.com/Yoganataa/zyn-music/releases/latest).
+2. Open the file on the phone and allow the browser or file manager to install
+   unknown apps. Android 7.0 or newer is required.
+3. The first launch has three steps:
+   - **Device check.** Zyn reads the hardware once to set the memory budget.
+     This step cannot be skipped.
+   - **Genres.** Optional. Pick up to three genres and a discovery level.
+   - **Artists.** Optional. Pick artists you already listen to, or skip.
+
+Both pickers can be reopened later from Settings.
+
+## Play music
+
+- **Home** shows moods, quick access, mixes, recently played songs, and rows
+  built on the device. **Explore** searches the catalog. **Collection** holds
+  favorites, playlists, offline songs, and history.
+- Tapping a song appends it to the queue, or jumps to it if it is already
+  queued. **Play mix** and **Play all** replace the queue.
+- The player has shuffle, repeat, a sleep timer, and a queue panel with
+  **Play next**, **Add to queue**, reorder, and remove with undo.
+- Radio fills the queue with related songs. Starting a new song resets the
+  radio chain from that song.
+
+## Lyrics
+
+Open the player and choose **Lyrics**. Zyn looks the song up on LRCLIB:
+
+- synchronized lyrics highlight the active line and scroll themselves; tap a
+  line to seek;
+- plain lyrics appear when the song has no timing data;
+- karaoke can be turned off in **Settings → Lyrics**.
+
+Lyrics need a network connection. An offline download does not include lyrics.
+
+## Offline
+
+- Open a song's menu and choose **Download**. Progress appears on the row.
+- Downloaded songs live under **Collection → Offline**.
+- A playlist has a **Download** action. Bulk downloads run one at a time and
+  stay inside the app process; keep Zyn open until they finish.
+- Remove a download from the same row menu. Clearing app data in Android
+  settings removes the whole folder.
+
+Playback of downloaded songs does not need a network connection.
+
+## Favorites, playlists, history
+
+- Tap the heart on a row to add a favorite. Favorites are under
+  **Collection → Favorites**.
+- Use the row menu to add a song to a local playlist. Playlists are under
+  **Collection → Playlists**.
+- **Collection → History** keeps the 50 most recent songs.
+
+## Settings
+
+- **Language** switches Indonesian and English. A fresh install follows the
+  device language.
+- **Lite mode** lowers cover decode size, shortens motion, and uses a solid
+  karaoke highlight. It is on by default on low-RAM devices.
+- **Animations** can be turned off independently from Lite mode.
+- **Quality** sets cover resolution and audio bitrate.
+- **Storage** shows the image cache and clears it.
+- **Personalization** clears listening stats and hidden songs/artists. Favorites
+  and playlists stay.
+- **Update** checks GitHub. Only the `github` build includes the updater.
+
+## Updates
+
+The GitHub build checks for a new release at most once per day and shows a
+badge and a snackbar. It never downloads on its own. A manual check is always
+available in Settings. Before opening the installer, Zyn verifies the download's
+SHA-256, package name, version code, and signing certificate.
+
+The F-Droid build has no updater and does not request install permission.
+
+## Personalization
+
+"For you" is built on the device from songs you explicitly played, genres you
+picked, artists you picked, and favorites. Radio autoplay can rank candidates
+but never becomes a seed. "Not interested" and "Don't recommend this artist"
+apply immediately and can be undone.
+
+See [Architecture](ARCHITECTURE.md#data-and-remote) for the exact seed order and
+cache lifetimes.
+
+## When something goes wrong
+
+See [Troubleshooting](TROUBLESHOOTING.md) for install, playback, lyrics,
+download, and update problems.

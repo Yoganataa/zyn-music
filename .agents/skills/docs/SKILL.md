@@ -12,7 +12,9 @@ description: Use when writing or editing Zyn documentation, README, CHANGELOG, C
 - UI strings stay Indonesian in `values/strings.xml` and English in
   `values-en/strings.xml`; add both, including plurals.
 - The README is a product page first: previews, install, features, controls. Deep
-  technical detail belongs in `docs/` or a skill, not the README.
+  technical detail belongs in `docs/` or a skill, not the README. Task-by-task
+  instructions belong in `docs/USAGE.md`; symptom-based fixes belong in
+  `docs/TROUBLESHOOTING.md`.
 - One home per fact. Link to the document that owns a rule instead of copying it.
 
 ## Rules
@@ -32,7 +34,8 @@ description: Use when writing or editing Zyn documentation, README, CHANGELOG, C
 - When a command, path, threshold, or measured number changes, update the doc
   that owns it and the skill that repeats it.
 - Screenshots live in `docs/screenshots/` and are referenced with relative paths
-  from the README. Take them in the English UI, on the target device.
+  from the README. They are WebP, 720×1280, and taken in the English UI on the
+  target device.
 - Remove stale claims. A doc that says "no animated cover" after adding one is a
   bug.
 
@@ -56,5 +59,6 @@ description: Use when adding, changing, or tuning a transition or animation in Z
 ## Before committing
 
 - `bash scripts/audit.sh` reports no brand names outside `CREDITS.md`.
-- Links point at files that exist; no dead relative path.
+- `bash scripts/check-docs.sh` passes: links, anchors, headings, fence
+  languages, and trailing whitespace.
 - The changed doc matches the code and the measured numbers.

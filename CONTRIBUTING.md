@@ -16,6 +16,10 @@ strong reason.
 ```bash
 ./gradlew testGithubDebugUnitTest
 ./gradlew assembleGithubDebug
+./gradlew lintGithubDebug
+./gradlew detekt
+bash scripts/audit.sh
+bash scripts/check-docs.sh
 ```
 
 Requires JDK 17+ and Android SDK platform 37.2 plus build-tools 37.
@@ -44,10 +48,22 @@ Requires JDK 17+ and Android SDK platform 37.2 plus build-tools 37.
 Add unit tests for new logic. Instrumented tests are not used yet. For UI
 changes, mention the device and Android version used to verify the result.
 
+## Documentation
+
+- Follow `.agents/skills/docs/SKILL.md` for language, tone, and the changelog
+  rules.
+- Keep one home per fact. Link to the document that owns a rule instead of
+  copying it.
+- Update `AGENTS.md` in the same commit when a convention changes.
+- Run `bash scripts/check-docs.sh` after changing a Markdown file.
+
 ## Pull requests
 
+- Open an issue or discussion before a large change. Keep one topic per pull
+  request.
 - Explain the problem, the approach, and the performance impact.
-- Make sure the build and tests pass.
+- Make sure the build, tests, lint, detekt, audit, and docs check pass.
+- Update the docs and `AGENTS.md` when behaviour or a convention changes.
 - Do not include APKs, keystores, or `local.properties`.
 - By submitting a contribution, you agree that it is licensed under GPL-3.0,
   like the rest of the project.

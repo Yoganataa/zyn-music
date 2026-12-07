@@ -37,8 +37,8 @@ First public release.
   undoable.
 - On-device play stats with separate explicit and radio counters, plus home and
   personal caches that never replace a good feed with an empty response.
-- Offline downloads with progress and a clearable folder, favorites, a 50-song
-  history, and local playlists.
+- Offline downloads with progress, favorites, a 50-song history, and local
+  playlists.
 - Locale-aware catalog requests: the app language drives `hl`, the device region
   drives `gl`, with a supported-region fallback.
 - Indonesian default and full English parity, including plurals and
@@ -58,8 +58,8 @@ First public release.
   install permission.
 - R8, resource shrinking, and a baseline profile for the release build.
 - Room schema v3 with non-destructive migrations from v1 and v2.
-- Documentation: README with previews, architecture, motion, performance,
-  testing, release, credits, privacy, security, and contributing guides, plus
-  agent procedures in `.agents/skills/`.
+- Documentation: README with previews, usage and troubleshooting guides,
+  architecture, motion, performance, testing, release, privacy, security,
+  credits, contributing, and support, plus agent procedures in `.agents/skills/`.
 - Security defaults: backups disabled, cleartext HTTP rejected, and the update
   installer verifies the downloaded APK before opening the system prompt.

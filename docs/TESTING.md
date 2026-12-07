@@ -39,6 +39,7 @@ Rules:
 ./gradlew lintGithubDebug
 ./gradlew detekt
 bash scripts/audit.sh
+bash scripts/check-docs.sh
 ```
 
 Detekt 2.x is required for Kotlin 2.4/Gradle 9. Its baseline is in
@@ -47,7 +48,9 @@ baseline only after checking each new finding is acceptable.
 
 `scripts/audit.sh` reports files ≥1,500 lines, empty or unhandled broad catches,
 TODO/FIXME, secrets, project names outside `CREDITS.md`, and the test/dependency
-inventory. It exits non-zero only for a tracked secret.
+inventory. It exits non-zero only for a tracked secret. `scripts/check-docs.sh`
+verifies relative links, anchors, heading structure, fence languages, and
+trailing whitespace; it fails on any finding.
 
 ## Device smoke
 

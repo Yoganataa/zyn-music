@@ -6,7 +6,21 @@ body:
     attributes:
       value: |
         Thanks for reporting. Do not include personal data, tokens, or APK files.
+        Read the troubleshooting guide first:
+        https://github.com/Yoganataa/zyn-music/blob/main/docs/TROUBLESHOOTING.md
         For security issues, use the Security tab instead of an issue.
+
+  - type: dropdown
+    id: build
+    attributes:
+      label: Build
+      description: Where you installed Zyn from.
+      options:
+        - GitHub (APK from Releases)
+        - F-Droid
+        - Not sure
+    validations:
+      required: true
 
   - type: input
     id: version
@@ -49,6 +63,16 @@ body:
       label: Actual result
     validations:
       required: true
+
+  - type: checkboxes
+    id: checks
+    attributes:
+      label: Before posting
+      options:
+        - label: I read the troubleshooting guide and searched existing issues.
+          required: true
+        - label: I am using the latest release.
+          required: false
 
   - type: textarea
     id: logs

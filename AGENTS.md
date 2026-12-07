@@ -27,6 +27,7 @@ Run from the repo root with the checked-in wrapper. JDK 17+ (JDK 21 works) and `
 - Static check: `./gradlew lintGithubDebug`
 - Detekt gate: `./gradlew detekt` (baseline in `config/detekt/baseline.xml`)
 - Repo audit: `bash scripts/audit.sh` (size, catches, TODO, secrets, brand, inventory)
+- Docs check: `bash scripts/check-docs.sh` (relative links, anchors, headings, fences)
 - UI benchmark: `bash scripts/benchmark-ui.sh <serial>` (release build, playback running)
 - Debug APKs: `./gradlew assembleGithubDebug` and `./gradlew assembleFdroidDebug`
 - Release APK: `./gradlew assembleGithubRelease` (R8 + resource shrinking; signed only when `keystore.properties` exists)
@@ -92,7 +93,7 @@ Only rules that are not obvious from the code:
 
 ## Docs and skills
 
-`docs/` owns the detail: `ARCHITECTURE`, `MOTION`, `PERFORMANCE`, `TESTING`, `RELEASE`; `docs/README.md` is the index. On-demand procedures live in `.agents/skills/`: `verify`, `motion`, `benchmark`, `release`, `personalization`, `docs`. Keep this file short and link instead of copying a procedure.
+`docs/` owns the detail: `USAGE` and `TROUBLESHOOTING` for users, `ARCHITECTURE`, `MOTION`, `PERFORMANCE`, `TESTING`, `RELEASE` for contributors; `docs/README.md` is the index. `SUPPORT.md` points users at the right channel. On-demand procedures live in `.agents/skills/`: `verify`, `motion`, `benchmark`, `release`, `personalization`, `docs`. Keep this file short and link instead of copying a procedure.
 
 ## Verification
 
