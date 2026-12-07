@@ -84,9 +84,9 @@ Checklist:
 10. Update check: the "Periksa" button reports the current state; a silent check
     writes `last_update_check` and never downloads.
 11. Floating dock: the navigation row and the optional mini player section share
-    one surface with prev/play/next controls. List content is visible behind the
-    dock, and the last row can scroll clear above it. The Low tier uses a border
-    instead of a shadow.
+    one surface with favorite/play/next controls. List content is visible behind
+    the dock, and the last row can scroll clear above it. The Low tier uses a
+    border instead of a shadow.
 12. Motion: with lite mode on, tabs, player, and track changes still animate;
     toggle lite off for full motion.
 

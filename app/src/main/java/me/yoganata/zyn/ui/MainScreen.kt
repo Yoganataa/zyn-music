@@ -45,12 +45,13 @@ import androidx.compose.foundation.layout.widthIn
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.filled.Explore
+import androidx.compose.material.icons.filled.Favorite
+import androidx.compose.material.icons.filled.FavoriteBorder
 import androidx.compose.material.icons.filled.Home
 import androidx.compose.material.icons.filled.LibraryMusic
 import androidx.compose.material.icons.filled.Pause
 import androidx.compose.material.icons.filled.PlayArrow
 import androidx.compose.material.icons.filled.SkipNext
-import androidx.compose.material.icons.filled.SkipPrevious
 import androidx.compose.material3.CircularProgressIndicator
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
@@ -375,10 +376,11 @@ fun MainScreen(viewModel: MainViewModel) {
                         currentSong = playerState.currentSong,
                         isPlaying = playerState.isPlaying,
                         isBuffering = playerState.isBuffering,
+                        favoriteIds = favoriteIds,
                         positionProvider = viewModel::currentPositionMs,
                         durationMs = playerState.durationMs,
+                        onToggleFavorite = viewModel::toggleFavorite,
                         onTogglePlayPause = viewModel::togglePlayPause,
-                        onPrevious = viewModel::playPrevious,
                         onNext = { viewModel.playNext(false) },
                         onOpenPlayer = { showPlayer = true },
                         selectedTab = selectedTab,
@@ -619,10 +621,11 @@ private fun BottomChrome(
     currentSong: Song?,
     isPlaying: Boolean,
     isBuffering: Boolean,
+    favoriteIds: Set<String>,
     positionProvider: () -> Long,
     durationMs: Long,
+    onToggleFavorite: (Song) -> Unit,
     onTogglePlayPause: () -> Unit,
-    onPrevious: () -> Unit,
     onNext: () -> Unit,
     onOpenPlayer: () -> Unit,
     selectedTab: Int,
@@ -698,10 +701,11 @@ private fun BottomChrome(
                             song = current,
                             isPlaying = isPlaying,
                             isBuffering = isBuffering,
+                            isFavorite = current.videoId in favoriteIds,
                             positionProvider = positionProvider,
                             durationMs = durationMs,
+                            onToggleFavorite = { onToggleFavorite(current) },
                             onTogglePlayPause = onTogglePlayPause,
-                            onPrevious = onPrevious,
                             onNext = onNext,
                             onClick = onOpenPlayer
                         )
@@ -818,10 +822,11 @@ private fun MiniPlayerSection(
     song: Song,
     isPlaying: Boolean,
     isBuffering: Boolean,
+    isFavorite: Boolean,
     positionProvider: () -> Long,
     durationMs: Long,
+    onToggleFavorite: () -> Unit,
     onTogglePlayPause: () -> Unit,
-    onPrevious: () -> Unit,
     onNext: () -> Unit,
     onClick: () -> Unit
 ) {
@@ -855,12 +860,20 @@ private fun MiniPlayerSection(
                     SongSubtitleText(text = song.artist)
                 }
             }
-            IconButton(onClick = onPrevious, modifier = Modifier.size(44.dp)) {
+            IconButton(onClick = onToggleFavorite, modifier = Modifier.size(44.dp)) {
                 Icon(
-                    imageVector = Icons.Default.SkipPrevious,
-                    contentDescription = stringResource(R.string.content_previous),
-                    tint = MaterialTheme.colorScheme.onBackground,
-                    modifier = Modifier.size(24.dp)
+                    imageVector = if (isFavorite) {
+                        Icons.Default.Favorite
+                    } else {
+                        Icons.Default.FavoriteBorder
+                    },
+                    contentDescription = stringResource(R.string.content_favorite),
+                    tint = if (isFavorite) {
+                        MaterialTheme.colorScheme.primary
+                    } else {
+                        MaterialTheme.colorScheme.onBackground
+                    },
+                    modifier = Modifier.size(22.dp)
                 )
             }
             Box(
