@@ -29,7 +29,7 @@ animations off does not fork the UI.
 | Track change | cover, title, artist, and gradient crossfade | The old cover stays until the new one is decoded. |
 | Player panels (queue, lyrics, related) | fade + 4% scale | Only the panel content animates, not the screen. |
 | Settings | slide from the right + fade | |
-| Setup / onboarding | slide up + fade | The three steps switch in place; only the overlay animates. |
+| Setup / onboarding | overlay slide up + fade; steps slide + fade | Only the overlay and the step content animate; the header and actions stay put. |
 | Collection sections and playlist detail | same as tabs | Scroll positions are kept by a `SaveableStateHolder`. |
 | Search results | header crossfade + item fade | `Modifier.animateItem` on the lazy items. |
 | Active song row | background color, 200 ms | `animateColorAsState`. |
