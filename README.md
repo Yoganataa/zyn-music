@@ -7,11 +7,19 @@ Anonymous playback, no ads, no analytics, and personalization that stays on the 
 [![License: GPL-3.0](https://img.shields.io/badge/License-GPL--3.0-blue)](LICENSE)
 [![Version 0.1.0](https://img.shields.io/badge/version-0.1.0-C9B8FF)](https://github.com/Yoganataa/zyn-music/releases/latest)
 
-| Home | Player | Queue |
-| :---: | :---: | :---: |
-| <img src="docs/screenshots/home.png" alt="Home screen with mood chips, quick access, For you, and the floating mini player" width="250"> | <img src="docs/screenshots/player.png" alt="Full player with artwork, wave seek bar, and transport controls" width="250"> | <img src="docs/screenshots/queue.png" alt="Up Next with the playing song, reorder and remove controls" width="250"> |
-| **Lyrics** | **Setup** | **Settings** |
-| <img src="docs/screenshots/lyrics.png" alt="Synchronized lyrics with the active karaoke line highlighted" width="250"> | <img src="docs/screenshots/setup.png" alt="First-run device check showing the detected tier and its budgets" width="250"> | <img src="docs/screenshots/settings.png" alt="Settings with the detected device, lite mode, and animation controls" width="250"> |
+## Screenshots
+
+| Home (Beranda) | Player |
+| :---: | :---: |
+| <img src="docs/screenshots/home.webp" alt="Home with mood chips, quick access cards, For you, and the floating mini player" width="320"> | <img src="docs/screenshots/player.webp" alt="Full player with artwork, wave seek bar, and transport controls" width="320"> |
+
+| Queue (Up Next) | Lyrics |
+| :---: | :---: |
+| <img src="docs/screenshots/queue.webp" alt="Up Next with the now-playing song, radio entries, and remove controls" width="320"> | <img src="docs/screenshots/lyrics.webp" alt="Synchronized lyrics with the active karaoke line highlighted" width="320"> |
+
+| Setup | Settings |
+| :---: | :---: |
+| <img src="docs/screenshots/setup.webp" alt="First-run device check showing the detected tier, RAM, and Continue button" width="320"> | <img src="docs/screenshots/settings.webp" alt="Settings with the detected device, lite mode, animations, and storage controls" width="320"> |
 
 ## Why Zyn
 
@@ -44,7 +52,8 @@ Anonymous playback, no ads, no analytics, and personalization that stays on the 
 - **Music from YouTube's catalog.** Home moods, mixes, search, radio, and
   related songs follow the app language and the device region.
 - **Offline, favorites, history, playlists.** Sequential downloads with progress,
-  a 50-song history, local playlists, and a folder you can clear from Settings.
+  a 50-song history, local playlists, and offline songs you can remove at any
+  time.
 - **Two languages and a calm dark theme.** Indonesian by default, full English
   parity, a lavender accent, and cover gradients extracted without Palette or
   blur.
@@ -53,13 +62,25 @@ Anonymous playback, no ads, no analytics, and personalization that stays on the 
   against its SHA-256, package name, version, and signing certificate before the
   Android installer opens. The `fdroid` flavor omits the updater.
 
+## Requirements
+
+| | |
+| --- | --- |
+| Android | 7.0 (API 24) or newer |
+| Memory | Tuned for 2–3 GB; tested on a 1.8 GB phone |
+| Download | About 3.2 MB |
+| Account | None |
+| Network | Needed for streaming and lyrics; downloaded songs play offline |
+| Languages | Indonesian (default) and English |
+
 ## Install
 
 Download the latest APK from
 [GitHub Releases](https://github.com/Yoganataa/zyn-music/releases/latest) and
-open it on the phone. Android 7.0 or newer is required. Installing updates needs
-the usual "install unknown apps" permission; the app only opens the system
-installer after verifying the download.
+open it on the phone. Installing updates needs the usual "install unknown apps"
+permission; the app only opens the system installer after verifying the
+download. If the APK will not install, see
+[Troubleshooting](docs/TROUBLESHOOTING.md).
 
 ## Build
 
@@ -77,18 +98,42 @@ The debug APK is at `app/build/outputs/apk/github/debug/app-github-debug.apk`.
 `keystore.properties` exists. The `fdroid` flavor is built the same way with
 `assembleFdroidDebug`.
 
+Before a pull request, run `./gradlew lintGithubDebug detekt` and
+`bash scripts/audit.sh`. Documentation changes also run
+`bash scripts/check-docs.sh`.
+
 ## Docs
 
-| | |
+### Using Zyn
+
+| Document | What it covers |
 | --- | --- |
-| [Architecture](docs/ARCHITECTURE.md) | State ownership, playback boundaries, no DI |
+| [Usage](docs/USAGE.md) | Install, first run, playback, queue, lyrics, offline, settings, updates |
+| [Troubleshooting](docs/TROUBLESHOOTING.md) | Install, playback, lyrics, download, update, and search problems |
+| [Privacy](PRIVACY.md) | Data stored on the device and network connections |
+| [Credits](CREDITS.md) | Libraries, services, and licenses |
+
+### Building Zyn
+
+| Document | What it covers |
+| --- | --- |
+| [Architecture](docs/ARCHITECTURE.md) | State ownership, playback boundaries, and why there is no DI |
 | [Motion](docs/MOTION.md) | Tokens, surfaces, and the low-end rules |
 | [Performance](docs/PERFORMANCE.md) | Measured jank, cold start, memory |
 | [Testing](docs/TESTING.md) | JVM suites and the device smoke checklist |
 | [Release](docs/RELEASE.md) | Versioning, signing, tags, updater |
+| [Contributing](CONTRIBUTING.md) | Build, style, and pull requests |
+| [Security](SECURITY.md) | Supported versions and vulnerability reporting |
 
 Contributors start with [CONTRIBUTING.md](CONTRIBUTING.md) and `AGENTS.md`.
 Agent procedures live in [`.agents/skills/`](.agents/skills/).
+
+## Support
+
+Questions and ideas go to [GitHub Discussions](https://github.com/Yoganataa/zyn-music/discussions).
+Bugs and feature requests use the issue forms. Report vulnerabilities through
+the private [security advisory](https://github.com/Yoganataa/zyn-music/security/advisories/new),
+never in a public issue. See [SUPPORT.md](SUPPORT.md) for what to include.
 
 ## Credits and license
 
