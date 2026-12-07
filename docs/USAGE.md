@@ -16,8 +16,8 @@ on Indonesian devices, and you can switch at any time in Settings.
    - **Device check.** Zyn reads the hardware once to set the memory budget.
      This step cannot be skipped.
    - **Genres.** Optional. Pick up to three genres and a discovery level.
-   - **Artists.** Optional. Suggestions follow the genres you picked; type a
-     name to add any other artist, or skip.
+   - **Artists.** Optional. Pick up to five. Suggestions follow the genres you
+     picked; type a name to add any other artist, or skip.
 
 Both pickers can be reopened later from Settings.
 

@@ -65,7 +65,8 @@ adb -s <serial> install -r app/build/outputs/apk/github/debug/app-github-debug.a
 
 Checklist:
 
-1. First install: the device step shows the detected tier and cannot be left
+1. First install: the device step shows the detected mode, class, cover
+   quality, and seed count, with details behind a disclosure, and cannot be left
    without Continue; the genre and artist steps can be skipped without blocking
    playback. Reopen both pickers from Settings.
 2. Cold start; Home is never empty and "Pilihan untukmu" is filled.

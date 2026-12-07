@@ -2,6 +2,7 @@
 <resources>
 
     <!-- Header and navigation -->
+    <string name="app_name">Zyn</string>
     <string name="app_header_title">Music</string>
     <string name="search_placeholder">Search songs or artists…</string>
     <string name="tab_home">Home</string>
@@ -210,15 +211,17 @@
     <string name="personal_undo">Undo</string>
 
     <!-- Artist onboarding -->
-    <string name="onboarding_title">Pick your favorite artists</string>
-    <string name="onboarding_subtitle">Zyn uses these picks to start on-device recommendations. You can change them anytime.</string>
-    <string name="onboarding_subtitle_genres">Suggestions below follow the genres you picked. Type a name if the artist you want is missing.</string>
+    <string name="onboarding_title">Who are your favorite artists?</string>
+    <string name="onboarding_subtitle">Pick up to 5 artists. They only seed on-device recommendations—change them anytime.</string>
+    <string name="onboarding_subtitle_genres">Suggestions follow your genres. Type another name if yours is missing.</string>
     <string name="onboarding_search_hint">Search or type an artist…</string>
     <string name="onboarding_add_artist">Add \"%1$s\"</string>
     <string name="onboarding_skip">Skip</string>
     <string name="onboarding_save">Save</string>
     <string name="onboarding_selected">%1$d of %2$d selected</string>
     <string name="onboarding_empty">No artist suggestions yet. Type an artist above.</string>
+    <string name="onboarding_remove_artist">Remove %1$s</string>
+    <string name="onboarding_clear_search">Clear search</string>
 
     <!-- Personalization and appearance settings -->
     <string name="settings_section_appearance">Appearance</string>
@@ -264,6 +267,9 @@
     <string name="discovery_familiar">Familiar</string>
     <string name="discovery_balanced">Balanced</string>
     <string name="discovery_discover">Discover</string>
+    <string name="discovery_familiar_desc">More songs you already know.</string>
+    <string name="discovery_balanced_desc">A mix of familiar and new songs.</string>
+    <string name="discovery_discover_desc">More new songs beyond your usual.</string>
     <string name="settings_artists_title">Favorite artists</string>
     <string name="settings_artists_subtitle">%1$d artists selected</string>
     <string name="settings_artists_empty">No artists selected yet</string>
@@ -281,7 +287,7 @@
     <string name="setup_start">Start</string>
     <string name="setup_artists_loading">Finding artists for your genres…</string>
     <string name="setup_device_title">Zyn is tuned to this device</string>
-    <string name="setup_device_subtitle">Zyn reads the hardware once to choose image quality, motion, and a safe number of recommendation seeds.</string>
+    <string name="setup_device_subtitle">Image quality, motion, and the number of recommendation seeds are tuned to keep Zyn light on this device.</string>
     <string name="setup_device_model">Device</string>
     <string name="setup_device_model_unknown">Android</string>
     <string name="setup_device_tier">Device class</string>
@@ -296,7 +302,13 @@
     <string name="setup_device_cover_value">%1$d px</string>
     <string name="setup_device_seeds">Recommendation seeds</string>
     <string name="setup_device_seeds_value">%1$d songs</string>
-    <string name="setup_device_note">All of this can be changed later in Settings. This step cannot be skipped because it sets the app memory budget.</string>
+    <string name="setup_device_note">Lite mode, motion, and cover quality can be changed in Settings.</string>
+    <string name="setup_device_details">Device details</string>
+    <string name="setup_device_mode_short">Mode</string>
+    <string name="setup_device_class_short">Class</string>
+    <string name="setup_device_cover_short">Cover</string>
+    <string name="setup_device_mode_lite_value">Lite</string>
+    <string name="setup_device_mode_full_value">Full</string>
     <string name="device_tier_low">Low</string>
     <string name="device_tier_mid">Mid</string>
     <string name="device_tier_high">High</string>
@@ -304,8 +316,8 @@
     <string name="device_profile_summary">%1$s · %2$.1f GB RAM · %3$d cores</string>
 
     <!-- Genres -->
-    <string name="onboarding_genre_title">Pick genres you enjoy</string>
-    <string name="onboarding_genre_subtitle">Optional. Genres seed YouTube recommendations; they are not a bundled song list.</string>
+    <string name="onboarding_genre_title">What do you listen to?</string>
+    <string name="onboarding_genre_subtitle">Pick up to 3 genres. Zyn uses them to fill Home, not a bundled song list.</string>
     <string name="onboarding_genre_selected">%1$d of %2$d genres selected</string>
     <string name="genre_pop">Pop</string>
     <string name="genre_pop_indonesia">Indonesian Pop</string>
