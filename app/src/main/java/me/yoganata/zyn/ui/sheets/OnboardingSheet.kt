@@ -73,6 +73,7 @@ import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import me.yoganata.zyn.R
+import me.yoganata.zyn.data.local.CoverQuality
 import me.yoganata.zyn.data.local.DeviceProfile
 import me.yoganata.zyn.data.model.DiscoveryLevel
 import me.yoganata.zyn.data.model.GenreCatalog
@@ -328,6 +329,15 @@ private fun StepProgress(step: Int) {
 }
 
 @Composable
+private fun coverQualityLabel(quality: CoverQuality): String = stringResource(
+    when (quality) {
+        CoverQuality.LOW -> R.string.cover_low
+        CoverQuality.MEDIUM -> R.string.cover_medium
+        CoverQuality.HIGH -> R.string.cover_high
+    }
+)
+
+@Composable
 private fun DeviceStep(
     profile: DeviceProfile,
     modifier: Modifier = Modifier
@@ -380,10 +390,7 @@ private fun DeviceStep(
             DeviceSummaryTile(
                 icon = Icons.Default.Image,
                 label = stringResource(R.string.setup_device_cover_short),
-                value = stringResource(
-                    R.string.setup_device_cover_value,
-                    profile.defaultThumbnailPx
-                ),
+                value = coverQualityLabel(profile.defaultCoverQuality),
                 modifier = Modifier.weight(1f)
             )
             DeviceSummaryTile(
@@ -604,10 +611,7 @@ private fun DeviceDetails(
                 )
                 DeviceDetailRow(
                     label = stringResource(R.string.setup_device_cover),
-                    value = stringResource(
-                        R.string.setup_device_cover_value,
-                        profile.defaultThumbnailPx
-                    )
+                    value = coverQualityLabel(profile.defaultCoverQuality)
                 )
                 DeviceDetailRow(
                     label = stringResource(R.string.setup_device_seeds),

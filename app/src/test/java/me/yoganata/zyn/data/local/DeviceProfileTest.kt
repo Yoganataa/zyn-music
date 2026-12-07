@@ -42,8 +42,6 @@ class DeviceProfileTest {
         assertEquals(4, flagship.personalSeedLimit)
         assertEquals(CoverQuality.MEDIUM, low.defaultCoverQuality)
         assertEquals(CoverQuality.HIGH, high.defaultCoverQuality)
-        assertEquals(CoverQuality.LOW.maxDecodePx, low.defaultThumbnailPx)
-        assertEquals(CoverQuality.HIGH.maxDecodePx, high.defaultThumbnailPx)
         assertTrue(flagship.imageMemoryCacheBytes > high.imageMemoryCacheBytes)
         assertTrue(high.navShadowDp > mid.navShadowDp)
     }

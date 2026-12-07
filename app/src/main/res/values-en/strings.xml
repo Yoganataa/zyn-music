@@ -295,11 +295,10 @@
     <string name="setup_device_ram_value">%1$.1f GB</string>
     <string name="setup_device_cores">CPU cores</string>
     <string name="setup_device_cores_value">%1$d cores</string>
-    <string name="setup_device_mode">Display</string>
+    <string name="setup_device_mode">Mode</string>
     <string name="setup_device_mode_lite">Lite</string>
     <string name="setup_device_mode_full">Full</string>
     <string name="setup_device_cover">Cover quality</string>
-    <string name="setup_device_cover_value">%1$d px</string>
     <string name="setup_device_seeds">Recommendation seeds</string>
     <string name="setup_device_seeds_value">%1$d songs</string>
     <string name="setup_device_note">Lite mode, motion, and cover quality can be changed in Settings.</string>

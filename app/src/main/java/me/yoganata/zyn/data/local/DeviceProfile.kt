@@ -46,14 +46,6 @@ data class DeviceProfile(
             DeviceTier.HIGH, DeviceTier.FLAGSHIP -> CoverQuality.HIGH
         }
 
-    /** Thumbnail cap the first run will actually use after the lite mode cap. */
-    val defaultThumbnailPx: Int
-        get() = if (liteByDefault) {
-            minOf(defaultCoverQuality.maxDecodePx, CoverQuality.LOW.maxDecodePx)
-        } else {
-            defaultCoverQuality.maxDecodePx
-        }
-
     /** Coil memory cache budget for this tier. */
     val imageMemoryCacheBytes: Long
         get() = when (tier) {

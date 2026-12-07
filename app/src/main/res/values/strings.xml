@@ -295,11 +295,10 @@
     <string name="setup_device_ram_value">%1$.1f GB</string>
     <string name="setup_device_cores">Inti CPU</string>
     <string name="setup_device_cores_value">%1$d inti</string>
-    <string name="setup_device_mode">Tampilan</string>
+    <string name="setup_device_mode">Mode</string>
     <string name="setup_device_mode_lite">Ringan (Lite)</string>
     <string name="setup_device_mode_full">Penuh</string>
     <string name="setup_device_cover">Kualitas sampul</string>
-    <string name="setup_device_cover_value">%1$d px</string>
     <string name="setup_device_seeds">Sumber rekomendasi</string>
     <string name="setup_device_seeds_value">%1$d lagu</string>
     <string name="setup_device_note">Mode ringan, animasi, dan kualitas sampul bisa diubah di Pengaturan.</string>
