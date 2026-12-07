@@ -1,5 +1,6 @@
 package me.yoganata.zyn.data.remote
 
+import me.yoganata.zyn.data.model.ArtistSuggestion
 import me.yoganata.zyn.data.model.HomeChip
 import me.yoganata.zyn.data.model.Song
 import me.yoganata.zyn.util.Formatters
@@ -44,6 +45,49 @@ object InnerTubeParser {
             }
         }
         return out
+    }
+
+    /**
+     * Walks an artist-filtered `search` response to extract a [ArtistSuggestion]
+     * list. Each row carries the artist's name and square profile image.
+     */
+    fun parseArtistsFromJsonTree(
+        node: Any?,
+        out: MutableList<ArtistSuggestion> = mutableListOf()
+    ): List<ArtistSuggestion> {
+        when (node) {
+            is JSONObject -> {
+                if (node.has("musicResponsiveListItemRenderer")) {
+                    parseArtistItem(node.getJSONObject("musicResponsiveListItemRenderer"))
+                        ?.let { out.add(it) }
+                } else {
+                    val keys = node.keys()
+                    while (keys.hasNext()) {
+                        parseArtistsFromJsonTree(node.opt(keys.next()), out)
+                    }
+                }
+            }
+            is JSONArray -> {
+                for (i in 0 until node.length()) {
+                    parseArtistsFromJsonTree(node.opt(i), out)
+                }
+            }
+        }
+        return out
+    }
+
+    private fun parseArtistItem(item: JSONObject): ArtistSuggestion? {
+        val flexCols = item.optJSONArray("flexColumns") ?: return null
+        val name = extractRunsText(flexCols.optJSONObject(0))?.trim().orEmpty()
+        if (name.isEmpty()) return null
+        val thumbs = item.optJSONObject("thumbnail")
+            ?.optJSONObject("musicThumbnailRenderer")
+            ?.optJSONObject("thumbnail")
+            ?.optJSONArray("thumbnails")
+        return ArtistSuggestion(
+            name = name,
+            imageUrl = pickThumbnailUrl(thumbs)
+        )
     }
 
     /**

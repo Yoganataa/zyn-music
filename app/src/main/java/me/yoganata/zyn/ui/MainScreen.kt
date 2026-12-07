@@ -99,6 +99,7 @@ import kotlinx.coroutines.delay
 import me.yoganata.zyn.BuildConfig
 import me.yoganata.zyn.R
 import me.yoganata.zyn.data.local.HiddenRecommendationType
+import me.yoganata.zyn.data.model.ArtistSuggestion
 import me.yoganata.zyn.data.model.Song
 import me.yoganata.zyn.ui.components.SongSubtitleText
 import me.yoganata.zyn.ui.components.SongThumbnail
@@ -964,11 +965,12 @@ private fun artistSuggestions(
     homeSongs: List<Song>,
     history: List<Song>,
     favorites: List<Song>
-): List<String> {
+): List<ArtistSuggestion> {
     val fromData = (favorites + history + homeSongs)
         .map { it.artist.trim() }
         .filter { it.isNotEmpty() }
     return fromData
         .distinctBy { it.lowercase() }
         .take(32)
+        .map { ArtistSuggestion(it) }
 }

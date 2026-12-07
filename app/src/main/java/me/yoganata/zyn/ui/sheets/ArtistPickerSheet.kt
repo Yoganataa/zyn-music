@@ -51,12 +51,15 @@ import androidx.compose.runtime.snapshots.SnapshotStateList
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
+import androidx.compose.ui.layout.ContentScale
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
+import coil3.compose.AsyncImage
 import me.yoganata.zyn.R
+import me.yoganata.zyn.data.model.ArtistSuggestion
 
 internal const val MAX_ARTISTS = 5
 
@@ -68,7 +71,7 @@ internal const val MAX_ARTISTS = 5
 @Composable
 fun ArtistPickerSheet(
     initialArtists: List<String>,
-    suggestions: List<String>,
+    suggestions: List<ArtistSuggestion>,
     hasGenres: Boolean,
     isLoading: Boolean,
     onDismiss: () -> Unit,
@@ -174,7 +177,7 @@ fun ArtistPickerSheet(
 @Composable
 internal fun ArtistSelector(
     selected: SnapshotStateList<String>,
-    suggestions: List<String>,
+    suggestions: List<ArtistSuggestion>,
     isLoading: Boolean = false,
     modifier: Modifier = Modifier
 ) {
@@ -185,17 +188,22 @@ internal fun ArtistSelector(
         if (trimmedQuery.isEmpty()) {
             suggestions
         } else {
-            suggestions.filter { it.contains(trimmedQuery, ignoreCase = true) }
+            suggestions.filter { it.name.contains(trimmedQuery, ignoreCase = true) }
         }
     }
     val canAddTyped = trimmedQuery.isNotEmpty() &&
         selected.size < MAX_ARTISTS &&
         selected.none { it.equals(trimmedQuery, ignoreCase = true) } &&
-        suggestions.none { it.equals(trimmedQuery, ignoreCase = true) }
-    val selectedExtras = selected.filter { name ->
-        filtered.none { it.equals(name, ignoreCase = true) } &&
-            (trimmedQuery.isEmpty() || name.contains(trimmedQuery, ignoreCase = true))
-    }
+        suggestions.none { it.name.equals(trimmedQuery, ignoreCase = true) }
+    val selectedExtras = selected
+        .filter { name ->
+            filtered.none { it.name.equals(name, ignoreCase = true) } &&
+                (trimmedQuery.isEmpty() || name.contains(trimmedQuery, ignoreCase = true))
+        }
+        .map { name ->
+            suggestions.firstOrNull { it.name.equals(name, ignoreCase = true) }
+                ?: ArtistSuggestion(name)
+        }
 
     fun toggleArtist(name: String) {
         val existing = selected.firstOrNull { it.equals(name, ignoreCase = true) }
@@ -246,6 +254,7 @@ internal fun ArtistSelector(
                 item(key = "add_typed") {
                     ArtistChoiceRow(
                         name = trimmedQuery,
+                        imageUrl = "",
                         selected = false,
                         leadingAdd = true,
                         onClick = {
@@ -257,18 +266,23 @@ internal fun ArtistSelector(
                     )
                 }
             }
-            items(items = selectedExtras, key = { "selected_${it.lowercase()}" }) { artist ->
+            items(
+                items = selectedExtras,
+                key = { "selected_${it.name.lowercase()}" }
+            ) { artist ->
                 ArtistChoiceRow(
-                    name = artist,
+                    name = artist.name,
+                    imageUrl = artist.imageUrl,
                     selected = true,
-                    onClick = { toggleArtist(artist) }
+                    onClick = { toggleArtist(artist.name) }
                 )
             }
-            items(items = filtered, key = { it.lowercase() }) { artist ->
+            items(items = filtered, key = { it.name.lowercase() }) { artist ->
                 ArtistChoiceRow(
-                    name = artist,
-                    selected = selected.any { it.equals(artist, ignoreCase = true) },
-                    onClick = { toggleArtist(artist) }
+                    name = artist.name,
+                    imageUrl = artist.imageUrl,
+                    selected = selected.any { it.equals(artist.name, ignoreCase = true) },
+                    onClick = { toggleArtist(artist.name) }
                 )
             }
             if (filtered.isEmpty() && !canAddTyped && !isLoading) {
@@ -387,6 +401,7 @@ private fun SelectedArtistChip(
 @Composable
 private fun ArtistChoiceRow(
     name: String,
+    imageUrl: String,
     selected: Boolean,
     leadingAdd: Boolean = false,
     onClick: () -> Unit
@@ -447,6 +462,14 @@ private fun ArtistChoiceRow(
                         MaterialTheme.colorScheme.primary
                     }
                 )
+                if (imageUrl.isNotBlank()) {
+                    AsyncImage(
+                        model = imageUrl,
+                        contentDescription = null,
+                        contentScale = ContentScale.Crop,
+                        modifier = Modifier.fillMaxSize()
+                    )
+                }
             }
         }
         Spacer(Modifier.width(12.dp))

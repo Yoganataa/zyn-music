@@ -75,6 +75,7 @@ import androidx.compose.ui.unit.dp
 import me.yoganata.zyn.R
 import me.yoganata.zyn.data.local.CoverQuality
 import me.yoganata.zyn.data.local.DeviceProfile
+import me.yoganata.zyn.data.model.ArtistSuggestion
 import me.yoganata.zyn.data.model.DiscoveryLevel
 import me.yoganata.zyn.data.model.GenreCatalog
 import me.yoganata.zyn.ui.components.FilterPill
@@ -97,8 +98,8 @@ fun OnboardingSheet(
     initialArtists: List<String>,
     initialGenres: List<String>,
     initialDiscovery: DiscoveryLevel,
-    suggestions: List<String>,
-    genreSuggestions: List<String>,
+    suggestions: List<ArtistSuggestion>,
+    genreSuggestions: List<ArtistSuggestion>,
     isLoadingGenreSuggestions: Boolean,
     onRequestArtistSuggestions: (genres: List<String>) -> Unit,
     onFinish: (artists: List<String>, genres: List<String>, discovery: DiscoveryLevel) -> Unit
@@ -772,7 +773,7 @@ private fun DiscoveryPill(
 @Composable
 private fun ArtistStep(
     selected: androidx.compose.runtime.snapshots.SnapshotStateList<String>,
-    suggestions: List<String>,
+    suggestions: List<ArtistSuggestion>,
     hasGenres: Boolean,
     isLoading: Boolean,
     modifier: Modifier = Modifier

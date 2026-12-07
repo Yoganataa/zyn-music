@@ -2,6 +2,7 @@ package me.yoganata.zyn.data.remote
 
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.withContext
+import me.yoganata.zyn.data.model.ArtistSuggestion
 import me.yoganata.zyn.data.model.HomeChip
 import me.yoganata.zyn.data.model.Lyrics
 import me.yoganata.zyn.data.model.Song
@@ -125,10 +126,26 @@ class InnerTubeClient(
         val body = JSONObject().apply {
             put("context", webRemixContext())
             put("query", query)
-            put("params", "EgWKAQIIAWoKEAMQBBAJEAoQBQ%3D%3D")
+            put("params", SONG_FILTER_PARAMS)
         }
-        val responseJson = postInnerTube("https://music.youtube.com/youtubei/v1/search?prettyPrint=false", body)
+        val responseJson = postInnerTube(SEARCH_URL, body)
         InnerTubeParser.parseSongsFromJsonTree(responseJson).distinctBy { it.videoId }
+    }
+
+    /**
+     * Searches YouTube Music for artists matching [query], returning names and
+     * square profile images for the setup and Settings pickers.
+     */
+    suspend fun searchArtists(query: String): List<ArtistSuggestion> = withContext(Dispatchers.IO) {
+        if (query.isBlank()) return@withContext emptyList()
+        val body = JSONObject().apply {
+            put("context", webRemixContext())
+            put("query", query)
+            put("params", ARTIST_FILTER_PARAMS)
+        }
+        val responseJson = postInnerTube(SEARCH_URL, body)
+        InnerTubeParser.parseArtistsFromJsonTree(responseJson)
+            .distinctBy { it.name.lowercase() }
     }
 
     /**
@@ -268,6 +285,10 @@ class InnerTubeClient(
     companion object {
         private const val HOME_BROWSE_URL =
             "https://music.youtube.com/youtubei/v1/browse?prettyPrint=false"
+        private const val SEARCH_URL =
+            "https://music.youtube.com/youtubei/v1/search?prettyPrint=false"
+        private const val SONG_FILTER_PARAMS = "EgWKAQIIAWoKEAMQBBAJEAoQBQ%3D%3D"
+        private const val ARTIST_FILTER_PARAMS = "EgWKAQIgAWoKEAMQBBAJEAoQBQ%3D%3D"
         private const val DEFAULT_USER_AGENT =
             "Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 Chrome/128.0.0.0 Safari/537.36"
         private const val VISIONOS_USER_AGENT =

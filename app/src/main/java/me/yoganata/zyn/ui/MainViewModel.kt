@@ -37,6 +37,7 @@ import me.yoganata.zyn.data.local.toFavoriteEntity
 import me.yoganata.zyn.data.local.toPlayStat
 import me.yoganata.zyn.data.local.toPlaylistSongEntity
 import me.yoganata.zyn.data.local.toSong
+import me.yoganata.zyn.data.model.ArtistSuggestion
 import me.yoganata.zyn.data.model.ArtistSuggestions
 import me.yoganata.zyn.data.model.DiscoveryLevel
 import me.yoganata.zyn.data.model.GenreCatalog
@@ -176,8 +177,9 @@ class MainViewModel(application: Application) : AndroidViewModel(application) {
     private val _showOnboarding = MutableStateFlow(!prefs.onboardingDone)
     val showOnboarding: StateFlow<Boolean> = _showOnboarding.asStateFlow()
 
-    private val _genreArtistSuggestions = MutableStateFlow<List<String>>(emptyList())
-    val genreArtistSuggestions: StateFlow<List<String>> = _genreArtistSuggestions.asStateFlow()
+    private val _genreArtistSuggestions = MutableStateFlow<List<ArtistSuggestion>>(emptyList())
+    val genreArtistSuggestions: StateFlow<List<ArtistSuggestion>> =
+        _genreArtistSuggestions.asStateFlow()
 
     private val _isLoadingGenreArtists = MutableStateFlow(false)
     val isLoadingGenreArtists: StateFlow<Boolean> = _isLoadingGenreArtists.asStateFlow()
@@ -649,9 +651,8 @@ class MainViewModel(application: Application) : AndroidViewModel(application) {
 
     /**
      * Returns the cached search hits for [genreId], or searches once and keeps
-     * the first [GENRE_SEED_CANDIDATES] results. Setup artist suggestions and
-     * recommendation seeds share this cache, so finishing setup does not
-     * repeat the same genre requests.
+     * the first [GENRE_SEED_CANDIDATES] results. The cache lets the seed
+     * resolver reuse a genre search instead of repeating it.
      */
     private suspend fun genreCandidates(genreId: String, language: String): List<Song> {
         val key = "$genreId|$language"
@@ -794,8 +795,9 @@ class MainViewModel(application: Application) : AndroidViewModel(application) {
     }
 
     /**
-     * Fills the artist picker from the selected genres. Uses the same genre
-     * search cache as the recommendation seeds; the list is never hardcoded.
+     * Fills the artist picker with the artists matching the selected genres.
+     * Uses YouTube Music's artist search so each row can show a profile image;
+     * the list is never hardcoded.
      */
     fun suggestArtists(genres: List<String>) {
         genreArtistSuggestionsJob?.cancel()
@@ -809,10 +811,22 @@ class MainViewModel(application: Application) : AndroidViewModel(application) {
         genreArtistSuggestionsJob = viewModelScope.launch {
             try {
                 val language = prefs.appLanguage.code
-                val genreSongs = ids.map { genreCandidates(it, language) }
+                val genreArtists = ids.map { id ->
+                    if (!app.hasNetwork()) return@map emptyList<ArtistSuggestion>()
+                    val query = GenreCatalog.byId(id)?.query(language)
+                        ?: return@map emptyList()
+                    try {
+                        innerTube.searchArtists(query)
+                    } catch (e: CancellationException) {
+                        throw e
+                    } catch (e: Exception) {
+                        Log.d("Zyn", "Genre artist search failed: $id", e)
+                        emptyList()
+                    }
+                }
                 ensureActive()
-                _genreArtistSuggestions.value = ArtistSuggestions.fromGenreSongs(
-                    genreSongs = genreSongs,
+                _genreArtistSuggestions.value = ArtistSuggestions.fromGenreArtists(
+                    genreArtists = genreArtists,
                     perGenre = ARTISTS_PER_GENRE,
                     limit = ARTIST_SUGGESTION_LIMIT
                 )
@@ -1463,8 +1477,8 @@ class MainViewModel(application: Application) : AndroidViewModel(application) {
         const val GENRE_CACHE_TTL_MS = 6L * 60L * 60L * 1000L
 
         /** Artists taken from each selected genre for the setup artist list. */
-        const val ARTISTS_PER_GENRE = 4
-        const val ARTIST_SUGGESTION_LIMIT = 12
+        const val ARTISTS_PER_GENRE = 8
+        const val ARTIST_SUGGESTION_LIMIT = 20
 
         /** Favorite artist limit from setup. */
         const val MAX_FAVORITE_ARTISTS = 5

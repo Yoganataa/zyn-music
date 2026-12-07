@@ -92,9 +92,10 @@ the handoff. Do not move playback into the ViewModel or the UI.
   never choose seeds.
 - `GenreCatalog` maps 13 stable ids to localized search queries; it contains no
   artists or songs. At most three genres are used, and each resolves to a
-  YouTube search hit with a distinct artist. The same search hits fill the setup
-  and Settings artist suggestions, so the picker follows the selected genres;
-  feed/history/favorites are used only when no genre is selected.
+  YouTube search hit with a distinct artist. The setup and Settings artist
+  pickers use a separate artist search for the same genres, so each row can show
+  the artist's profile image; feed/history/favorites are used only when no genre
+  is selected.
 
 ## Device budgets
 
