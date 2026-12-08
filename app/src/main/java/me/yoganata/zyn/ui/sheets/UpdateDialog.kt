@@ -1,10 +1,13 @@
 package me.yoganata.zyn.ui.sheets
 
+import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.heightIn
+import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material3.AlertDialog
@@ -13,11 +16,13 @@ import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.remember
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.unit.dp
 import me.yoganata.zyn.BuildConfig
 import me.yoganata.zyn.R
+import me.yoganata.zyn.data.update.parseReleaseNotes
 import me.yoganata.zyn.ui.UpdateUiState
 import kotlin.math.roundToInt
 
@@ -120,6 +125,7 @@ fun UpdateDialog(
 
 @Composable
 private fun UpdateAvailableText(state: UpdateUiState.Available) {
+    val noteLines = remember(state.info.notes) { parseReleaseNotes(state.info.notes) }
     Column {
         Text(
             stringResource(
@@ -128,7 +134,7 @@ private fun UpdateAvailableText(state: UpdateUiState.Available) {
                 BuildConfig.VERSION_NAME
             )
         )
-        if (state.info.notes.isNotBlank()) {
+        if (noteLines.isNotEmpty()) {
             Spacer(Modifier.height(12.dp))
             Text(
                 text = stringResource(R.string.update_notes_title),
@@ -136,13 +142,38 @@ private fun UpdateAvailableText(state: UpdateUiState.Available) {
                 color = MaterialTheme.colorScheme.primary
             )
             Spacer(Modifier.height(4.dp))
-            Text(
-                text = state.info.notes,
-                style = MaterialTheme.typography.bodySmall,
+            Column(
                 modifier = Modifier
                     .heightIn(max = 200.dp)
-                    .verticalScroll(rememberScrollState())
-            )
+                    .verticalScroll(rememberScrollState()),
+                verticalArrangement = Arrangement.spacedBy(4.dp)
+            ) {
+                noteLines.forEach { line ->
+                    when {
+                        line.heading -> Text(
+                            text = line.text,
+                            style = MaterialTheme.typography.titleSmall,
+                            color = MaterialTheme.colorScheme.primary
+                        )
+                        line.bullet -> Row {
+                            Text(
+                                text = "\u2022",
+                                style = MaterialTheme.typography.bodySmall,
+                                color = MaterialTheme.colorScheme.onSurfaceVariant
+                            )
+                            Spacer(Modifier.width(6.dp))
+                            Text(
+                                text = line.text,
+                                style = MaterialTheme.typography.bodySmall
+                            )
+                        }
+                        else -> Text(
+                            text = line.text,
+                            style = MaterialTheme.typography.bodySmall
+                        )
+                    }
+                }
+            }
         }
     }
 }
