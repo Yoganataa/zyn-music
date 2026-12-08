@@ -16,6 +16,7 @@ import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.FlowRow
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxHeight
@@ -676,7 +677,12 @@ private fun GenreStep(
                 selected = selected,
                 scrollState = genreScroll,
                 modifier = Modifier.fillMaxSize()
-            )
+            ) {
+                DiscoveryCard(
+                    discovery = discovery,
+                    onDiscoveryChange = onDiscoveryChange
+                )
+            }
             if (genreScroll.canScrollForward) {
                 Box(
                     modifier = Modifier
@@ -694,11 +700,6 @@ private fun GenreStep(
                 )
             }
         }
-        Spacer(Modifier.height(12.dp))
-        DiscoveryCard(
-            discovery = discovery,
-            onDiscoveryChange = onDiscoveryChange
-        )
     }
 }
 
@@ -725,24 +726,24 @@ private fun DiscoveryCard(
             modifier = Modifier.padding(top = 2.dp)
         )
         Spacer(Modifier.height(12.dp))
-        Row(horizontalArrangement = Arrangement.spacedBy(6.dp)) {
+        FlowRow(
+            horizontalArrangement = Arrangement.spacedBy(6.dp),
+            verticalArrangement = Arrangement.spacedBy(6.dp)
+        ) {
             DiscoveryPill(
                 label = stringResource(R.string.discovery_familiar),
                 selected = discovery == DiscoveryLevel.FAMILIAR,
-                onClick = { onDiscoveryChange(DiscoveryLevel.FAMILIAR) },
-                modifier = Modifier.weight(1f)
+                onClick = { onDiscoveryChange(DiscoveryLevel.FAMILIAR) }
             )
             DiscoveryPill(
                 label = stringResource(R.string.discovery_balanced),
                 selected = discovery == DiscoveryLevel.BALANCED,
-                onClick = { onDiscoveryChange(DiscoveryLevel.BALANCED) },
-                modifier = Modifier.weight(1f)
+                onClick = { onDiscoveryChange(DiscoveryLevel.BALANCED) }
             )
             DiscoveryPill(
                 label = stringResource(R.string.discovery_discover),
                 selected = discovery == DiscoveryLevel.DISCOVER,
-                onClick = { onDiscoveryChange(DiscoveryLevel.DISCOVER) },
-                modifier = Modifier.weight(1f)
+                onClick = { onDiscoveryChange(DiscoveryLevel.DISCOVER) }
             )
         }
         Spacer(Modifier.height(10.dp))

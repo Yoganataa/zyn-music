@@ -60,6 +60,7 @@ import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
+import androidx.compose.ui.unit.sp
 import kotlinx.coroutines.launch
 import me.yoganata.zyn.R
 import me.yoganata.zyn.data.model.HomeChip
@@ -630,7 +631,7 @@ private fun QuickAccessCard(
     ) {
         Box(
             modifier = Modifier
-                .size(56.dp)
+                .size(40.dp)
                 .background(Brush.linearGradient(item.colors)),
             contentAlignment = Alignment.Center
         ) {
@@ -638,18 +639,19 @@ private fun QuickAccessCard(
                 imageVector = item.icon,
                 contentDescription = null,
                 tint = MaterialTheme.colorScheme.primary,
-                modifier = Modifier.size(22.dp)
+                modifier = Modifier.size(18.dp)
             )
         }
         Text(
             text = item.title,
             style = MaterialTheme.typography.labelMedium,
             fontWeight = FontWeight.Bold,
+            letterSpacing = 0.sp,
             maxLines = 2,
             overflow = TextOverflow.Ellipsis,
             modifier = Modifier
                 .weight(1f)
-                .padding(horizontal = 10.dp)
+                .padding(start = 8.dp, end = 4.dp)
         )
     }
 }

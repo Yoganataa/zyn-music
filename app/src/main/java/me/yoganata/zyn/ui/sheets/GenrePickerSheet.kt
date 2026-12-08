@@ -5,6 +5,7 @@ import androidx.compose.foundation.ScrollState
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
 import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.BoxWithConstraints
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
@@ -37,6 +38,7 @@ import androidx.compose.runtime.snapshots.SnapshotStateList
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
+import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.text.font.FontWeight
@@ -133,7 +135,8 @@ fun GenrePickerSheet(
 internal fun GenreSelector(
     selected: SnapshotStateList<String>,
     scrollState: ScrollState,
-    modifier: Modifier = Modifier
+    modifier: Modifier = Modifier,
+    footer: (@Composable () -> Unit)? = null
 ) {
     fun toggle(id: String) {
         if (id in selected) {
@@ -168,26 +171,40 @@ internal fun GenreSelector(
             modifier = Modifier.padding(top = 10.dp, bottom = 12.dp)
         )
 
-        Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
-            GenreCatalog.all.chunked(2).forEach { rowGenres ->
-                Row(
-                    modifier = Modifier.fillMaxWidth(),
-                    horizontalArrangement = Arrangement.spacedBy(8.dp)
-                ) {
-                    rowGenres.forEach { genre ->
-                        GenreCard(
-                            label = genreLabel(genre),
-                            selected = genre.id in selected,
-                            onClick = { toggle(genre.id) },
-                            modifier = Modifier.weight(1f)
-                        )
+        BoxWithConstraints(modifier = Modifier.fillMaxWidth()) {
+            // "Pop Indonesia" needs about 115 dp at font scale 1, so keep two
+            // columns only while each one still has that width at the current
+            // scale; the largest scale on a narrow phone gets one column.
+            val minColumn = 115.dp * LocalDensity.current.fontScale
+            val columns = if (maxWidth < minColumn * 2 + 8.dp) 1 else 2
+            Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
+                GenreCatalog.all.chunked(columns).forEach { rowGenres ->
+                    Row(
+                        modifier = Modifier.fillMaxWidth(),
+                        horizontalArrangement = Arrangement.spacedBy(8.dp)
+                    ) {
+                        rowGenres.forEach { genre ->
+                            GenreCard(
+                                label = genreLabel(genre),
+                                selected = genre.id in selected,
+                                onClick = { toggle(genre.id) },
+                                modifier = Modifier.weight(1f)
+                            )
+                        }
+                        repeat(columns - rowGenres.size) {
+                            Spacer(Modifier.weight(1f))
+                        }
                     }
-                    if (rowGenres.size == 1) Spacer(Modifier.weight(1f))
                 }
             }
         }
 
         Spacer(Modifier.height(12.dp))
+
+        if (footer != null) {
+            footer()
+            Spacer(Modifier.height(12.dp))
+        }
     }
 }
 

@@ -13,6 +13,8 @@ import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.ColumnScope
+import androidx.compose.foundation.layout.FlowRow
+import androidx.compose.foundation.layout.FlowRowScope
 import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
@@ -196,7 +198,6 @@ fun SettingsScreen(
                             label = stringResource(R.string.transition_gapless),
                             selected = state.transitionMode == TransitionMode.GAPLESS,
                             onClick = { onSelectTransition(TransitionMode.GAPLESS) },
-                            modifier = Modifier.weight(1f)
                         )
                         OptionPill(
                             label = stringResource(R.string.transition_crossfade),
@@ -210,19 +211,16 @@ fun SettingsScreen(
                                     onSelectTransition(TransitionMode.CROSSFADE)
                                 }
                             },
-                            modifier = Modifier.weight(1f)
                         )
                         OptionPill(
                             label = stringResource(R.string.transition_fade),
                             selected = state.transitionMode == TransitionMode.FADE,
                             onClick = { onSelectTransition(TransitionMode.FADE) },
-                            modifier = Modifier.weight(1f)
                         )
                         OptionPill(
                             label = stringResource(R.string.transition_direct),
                             selected = state.transitionMode == TransitionMode.DIRECT,
                             onClick = { onSelectTransition(TransitionMode.DIRECT) },
-                            modifier = Modifier.weight(1f)
                         )
                     }
                     SegmentRow(
@@ -234,19 +232,16 @@ fun SettingsScreen(
                             label = stringResource(R.string.quality_low_short),
                             selected = state.audioQuality == AudioQuality.LOW,
                             onClick = { onSelectQuality(AudioQuality.LOW) },
-                            modifier = Modifier.weight(1f)
                         )
                         OptionPill(
                             label = stringResource(R.string.quality_normal_short),
                             selected = state.audioQuality == AudioQuality.NORMAL,
                             onClick = { onSelectQuality(AudioQuality.NORMAL) },
-                            modifier = Modifier.weight(1f)
                         )
                         OptionPill(
                             label = stringResource(R.string.quality_high_short),
                             selected = state.audioQuality == AudioQuality.HIGH,
                             onClick = { onSelectQuality(AudioQuality.HIGH) },
-                            modifier = Modifier.weight(1f)
                         )
                     }
                     SwitchRow(
@@ -303,19 +298,16 @@ fun SettingsScreen(
                             label = stringResource(R.string.cover_low),
                             selected = state.coverQuality == CoverQuality.LOW,
                             onClick = { onSelectCoverQuality(CoverQuality.LOW) },
-                            modifier = Modifier.weight(1f)
                         )
                         OptionPill(
                             label = stringResource(R.string.cover_medium),
                             selected = state.coverQuality == CoverQuality.MEDIUM,
                             onClick = { onSelectCoverQuality(CoverQuality.MEDIUM) },
-                            modifier = Modifier.weight(1f)
                         )
                         OptionPill(
                             label = stringResource(R.string.cover_high),
                             selected = state.coverQuality == CoverQuality.HIGH,
                             onClick = { onSelectCoverQuality(CoverQuality.HIGH) },
-                            modifier = Modifier.weight(1f)
                         )
                     }
                     SegmentRow(
@@ -327,13 +319,11 @@ fun SettingsScreen(
                             label = stringResource(R.string.language_indonesian),
                             selected = state.appLanguage == AppLanguage.INDONESIAN,
                             onClick = { onSelectLanguage(AppLanguage.INDONESIAN) },
-                            modifier = Modifier.weight(1f)
                         )
                         OptionPill(
                             label = stringResource(R.string.language_english),
                             selected = state.appLanguage == AppLanguage.ENGLISH,
                             onClick = { onSelectLanguage(AppLanguage.ENGLISH) },
-                            modifier = Modifier.weight(1f)
                         )
                     }
                 }
@@ -409,21 +399,18 @@ fun SettingsScreen(
                             selected = state.discoveryLevel == DiscoveryLevel.FAMILIAR,
                             enabled = state.personalizationEnabled,
                             onClick = { onSelectDiscovery(DiscoveryLevel.FAMILIAR) },
-                            modifier = Modifier.weight(1f)
                         )
                         OptionPill(
                             label = stringResource(R.string.discovery_balanced),
                             selected = state.discoveryLevel == DiscoveryLevel.BALANCED,
                             enabled = state.personalizationEnabled,
                             onClick = { onSelectDiscovery(DiscoveryLevel.BALANCED) },
-                            modifier = Modifier.weight(1f)
                         )
                         OptionPill(
                             label = stringResource(R.string.discovery_discover),
                             selected = state.discoveryLevel == DiscoveryLevel.DISCOVER,
                             enabled = state.personalizationEnabled,
                             onClick = { onSelectDiscovery(DiscoveryLevel.DISCOVER) },
-                            modifier = Modifier.weight(1f)
                         )
                     }
                     ActionRow(
@@ -679,7 +666,7 @@ private fun SegmentRow(
     subtitle: String,
     enabled: Boolean = true,
     warning: String? = null,
-    content: @Composable androidx.compose.foundation.layout.RowScope.() -> Unit
+    content: @Composable FlowRowScope.() -> Unit
 ) {
     Column(
         modifier = Modifier
@@ -705,9 +692,10 @@ private fun SegmentRow(
             }
         }
         Spacer(Modifier.height(10.dp))
-        Row(
+        FlowRow(
             modifier = Modifier.fillMaxWidth(),
             horizontalArrangement = Arrangement.spacedBy(6.dp),
+            verticalArrangement = Arrangement.spacedBy(6.dp),
             content = content
         )
         if (warning != null) {
@@ -969,7 +957,7 @@ private fun OptionPill(
                 }
             )
             .clickable(enabled = enabled, onClick = onClick)
-            .padding(vertical = 10.dp, horizontal = 4.dp)
+            .padding(vertical = 10.dp, horizontal = 12.dp)
     )
 }
 

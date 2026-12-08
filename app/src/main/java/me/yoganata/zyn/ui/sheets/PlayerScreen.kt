@@ -11,7 +11,6 @@ import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
-import androidx.compose.foundation.layout.BoxWithConstraints
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
@@ -65,12 +64,16 @@ import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
+import androidx.compose.ui.draw.clipToBounds
 import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.layout.onSizeChanged
+import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.Dp
+import androidx.compose.ui.unit.IntSize
 import androidx.compose.ui.unit.dp
 import me.yoganata.zyn.R
 import me.yoganata.zyn.data.local.CoverQuality
@@ -159,16 +162,11 @@ fun PlayerScreen(
         }
     }
 
-    BoxWithConstraints(
+    Box(
         modifier = Modifier
             .fillMaxSize()
             .background(Brush.verticalGradient(gradient))
     ) {
-        val artworkSize = minOf(
-            maxWidth - 48.dp,
-            maxHeight - 400.dp
-        ).coerceIn(180.dp, 340.dp)
-
         Box(modifier = Modifier.fillMaxSize()) {
             Column(
                 modifier = Modifier
@@ -187,10 +185,18 @@ fun PlayerScreen(
                     onClose = onClose
                 )
 
+                var panelSize by remember { mutableStateOf(IntSize.Zero) }
+                val density = LocalDensity.current
+                val artworkSize = with(density) {
+                    minOf(panelSize.width, panelSize.height).toDp()
+                }.coerceAtMost(340.dp)
+
                 Box(
                     modifier = Modifier
                         .fillMaxWidth()
-                        .weight(1f),
+                        .weight(1f)
+                        .clipToBounds()
+                        .onSizeChanged { panelSize = it },
                     contentAlignment = Alignment.Center
                 ) {
                     AnimatedContent(
@@ -222,12 +228,22 @@ fun PlayerScreen(
                                 },
                                 label = "player-cover"
                             ) { coverUrl ->
-                                SongThumbnail(
-                                    url = coverUrl,
-                                    size = artworkSize,
-                                    decodeSizePx = coverQualityPx(state.coverQuality),
-                                    cornerRadius = 28.dp
-                                )
+                                // The panel enforces tight constraints, which
+                                // would stretch the cover to its full width.
+                                // Loosen the minimums so the square artwork
+                                // keeps its own size and stays centered.
+                                Box(
+                                    modifier = Modifier.fillMaxSize(),
+                                    contentAlignment = Alignment.Center,
+                                    propagateMinConstraints = false
+                                ) {
+                                    SongThumbnail(
+                                        url = coverUrl,
+                                        size = artworkSize,
+                                        decodeSizePx = coverQualityPx(state.coverQuality),
+                                        cornerRadius = 28.dp
+                                    )
+                                }
                             }
                         } else {
                             PlayerPanel(
@@ -270,7 +286,7 @@ fun PlayerScreen(
                                 Text(
                                     text = current.title,
                                     style = MaterialTheme.typography.headlineSmall,
-                                    maxLines = 1,
+                                    maxLines = 2,
                                     overflow = TextOverflow.Ellipsis
                                 )
                                 Text(

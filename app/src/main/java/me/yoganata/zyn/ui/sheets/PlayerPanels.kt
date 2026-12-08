@@ -558,7 +558,10 @@ private fun RelatedPanel(
                 Text(
                     text = Formatters.formatSeconds(song.durationSec),
                     style = MaterialTheme.typography.labelSmall,
-                    color = MaterialTheme.colorScheme.onSurfaceVariant
+                    color = MaterialTheme.colorScheme.onSurfaceVariant,
+                    // Keep the duration clear of the ellipsized title at
+                    // large font scales.
+                    modifier = Modifier.padding(start = 8.dp)
                 )
             }
         }

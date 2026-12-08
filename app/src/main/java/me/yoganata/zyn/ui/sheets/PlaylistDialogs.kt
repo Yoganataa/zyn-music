@@ -67,7 +67,7 @@ fun AddToPlaylistDialog(
         title = {
             Text(
                 stringResource(R.string.dialog_save_song_title, song.title),
-                maxLines = 1,
+                maxLines = 2,
                 overflow = TextOverflow.Ellipsis
             )
         },

@@ -29,6 +29,14 @@ and versions follow [Semantic Versioning](https://semver.org/).
   tier, and changing genres or artists clears the old personal rows immediately.
 - Personalization refreshes wait for playback to pause instead of competing with
   audio on low-RAM devices.
+- Settings options, collection action rows, onboarding discovery pills, and the
+  genre picker fit a 320 dp screen at the largest font scale: rows wrap, the
+  picker uses one column, and labels are no longer clipped.
+- The player cover stays square and fully visible because it measures the panel
+  instead of a fixed height reserve; long titles use two lines, and related
+  durations keep their spacing from the title.
+- The mini player drops its favorite action below 300 dp so the title and
+  transport still fit.
 
 ## [0.1.0]
 
