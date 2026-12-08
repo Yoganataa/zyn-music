@@ -67,9 +67,10 @@ package name, version code, and the signing certificate before installing.
 device has no personal signals yet.
 
 **Fix:** Check the connection and reopen Home. Zyn falls back to local quick
-picks when the remote feed is empty. "For you" fills after you play songs, pick
-genres or artists, or add favorites. Clearing personalization data resets those
-signals; favorites and playlists stay.
+picks when the remote feed is empty, and Quick Picks shows the songs you played
+in the last 30 days. "For you" fills after you play songs or add favorites;
+picked genres and artists add their own rows. Clearing personalization data resets
+those signals; favorites and playlists stay.
 
 ## The app is in the wrong language
 

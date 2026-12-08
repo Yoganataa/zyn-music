@@ -75,8 +75,8 @@ jobs:
             exit 1
           fi
 
-          cp app/build/outputs/apk/github/release/app-github-release.apk Zyn.apk
-          SHA=$(sha256sum Zyn.apk | cut -d' ' -f1)
+          cp app/build/outputs/apk/github/release/app-github-release.apk zyn-music.apk
+          SHA=$(sha256sum zyn-music.apk | cut -d' ' -f1)
 
           VERSION="$VERSION" CODE="$CODE" SHA="$SHA" python3 - <<'PY'
           import json
@@ -96,7 +96,7 @@ jobs:
           data = {
               "versionCode": int(os.environ["CODE"]),
               "versionName": version,
-              "apk": "Zyn.apk",
+              "apk": "zyn-music.apk",
               "sha256": os.environ["SHA"],
               "notes": notes,
           }
@@ -107,13 +107,13 @@ jobs:
           pathlib.Path("release-notes.md").write_text(notes + "\n", encoding="utf-8")
           PY
 
-          sha256sum Zyn.apk
+          sha256sum zyn-music.apk
           cat version.json
 
       - name: Create GitHub release
         env:
           GH_TOKEN: ${{ github.token }}
         run: |
-          gh release create "$GITHUB_REF_NAME" Zyn.apk version.json \
+          gh release create "$GITHUB_REF_NAME" zyn-music.apk version.json \
             --title "Zyn ${GITHUB_REF_NAME#v}" \
             --notes-file release-notes.md

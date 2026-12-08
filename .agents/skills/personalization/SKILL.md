@@ -1,6 +1,6 @@
 ---
 name: personalization
-description: Use when changing Zyn's "Untukmu" rows, play stats, recommendation seeds, radio queue, hidden recommendations, or the Home/personal caches.
+description: Use when changing Zyn's "Untukmu" rows, play stats, recommendation seeds, genre/artist rows, radio queue, hidden recommendations, or the Home/personal caches.
 ---
 
 # Personalization
@@ -13,16 +13,28 @@ Read the personalization section of `docs/ARCHITECTURE.md` and the invariants in
 - `StatsRecorder` writes `song_stats`. `explicitPlayCount` counts deliberate
   plays (tap, play-all, play-next from a list). `radioPlayCount` counts
   autoplay/radio advances and skips.
-- "Untukmu" seeds come only from explicit plays, selected genres, onboarding
-  artists, and favorites, in that order. `RecommendationEngine.pickSeeds` must
-  filter `explicitPlayCount > 0`; radio history may rank candidates, never pick
-  a seed. With two seed slots, keep one for an artist pick when one can match.
+- `RecommendationEngine.pickSeeds` mixes recent explicit plays, all-time top
+  explicit plays, and favorites per `seedMix`: 1/1/1 on Low, 2/1/1 on Mid, and
+  2/2/2 from 6 slots. It must filter `explicitPlayCount > 0`; radio history may
+  rank candidates, never pick a seed. `personalSeedLimit` is 3 (Low), 4 (Mid),
+  6 (High/Flagship).
+- Selected genres and onboarding artists are cold-start signals only. While no
+  explicit play and no favorite exists, they fill the seed budget and keep one
+  slot for an artist pick. Once history exists they only produce their own rows
+  (`PersonalRowIds.GENRE`, `PersonalRowIds.ARTIST`), so they cannot crowd out
+  the history mix.
+- `PersonalHomeCoordinator` owns row assembly. Quick Picks come from
+  `SongStatsDao.topSince` over 30 days; genre rows use `GenreCatalog` localized
+  searches; artist rows use the picked artists plus the top artist from history.
+  Covers are shared from cached searches; the coordinator has no UI state.
 - `GenreCatalog` maps stable ids to localized YouTube searches, never to
-  hardcoded artists or songs. At most three genres are used, one search hit per
-  genre, distinct artists, cached for 6 h in `MainViewModel`.
-- Without any explicit signal the app must not show an empty section: Home falls
-  back to "Sering diputar" / local quick picks (`songStatsDao.top`, then history)
-  and "Pilihan untukmu" from the feed or chip.
+  hardcoded artists or songs. At most three genre rows (two in lite mode), one
+  search hit per genre, distinct artists.
+- Without any explicit signal the app must not show an empty section: Home shows
+  local Quick Picks and the YouTube feed (labeled "Dari YouTube Music", never as
+  personalization).
+- A personalization refresh is deferred while audio plays and runs when playback
+  pauses, so row rebuilds do not compete with ExoPlayer on 2 GB devices.
 - Hidden songs/artists update rows immediately and are undoable. There is no
   destructive fallback.
 
@@ -31,8 +43,11 @@ Read the personalization section of `docs/ARCHITECTURE.md` and the invariants in
 - `HomeFeedCache` keeps the home feed and chips. It must not overwrite good songs
   with a chip-only or empty response. When YouTube returns no songs, Home uses
   the local quick picks.
-- `PersonalHomeCache` keeps personal rows for 6 h (12 h in lite mode).
+- `PersonalHomeCache` version 2 keeps personal rows, including the genre id, for
+  6 h (12 h in lite mode). Genre and artist searches are cached in memory for
+  6 h and 12 h.
 - After a new explicit play, rows refresh; do not require a process restart.
+  Changing genres or artists must clear the old rows immediately.
 
 ## Radio
 
@@ -57,13 +72,15 @@ For caches and settings, read `shared_prefs/zyn_prefs.xml` and the cache files i
 
 ## Verify
 
-- Fresh install with no signals: "Pilihan untukmu" and "Sering diputar" are not
-  empty; "Untukmu" is absent rather than empty.
-- Save onboarding artists, play a song explicitly, then reload Home: "Untukmu"
-  appears with related artists and never with radio-only seeds.
+- Fresh install with no signals: Quick Picks and the YouTube feed (labeled "Dari
+  YouTube Music") are not empty; "Untukmu" is absent rather than empty.
 - Fresh install: pick genres, skip artists, and finish setup. "Untukmu" seeds
-  from the selected genre searches, not from a bundled list.
-- Radio autoplay alone must not create an "Untukmu" seed.
+  from the selected genre searches and genre rows show, not from a bundled list.
+- Pick one artist on Low: at least one seed must still come from that artist.
+- Play a song explicitly, then reload Home: "Untukmu" uses the history mix and
+  never a radio-only seed; genre and artist rows keep their own ids.
+- Changing genres or artists replaces the old personal rows on the next load.
+- Radio autoplay alone must not create a seed.
 - Hidden item disappears, undo restores it.
 - `./gradlew testGithubDebugUnitTest --tests me.yoganata.zyn.data.personalization.RecommendationEngineTest`
   and the personal cache tests pass.

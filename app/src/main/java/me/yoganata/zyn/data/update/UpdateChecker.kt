@@ -39,7 +39,7 @@ class UpdateChecker {
     }
 
     companion object {
-        private const val DEFAULT_APK = "Zyn.apk"
+        private const val DEFAULT_APK = "zyn-music.apk"
         private val APK_NAME = Regex("[A-Za-z0-9._-]{1,80}")
         private val SHA256 = Regex("[a-f0-9]{64}")
 

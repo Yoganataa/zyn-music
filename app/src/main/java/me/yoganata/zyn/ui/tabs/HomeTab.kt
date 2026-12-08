@@ -82,6 +82,7 @@ import me.yoganata.zyn.ui.SECTION_PLAYLISTS
 import me.yoganata.zyn.ui.SECTION_HISTORY
 import me.yoganata.zyn.ui.components.BrandHeader
 import me.yoganata.zyn.ui.components.InlineEmptyState
+import me.yoganata.zyn.ui.components.genreLabelOrNull
 import java.util.Calendar
 
 internal val FavoriteGradient = listOf(Color(0xFF4A1D3F), Color(0xFF8B2F5C))
@@ -99,6 +100,7 @@ internal fun HomeTab(
     selectedChip: HomeChip?,
     chipSongs: List<Song>,
     isLoadingChip: Boolean,
+    chartTitle: String?,
     history: List<Song>,
     isLoading: Boolean,
     personalRows: List<PersonalRow>,
@@ -121,7 +123,11 @@ internal fun HomeTab(
     val picksLabel = stringResource(R.string.home_picks_title)
     val recentLabel = stringResource(R.string.home_recent_title)
     val mixTitle = selectedChip?.let {
-        stringResource(R.string.home_mix_title, it.label)
+        if (it.id == HomeChipMapper.CHARTS_CHIP_ID) {
+            chartTitle ?: it.label
+        } else {
+            stringResource(R.string.home_mix_title, it.label)
+        }
     }
 
     val recent = remember(history) { history.distinctBy { it.videoId }.take(8) }
@@ -147,11 +153,6 @@ internal fun HomeTab(
             id = "focus",
             label = stringResource(R.string.mood_focus),
             query = HomeChipMapper.focusQuery(contentLanguage)
-        ),
-        HomeChip(
-            id = "trending",
-            label = stringResource(R.string.mood_trending),
-            query = HomeChipMapper.trendingQuery(contentLanguage)
         )
     )
     val moods = if (homeChips.isEmpty()) fallbackMoods else homeChips
@@ -181,10 +182,9 @@ internal fun HomeTab(
         label = stringResource(R.string.mood_chill),
         query = HomeChipMapper.chillQuery(contentLanguage)
     )
-    val trendingChip = HomeChip(
-        id = "trending",
-        label = stringResource(R.string.mood_trending),
-        query = HomeChipMapper.trendingQuery(contentLanguage)
+    val chartsChip = HomeChip(
+        id = HomeChipMapper.CHARTS_CHIP_ID,
+        label = stringResource(R.string.home_quick_pop)
     )
     val quickItems = listOf(
         QuickAccessItem(
@@ -209,7 +209,7 @@ internal fun HomeTab(
             icon = Icons.Default.LocalFireDepartment,
             colors = PopGradient
         ) {
-            openMix(trendingChip)
+            openMix(chartsChip)
         },
         QuickAccessItem(
             title = stringResource(R.string.home_quick_playlist),
@@ -380,7 +380,10 @@ internal fun HomeTab(
         }
 
         personalRows.forEach { row ->
-            item(key = "personal_header_${row.id}_${row.artist.orEmpty()}") {
+            // Genre and artist rows share their id, so the row key must also
+            // carry the genre/artist name or LazyColumn rejects the duplicate.
+            val rowKey = "${row.id}_${row.genre.orEmpty()}_${row.artist.orEmpty()}"
+            item(key = "personal_header_$rowKey") {
                 val rowTitle = personalRowTitle(row)
                 SectionHeader(
                     title = rowTitle,
@@ -397,13 +400,13 @@ internal fun HomeTab(
                     modifier = Modifier.padding(horizontal = 20.dp, vertical = 8.dp)
                 )
             }
-            item(key = "personal_row_${row.id}_${row.artist.orEmpty()}") {
+            item(key = "personal_row_$rowKey") {
                 val rowTitle = personalRowTitle(row)
                 LazyRow(
                     contentPadding = PaddingValues(horizontal = 20.dp),
                     horizontalArrangement = Arrangement.spacedBy(14.dp)
                 ) {
-                    items(items = row.songs, key = { "personal_${row.id}_${it.videoId}" }) { song ->
+                    items(items = row.songs, key = { "personal_${rowKey}_${it.videoId}" }) { song ->
                         PersonalSongCard(
                             song = song,
                             onClick = {
@@ -518,12 +521,17 @@ private fun RecentSongCard(song: Song, onClick: () -> Unit) {
 
 @Composable
 private fun personalRowTitle(row: PersonalRow): String = when (row.id) {
+    PersonalRowIds.QUICK_PICKS -> stringResource(R.string.personal_quick_picks)
     PersonalRowIds.FOR_YOU -> stringResource(R.string.personal_for_you)
     PersonalRowIds.TOP -> stringResource(R.string.personal_top)
     PersonalRowIds.FORGOTTEN -> stringResource(R.string.personal_forgotten)
     PersonalRowIds.ARTIST -> stringResource(
         R.string.personal_artist,
         row.artist ?: stringResource(R.string.player_playing_from_unknown)
+    )
+    PersonalRowIds.GENRE -> stringResource(
+        R.string.personal_genre_mix,
+        genreLabelOrNull(row.genre) ?: stringResource(R.string.player_playing_from_unknown)
     )
     else -> stringResource(R.string.personal_for_you)
 }

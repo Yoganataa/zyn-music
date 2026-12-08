@@ -17,7 +17,7 @@ class UpdateCheckerTest {
             {
               "versionCode": 2,
               "versionName": "0.1.1",
-              "apk": "Zyn.apk",
+              "apk": "zyn-music.apk",
               "sha256": "$sha",
               "notes": "Playback fix"
             }
@@ -28,7 +28,7 @@ class UpdateCheckerTest {
         requireNotNull(info)
         assertEquals(2, info.versionCode)
         assertEquals("0.1.1", info.versionName)
-        assertEquals("Zyn.apk", info.apkName)
+        assertEquals("zyn-music.apk", info.apkName)
         assertEquals(sha, info.sha256)
         assertEquals("Playback fix", info.notes)
     }
@@ -50,7 +50,7 @@ class UpdateCheckerTest {
             currentVersionCode = 1
         )
 
-        assertEquals("Zyn.apk", info?.apkName)
+        assertEquals("zyn-music.apk", info?.apkName)
     }
 
     @Test

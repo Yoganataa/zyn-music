@@ -173,6 +173,133 @@ object InnerTubeParser {
         }
     }
 
+    /** One playlist entry from the YouTube Music charts page. */
+    data class BrowsePlaylist(val title: String, val playlistId: String)
+
+    /**
+     * Reads a search/browse continuation token. Search shelves use
+     * `nextContinuationData`; radio queues use `nextRadioContinuationData`.
+     */
+    fun parseContinuationToken(node: Any?): String? {
+        when (node) {
+            is JSONObject -> {
+                node.optJSONObject("nextContinuationData")?.let {
+                    it.optString("continuation").takeIf { token -> token.isNotBlank() }?.let { token ->
+                        return token
+                    }
+                }
+                node.optJSONObject("continuationCommand")?.let {
+                    it.optString("token").takeIf { token -> token.isNotBlank() }?.let { token ->
+                        return token
+                    }
+                }
+                node.optJSONObject("nextRadioContinuationData")?.let {
+                    it.optString("continuation").takeIf { token -> token.isNotBlank() }?.let { token ->
+                        return token
+                    }
+                }
+                val keys = node.keys()
+                while (keys.hasNext()) {
+                    parseContinuationToken(node.opt(keys.next()))?.let { return it }
+                }
+            }
+            is JSONArray -> {
+                for (i in 0 until node.length()) {
+                    parseContinuationToken(node.opt(i))?.let { return it }
+                }
+            }
+        }
+        return null
+    }
+
+    /**
+     * Reads the first playlist card from a browse response. Chart pages link to
+     * "Trending 20" and mood pages link to their playlist shelves; both use a
+     * `VL` browse id that can be opened as a playlist.
+     */
+    fun parseBrowsePlaylist(node: Any?): BrowsePlaylist? {
+        when (node) {
+            is JSONObject -> {
+                if (node.has("musicTwoRowItemRenderer")) {
+                    val item = node.getJSONObject("musicTwoRowItemRenderer")
+                    val browseId = item.optJSONObject("navigationEndpoint")
+                        ?.optJSONObject("browseEndpoint")
+                        ?.optString("browseId")
+                        .orEmpty()
+                    if (browseId.startsWith("VL")) {
+                        val title = item.optJSONObject("title")
+                            ?.optJSONArray("runs")
+                            ?.optJSONObject(0)
+                            ?.optString("text")
+                            ?.takeIf { it.isNotBlank() }
+                            ?: "Trending"
+                        return BrowsePlaylist(title = title, playlistId = browseId)
+                    }
+                }
+                val keys = node.keys()
+                while (keys.hasNext()) {
+                    parseBrowsePlaylist(node.opt(keys.next()))?.let { return it }
+                }
+            }
+            is JSONArray -> {
+                for (i in 0 until node.length()) {
+                    parseBrowsePlaylist(node.opt(i))?.let { return it }
+                }
+            }
+        }
+        return null
+    }
+
+    /**
+     * Reads the mood/genre buttons from `FEmusic_moods_and_genres`. Each button
+     * carries the browse id and params needed to load its song feed.
+     */
+    fun parseMoodGenres(node: Any?): List<HomeChip> {
+        val out = mutableListOf<HomeChip>()
+        collectMoodGenres(node, out)
+        return out
+            .filter { it.label.isNotBlank() }
+            .distinctBy { "${it.label}|${it.params.orEmpty()}" }
+            .take(48)
+    }
+
+    private fun collectMoodGenres(node: Any?, out: MutableList<HomeChip>) {
+        when (node) {
+            is JSONObject -> {
+                if (node.has("musicNavigationButtonRenderer")) {
+                    val button = node.getJSONObject("musicNavigationButtonRenderer")
+                    val label = button.optJSONObject("buttonText")
+                        ?.optJSONArray("runs")
+                        ?.optJSONObject(0)
+                        ?.optString("text")
+                        ?.takeIf { it.isNotBlank() }
+                    val endpoint = button.optJSONObject("clickCommand")
+                        ?.optJSONObject("browseEndpoint")
+                    val params = endpoint?.optString("params")?.takeIf { it.isNotBlank() }
+                    val browseId = endpoint?.optString("browseId")?.takeIf { it.isNotBlank() }
+                    if (label != null && (params != null || browseId != null)) {
+                        out += HomeChip(
+                            id = params ?: label,
+                            label = label,
+                            browseId = browseId,
+                            params = params
+                        )
+                    }
+                } else {
+                    val keys = node.keys()
+                    while (keys.hasNext()) {
+                        collectMoodGenres(node.opt(keys.next()), out)
+                    }
+                }
+            }
+            is JSONArray -> {
+                for (i in 0 until node.length()) {
+                    collectMoodGenres(node.opt(i), out)
+                }
+            }
+        }
+    }
+
     /**
      * Reads the next radio page token (`nextRadioContinuationData`) from the
      * `next` response, both for the first page and continuation pages.

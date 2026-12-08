@@ -5,7 +5,7 @@ Anonymous playback, no ads, no analytics, and personalization that stays on the 
 
 [![Android 7+](https://img.shields.io/badge/Android-7%2B-3DDC84?logo=android&logoColor=white)](https://developer.android.com/about/versions/nougat)
 [![License: GPL-3.0](https://img.shields.io/badge/License-GPL--3.0-blue)](LICENSE)
-[![Version 0.1.0](https://img.shields.io/badge/version-0.1.0-C9B8FF)](https://github.com/Yoganataa/zyn-music/releases/latest)
+[![Version 0.1.1](https://img.shields.io/badge/version-0.1.1-C9B8FF)](https://github.com/Yoganataa/zyn-music/releases/latest)
 
 ## Screenshots
 
@@ -44,13 +44,16 @@ Anonymous playback, no ads, no analytics, and personalization that stays on the 
 - **Lyrics and karaoke.** Synchronized LRCLIB lyrics highlight the active line,
   scroll themselves, and seek when tapped. Lite mode keeps karaoke with a solid
   highlight and a slower poll.
-- **Personalization on-device.** "For you" grows from songs you actually chose,
-  selected genres, favorite artists, and favorites. Setup is three short screens:
-  a device check, optional genres, and optional artists that follow those
-  genres. Radio autoplay may rank candidates but never seeds the row. "Not
-  interested" and "Don't recommend this artist" are undoable.
-- **Music from YouTube's catalog.** Home moods, mixes, search, radio, and
-  related songs follow the app language and the device region.
+- **Personalization on-device.** Home mixes your recent plays, all-time top
+  songs, and favorites into "For you", and keeps Quick Picks from the last 30
+  days. Selected genres and favorite artists get their own rows and start a
+  fresh install. Setup is three short screens: a device check, optional genres,
+  and optional artists that follow those genres. Radio autoplay may rank
+  candidates but never seeds the row. "Not interested" and "Don't recommend this
+  artist" are undoable.
+- **Music from YouTube's catalog.** Home's YouTube row and chart shortcut,
+  Explore's mood/genre grid and regional chart, search, radio, and related songs
+  follow the app language and the device region.
 - **Offline, favorites, history, playlists.** Sequential downloads with progress,
   a 50-song history, local playlists, and offline songs you can remove at any
   time.

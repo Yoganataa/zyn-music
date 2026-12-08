@@ -26,9 +26,9 @@ Checklist before the first push:
 ## Before tagging
 
 1. Bump `versionCode` and `versionName` in `app/build.gradle.kts`.
-2. Add the matching `## [x.y.z]` section to `CHANGELOG.md`. For 0.1.0 use only
-   `### Added`; no `Changed`, `Fixed`, date, or compare links. The workflow
-   reads the notes from that heading, so keep it exactly `## [0.1.0]`.
+2. Add the matching `## [x.y.z]` section to `CHANGELOG.md`; no date or compare
+   links. 0.1.0 used only `### Added`. The workflow reads the notes from that
+   heading, so keep it exactly `## [x.y.z]` with the release version.
 3. Confirm `UPDATE_REPO` points at the real repository
    (`Yoganataa/zyn-music`). A wrong name makes the updater fail quietly.
 4. Run the gates from `docs/TESTING.md`, the device smoke checklist, and
@@ -57,8 +57,8 @@ Checklist before the first push:
 ## Tag and publish
 
 ```bash
-git tag -a v0.1.0 -m "Zyn 0.1.0"
-git push origin v0.1.0
+git tag -a v0.1.1 -m "Zyn 0.1.1"
+git push origin v0.1.1
 ```
 
 Pushing the tag runs `.github/workflows/release.yml`:
@@ -68,7 +68,7 @@ Pushing the tag runs `.github/workflows/release.yml`:
   `RELEASE_KEY_ALIAS`, and `RELEASE_KEY_PASSWORD`;
 - runs `testGithubDebugUnitTest assembleGithubRelease`;
 - fails if the tag does not equal `v` + `versionName`;
-- uploads `Zyn.apk` and `version.json` to the GitHub release;
+- uploads `zyn-music.apk` and `version.json` to the GitHub release;
 - writes release notes from the matching `CHANGELOG.md` section.
 
 Use the same keystore as the previous releases. A different key makes the
@@ -81,7 +81,7 @@ is treated as "already up to date", so the app is quiet before the first release
 
 ## Verify the release
 
-1. Open the release page and confirm `Zyn.apk`, `version.json`, and the notes.
+1. Open the release page and confirm `zyn-music.apk`, `version.json`, and the notes.
 2. `version.json` has a 64-character lowercase `sha256` and a `versionCode`
    greater than the installed build.
 3. Install the asset on the Redmi 4A and check the in-app "Periksa" button.

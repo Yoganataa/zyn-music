@@ -143,8 +143,13 @@ fun MainScreen(viewModel: MainViewModel) {
     val isLoadingChip by viewModel.isLoadingChip.collectAsState()
     val exploreSongs by viewModel.exploreSongs.collectAsState()
     val isLoading by viewModel.isLoading.collectAsState()
-    val isLoadingMore by viewModel.isLoadingMore.collectAsState()
-    val canLoadMoreExplore by viewModel.canLoadMoreExplore.collectAsState()
+    val chartTitle by viewModel.chartTitle.collectAsState()
+    val chartSongs by viewModel.chartSongs.collectAsState()
+    val isLoadingChart by viewModel.isLoadingChart.collectAsState()
+    val exploreGenres by viewModel.exploreGenres.collectAsState()
+    val selectedExploreGenre by viewModel.selectedExploreGenre.collectAsState()
+    val exploreGenreSongs by viewModel.exploreGenreSongs.collectAsState()
+    val isLoadingExploreGenreSongs by viewModel.isLoadingExploreGenreSongs.collectAsState()
     val favorites by viewModel.favorites.collectAsState()
     val favoriteIds by viewModel.favoriteIds.collectAsState()
     val history by viewModel.history.collectAsState()
@@ -166,6 +171,8 @@ fun MainScreen(viewModel: MainViewModel) {
     val showGenrePicker by viewModel.showGenrePicker.collectAsState()
     val genreArtistSuggestions by viewModel.genreArtistSuggestions.collectAsState()
     val isLoadingGenreArtists by viewModel.isLoadingGenreArtists.collectAsState()
+    val isLoadingMoreArtists by viewModel.isLoadingMoreArtists.collectAsState()
+    val canLoadMoreArtists by viewModel.canLoadMoreArtists.collectAsState()
     val hiddenArtists by viewModel.hiddenArtists.collectAsState()
     val hiddenUndo by viewModel.hiddenUndo.collectAsState()
     val updateState by viewModel.updateState.collectAsState()
@@ -195,6 +202,10 @@ fun MainScreen(viewModel: MainViewModel) {
             snackbarHostState.showSnackbar(text)
             viewModel.clearStatusMessage()
         }
+    }
+
+    LaunchedEffect(selectedTab) {
+        if (selectedTab == TAB_EXPLORE) viewModel.loadExplore()
     }
 
     LaunchedEffect(silentUpdate) {
@@ -296,6 +307,7 @@ fun MainScreen(viewModel: MainViewModel) {
                                     selectedChip = selectedChip,
                                     chipSongs = chipSongs,
                                     isLoadingChip = isLoadingChip,
+                                    chartTitle = chartTitle,
                                     history = history,
                                     isLoading = isLoading,
                                     personalRows = personalRows,
@@ -322,8 +334,13 @@ fun MainScreen(viewModel: MainViewModel) {
                                     query = exploreQuery,
                                     submittedQuery = submittedQuery,
                                     isLoading = isLoading,
-                                    isLoadingMore = isLoadingMore,
-                                    canLoadMore = canLoadMoreExplore,
+                                    chartTitle = chartTitle,
+                                    chartSongs = chartSongs,
+                                    isLoadingChart = isLoadingChart,
+                                    genres = exploreGenres,
+                                    selectedGenre = selectedExploreGenre,
+                                    genreSongs = exploreGenreSongs,
+                                    isLoadingGenreSongs = isLoadingExploreGenreSongs,
                                     currentSongId = playerState.currentSong?.videoId,
                                     favoriteIds = favoriteIds,
                                     offlineIds = offlineIds,
@@ -333,6 +350,7 @@ fun MainScreen(viewModel: MainViewModel) {
                                         submittedQuery = query.trim()
                                         viewModel.search(query)
                                     },
+                                    onSelectGenre = viewModel::selectExploreGenre,
                                     onOpenSettings = { showSettings = true },
                                     onAddToPlaylist = { songForPlaylistDialog = it },
                                     hasUpdate = availableUpdate != null
@@ -535,6 +553,9 @@ fun MainScreen(viewModel: MainViewModel) {
                     },
                     hasGenres = playerState.favoriteGenres.isNotEmpty(),
                     isLoading = isLoadingGenreArtists && playerState.favoriteGenres.isNotEmpty(),
+                    isLoadingMore = isLoadingMoreArtists,
+                    canLoadMore = canLoadMoreArtists,
+                    onLoadMore = viewModel::loadMoreArtists,
                     onDismiss = viewModel::closeArtistPicker,
                     onSave = viewModel::saveFavoriteArtists
                 )
@@ -573,6 +594,9 @@ fun MainScreen(viewModel: MainViewModel) {
                     ),
                     genreSuggestions = genreArtistSuggestions,
                     isLoadingGenreSuggestions = isLoadingGenreArtists,
+                    isLoadingMoreArtists = isLoadingMoreArtists,
+                    canLoadMoreArtists = canLoadMoreArtists,
+                    onLoadMoreArtists = viewModel::loadMoreArtists,
                     onRequestArtistSuggestions = viewModel::suggestArtists,
                     onFinish = viewModel::completeOnboarding
                 )

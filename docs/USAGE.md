@@ -8,7 +8,7 @@ on Indonesian devices, and you can switch at any time in Settings.
 
 ## Install and first run
 
-1. Download `Zyn.apk` from
+1. Download `zyn-music.apk` from
    [GitHub Releases](https://github.com/Yoganataa/zyn-music/releases/latest).
 2. Open the file on the phone and allow the browser or file manager to install
    unknown apps. Android 7.0 or newer is required.
@@ -23,9 +23,10 @@ Both pickers can be reopened later from Settings.
 
 ## Play music
 
-- **Home** shows moods, quick access, mixes, recently played songs, and rows
-  built on the device. **Explore** searches the catalog. **Collection** holds
-  favorites, playlists, offline songs, and history.
+- **Home** shows YouTube's row and chart shortcut, local Quick Picks, mixes,
+  recently played songs, and rows built on the device. **Explore** shows
+  YouTube's mood and genre grid plus the regional chart, and searches the
+  catalog. **Collection** holds favorites, playlists, offline songs, and history.
 - Tapping a song appends it to the queue, or jumps to it if it is already
   queued. **Play mix** and **Play all** replace the queue.
 - The player has shuffle, repeat, a sleep timer, and a queue panel with
@@ -91,12 +92,14 @@ The F-Droid build has no updater and does not request install permission.
 
 ## Personalization
 
-"For you" is built on the device from songs you explicitly played, genres you
-picked, artists you picked, and favorites. Radio autoplay can rank candidates
-but never becomes a seed. "Not interested" and "Don't recommend this artist"
-apply immediately and can be undone.
+"For you" is built on the device from recent explicit plays, all-time top plays,
+and favorites, mixed so one category cannot crowd out the others. Local Quick
+Picks use the last 30 days of plays. Genres and artists picked during setup seed a
+fresh install and keep their own Home rows later. Radio autoplay can rank
+candidates but never becomes a seed. "Not interested" and "Don't recommend this
+artist" apply immediately and can be undone.
 
-See [Architecture](ARCHITECTURE.md#data-and-remote) for the exact seed order and
+See [Architecture](ARCHITECTURE.md#data-and-remote) for the exact seed mix and
 cache lifetimes.
 
 ## When something goes wrong

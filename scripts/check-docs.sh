@@ -108,6 +108,10 @@ def check_file(path: pathlib.Path, all_files: set[pathlib.Path]) -> list[str]:
                     f"{path}:{number}: heading jumps from H{previous_level} to H{level}"
                 )
             previous_level = level
+            # Keep a Changelog repeats `### Added`/`### Fixed` in every
+            # version; only duplicates inside one version are an error.
+            if path.name == "CHANGELOG.md" and level == 2:
+                seen_headings.clear()
             key = text.strip().lower()
             if key in seen_headings:
                 errors.append(f"{path}:{number}: duplicate heading \"{text}\"")

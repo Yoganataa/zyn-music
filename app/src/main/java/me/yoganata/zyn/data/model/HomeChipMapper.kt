@@ -13,6 +13,9 @@ object HomeChipMapper {
     /** The Home chip cloud can be long; keep the row scannable. */
     const val DISPLAY_LIMIT = 6
 
+    /** Synthetic chip id for the regional chart shortcut. */
+    const val CHARTS_CHIP_ID = "charts"
+
     /**
      * Keeps YouTube's own chips in their original order. Duplicate labels with
      * the same params are already removed by the parser.
@@ -39,8 +42,4 @@ object HomeChipMapper {
     /** Fallback search for the "focus" mood. */
     fun focusQuery(language: String): String =
         if (ContentLanguage.isIndonesian(language)) "musik fokus" else "focus music"
-
-    /** Fallback search for the "trending" quick mix. */
-    fun trendingQuery(language: String): String =
-        if (ContentLanguage.isIndonesian(language)) "musik trending" else "trending music"
 }

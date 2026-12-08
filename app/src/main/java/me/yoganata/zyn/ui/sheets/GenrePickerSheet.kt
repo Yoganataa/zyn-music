@@ -43,8 +43,8 @@ import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import me.yoganata.zyn.R
-import me.yoganata.zyn.data.model.Genre
 import me.yoganata.zyn.data.model.GenreCatalog
+import me.yoganata.zyn.ui.components.genreLabel
 
 /**
  * Genre picker used by the first-run setup and by Settings. Only the labels and
@@ -251,22 +251,3 @@ private fun GenreCard(
         }
     }
 }
-
-@Composable
-internal fun genreLabel(genre: Genre): String = stringResource(
-    when (genre) {
-        Genre.POP -> R.string.genre_pop
-        Genre.POP_INDONESIA -> R.string.genre_pop_indonesia
-        Genre.DANGDUT -> R.string.genre_dangdut
-        Genre.ROCK -> R.string.genre_rock
-        Genre.INDIE -> R.string.genre_indie
-        Genre.HIP_HOP -> R.string.genre_hip_hop
-        Genre.RNB -> R.string.genre_rnb
-        Genre.JAZZ -> R.string.genre_jazz
-        Genre.KPOP -> R.string.genre_kpop
-        Genre.JPOP -> R.string.genre_jpop
-        Genre.EDM -> R.string.genre_edm
-        Genre.ACOUSTIC -> R.string.genre_acoustic
-        Genre.LOFI -> R.string.genre_lofi
-    }
-)

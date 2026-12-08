@@ -10,8 +10,8 @@ Read `docs/RELEASE.md` for the full procedure. This is the checklist.
 ## Before the tag
 
 1. `versionCode` and `versionName` bumped in `app/build.gradle.kts`.
-2. `CHANGELOG.md` has `## [x.y.z]` with the same version. For 0.1.0 only
-   `### Added`; no date, compare links, `Changed`, or `Fixed`.
+2. `CHANGELOG.md` has `## [x.y.z]` with the same version. Keep the Keep a
+   Changelog subsections; no date or compare links. 0.1.0 used only `### Added`.
 3. `UPDATE_REPO` points at the real repository (`Yoganataa/zyn-music`). A
    wrong repo makes the updater fail quietly.
 4. Gates from `docs/TESTING.md` pass and the device smoke check is done.
@@ -25,8 +25,8 @@ Read `docs/RELEASE.md` for the full procedure. This is the checklist.
 The user pushes the tag; do not push or rewrite tags on their behalf.
 
 ```bash
-git tag -a v0.1.0 -m "Zyn 0.1.0"
-git push origin v0.1.0
+git tag -a v0.1.1 -m "Zyn 0.1.1"
+git push origin v0.1.1
 ```
 
 The workflow reads these repository secrets: `RELEASE_KEYSTORE_BASE64`,
@@ -34,7 +34,7 @@ The workflow reads these repository secrets: `RELEASE_KEYSTORE_BASE64`,
 fails before building if the keystore secret is empty. Use the same keystore as
 earlier releases; a different key makes the updater reject the APK.
 
-It uploads `Zyn.apk` and `version.json` and writes the notes from the matching
+It uploads `zyn-music.apk` and `version.json` and writes the notes from the matching
 changelog section.
 
 ## After

@@ -62,12 +62,16 @@ data class DeviceProfile(
             DeviceTier.FLAGSHIP -> 128L * MIB
         }
 
-    /** Maximum radio seeds used to build the local "For you" row. */
+    /**
+     * Radio seeds used to build "Untukmu". One seed is one radio request, so
+     * Low uses the 1+1+1 mix of recent, top, and favorites, Mid 2+1+1, and
+     * High/Flagship the full 2+2+2 mix. Lite mode caps the total at three.
+     */
     val personalSeedLimit: Int
         get() = when (tier) {
-            DeviceTier.LOW -> 2
-            DeviceTier.MID -> 3
-            DeviceTier.HIGH, DeviceTier.FLAGSHIP -> 4
+            DeviceTier.LOW -> 3
+            DeviceTier.MID -> 4
+            DeviceTier.HIGH, DeviceTier.FLAGSHIP -> 6
         }
 
     /** Extra shadow depth for floating chrome; the Low tier uses a border instead. */

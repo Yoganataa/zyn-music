@@ -73,80 +73,130 @@ object RecommendationEngine {
         return averaged.mapValues { (_, value) -> (value / max).coerceIn(0.0, 1.0) }
     }
 
+    /** How many seeds each history category may contribute. */
+    data class SeedMix(
+        val recent: Int,
+        val top: Int,
+        val favorites: Int
+    )
+
     /**
-     * Selects up to [limit] seeds: the best songs from explicit plays, optional
-     * genre picks, onboarding artist picks, and favorites that have never been
-     * played. Radio autoplay is deliberately not a seed source.
+     * Seed mix used by stable players: a small share of recent plays, all-time
+     * top plays, and liked songs, so one category cannot crowd out the others.
+     * The Low tier uses one slot per category; Mid and High grow to two.
+     */
+    fun seedMix(limit: Int): SeedMix = when {
+        limit <= 1 -> SeedMix(recent = 1, top = 0, favorites = 0)
+        limit == 2 -> SeedMix(recent = 1, top = 1, favorites = 0)
+        limit == 3 -> SeedMix(recent = 1, top = 1, favorites = 1)
+        limit == 4 -> SeedMix(recent = 2, top = 1, favorites = 1)
+        limit == 5 -> SeedMix(recent = 2, top = 2, favorites = 1)
+        else -> SeedMix(recent = 2, top = 2, favorites = 2)
+    }
+
+    /**
+     * Selects up to [limit] seeds from the listening history. Recent plays,
+     * all-time top plays, and favorites are mixed per [seedMix]; radio autoplay
+     * never becomes a seed because only `explicitPlayCount > 0` is accepted.
+     *
+     * A fresh install has no history yet. Only then are the onboarding genres
+     * and artists used as cold-start seeds, matching the starter rows used by
+     * stable players. Once history exists it wins, as it does in those apps.
      */
     fun pickSeeds(
-        stats: List<PlayStat>,
+        recent: List<PlayStat>,
+        top: List<PlayStat>,
         favorites: List<Song>,
         onboardingArtists: List<String>,
         fallbackSongs: List<Song>,
         now: Long,
-        limit: Int = 4,
-        genreSeeds: List<Song> = emptyList()
+        limit: Int = 6,
+        genreSeeds: List<Song> = emptyList(),
+        artistSeeds: List<Song> = emptyList()
     ): List<RecommendationSeed> {
         val favoriteIds = favorites.mapTo(HashSet()) { it.videoId }
-        val selected = LinkedHashMap<String, RecommendationSeed>()
-        // Radio autoplay must not decide what "For you" is built from.
-        val rankedStats = stats
+        val rankedRecent = recent
             .filter { it.explicitPlayCount > 0 }
+            .distinctBy { it.song.videoId }
             .sortedByDescending { songAffinity(it, it.song.videoId in favoriteIds, now) }
+        val rankedTop = top
+            .filter { it.explicitPlayCount > 0 }
+            .distinctBy { it.song.videoId }
+            .sortedByDescending { songAffinity(it, it.song.videoId in favoriteIds, now) }
+        val hasHistory = rankedRecent.isNotEmpty() ||
+            rankedTop.isNotEmpty() ||
+            favorites.isNotEmpty()
 
-        // Leave a slot for user-selected artists so onboarding still matters,
-        // especially in lite mode where only two seeds are used.
-        val statSlots = if (limit >= 4) 2 else 1
-        for (stat in rankedStats.take(statSlots)) {
-            val weight = songAffinity(stat, stat.song.videoId in favoriteIds, now)
-            if (weight > 0.05) {
-                selected[stat.song.videoId] = RecommendationSeed(stat.song, weight)
+        val selected = LinkedHashMap<String, RecommendationSeed>()
+        val seedArtists = HashSet<String>()
+
+        fun addSeed(song: Song, weight: Double, uniqueArtist: Boolean = true): Boolean {
+            if (song.videoId in selected) return false
+            val artistKey = song.artist.trim().lowercase()
+            if (uniqueArtist && artistKey.isNotEmpty() && !seedArtists.add(artistKey)) {
+                return false
             }
+            selected[song.videoId] = RecommendationSeed(song, weight)
+            return true
         }
 
+        if (hasHistory) {
+            val mix = seedMix(limit)
+            fun addHistory(stats: List<PlayStat>, count: Int) {
+                var taken = 0
+                for (stat in stats) {
+                    if (taken >= count || selected.size >= limit) break
+                    val weight = songAffinity(stat, stat.song.videoId in favoriteIds, now)
+                    if (weight <= 0.05) continue
+                    if (addSeed(stat.song, weight)) taken += 1
+                }
+            }
+            addHistory(rankedRecent, mix.recent)
+            addHistory(rankedTop, mix.top)
+            var favoriteSeeds = 0
+            for (song in favorites) {
+                if (favoriteSeeds >= mix.favorites || selected.size >= limit) break
+                if (addSeed(song, 0.60)) favoriteSeeds += 1
+            }
+
+            // A short history can leave slots open after the unique-artist rule.
+            // Fill them from the same three sources before giving up.
+            if (selected.size < limit) {
+                val filler = buildList {
+                    addAll(rankedRecent.map { it.song })
+                    addAll(rankedTop.map { it.song })
+                    addAll(favorites)
+                }
+                for (song in filler) {
+                    if (selected.size >= limit) break
+                    if (addSeed(song, 0.55, uniqueArtist = false)) continue
+                }
+            }
+            return selected.values.take(limit)
+        }
+
+        // Cold start: the user's explicit onboarding choices are the only
+        // signals available. This is the same role as a starter row.
+        for (song in genreSeeds) {
+            if (selected.size >= limit) break
+            addSeed(song, 0.70)
+        }
+        for (song in artistSeeds) {
+            if (selected.size >= limit) break
+            addSeed(song, 0.75)
+        }
         val artistPicks = onboardingArtists
             .map { it.trim() }
             .filter { it.isNotEmpty() }
             .distinct()
         val pool = buildList {
-            addAll(rankedStats.map { it.song })
-            addAll(favorites)
+            addAll(artistSeeds)
             addAll(fallbackSongs)
         }
-        val hasArtistCandidate = artistPicks.any { artist ->
-            pool.any { it.artist.equals(artist, ignoreCase = true) }
-        }
-        // On the Low tier only two seeds exist. When at least two slots are
-        // free, keep one for the artist step so both setup choices matter; with
-        // a single slot left, the earlier genre priority wins.
-        val freeSlots = (limit - selected.size).coerceAtLeast(0)
-        val artistSlots = if (hasArtistCandidate && freeSlots >= 2) 1 else 0
-        val genreLimit = limit - artistSlots
-
-        // Genre picks are explicit setup choices. They fill the remaining slots
-        // before artist picks so a new install can start from selected taste.
-        for (song in genreSeeds) {
-            if (selected.size >= genreLimit) break
-            if (song.videoId !in selected) {
-                selected[song.videoId] = RecommendationSeed(song, 0.50)
-            }
-        }
-
         for (artist in artistPicks) {
             if (selected.size >= limit) break
             val song = pool.firstOrNull { it.artist.equals(artist, ignoreCase = true) } ?: continue
-            if (song.videoId !in selected) {
-                selected[song.videoId] = RecommendationSeed(song, 0.55)
-            }
-        }
-
-        if (selected.size < limit) {
-            for (song in favorites) {
-                if (selected.size >= limit) break
-                if (song.videoId !in selected) {
-                    selected[song.videoId] = RecommendationSeed(song, 0.60)
-                }
-            }
+            addSeed(song, 0.70)
         }
         return selected.values.take(limit)
     }

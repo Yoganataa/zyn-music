@@ -42,7 +42,6 @@ class HomeChipMapperTest {
         assertEquals("lagu santai", HomeChipMapper.chillQuery("id"))
         assertEquals("lagu santai", HomeChipMapper.chillQuery("id-ID"))
         assertEquals("chill songs", HomeChipMapper.chillQuery("en"))
-        assertEquals("musik trending", HomeChipMapper.trendingQuery("id"))
-        assertEquals("trending music", HomeChipMapper.trendingQuery("de"))
+        assertEquals("charts", HomeChipMapper.CHARTS_CHIP_ID)
     }
 }

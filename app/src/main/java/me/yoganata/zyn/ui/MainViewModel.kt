@@ -15,6 +15,8 @@ import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.SharingStarted
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asStateFlow
+import kotlinx.coroutines.flow.collect
+import kotlinx.coroutines.flow.distinctUntilChanged
 import kotlinx.coroutines.flow.map
 import kotlinx.coroutines.flow.stateIn
 import kotlinx.coroutines.flow.update
@@ -25,7 +27,6 @@ import me.yoganata.zyn.MusicApplication
 import me.yoganata.zyn.R
 import me.yoganata.zyn.data.local.AppLanguage
 import me.yoganata.zyn.data.local.AudioQuality
-import me.yoganata.zyn.data.local.CachedPersonalHome
 import me.yoganata.zyn.data.local.CoverQuality
 import me.yoganata.zyn.data.local.DeviceProfile
 import me.yoganata.zyn.data.local.HiddenRecommendationEntity
@@ -34,7 +35,6 @@ import me.yoganata.zyn.data.local.PlaylistEntity
 import me.yoganata.zyn.data.local.PlaylistWithSongs
 import me.yoganata.zyn.data.local.TransitionMode
 import me.yoganata.zyn.data.local.toFavoriteEntity
-import me.yoganata.zyn.data.local.toPlayStat
 import me.yoganata.zyn.data.local.toPlaylistSongEntity
 import me.yoganata.zyn.data.local.toSong
 import me.yoganata.zyn.data.model.ArtistSuggestion
@@ -44,12 +44,8 @@ import me.yoganata.zyn.data.model.GenreCatalog
 import me.yoganata.zyn.data.model.HomeChip
 import me.yoganata.zyn.data.model.HomeChipMapper
 import me.yoganata.zyn.data.model.PersonalRow
-import me.yoganata.zyn.data.model.PersonalRowIds
-import me.yoganata.zyn.data.model.PlayStat
 import me.yoganata.zyn.data.model.Song
-import me.yoganata.zyn.data.personalization.RecommendationCandidate
-import me.yoganata.zyn.data.personalization.RecommendationEngine
-import me.yoganata.zyn.data.personalization.RecommendationSeed
+import me.yoganata.zyn.data.personalization.PersonalHomeCoordinator
 import me.yoganata.zyn.data.remote.ContentLocale
 import me.yoganata.zyn.data.update.UpdateInfo
 import me.yoganata.zyn.player.PlaybackService
@@ -116,6 +112,7 @@ class MainViewModel(application: Application) : AndroidViewModel(application) {
     private val offlineDao = app.database.offlineDao()
     private val offlineManager = app.offlineManager
     private val statsRecorder = app.statsRecorder
+    private val personalHome = PersonalHomeCoordinator(app, prefs, innerTube, deviceProfile)
 
     private val _homeSongs = MutableStateFlow<List<Song>>(emptyList())
     val homeSongs: StateFlow<List<Song>> = _homeSongs.asStateFlow()
@@ -132,21 +129,43 @@ class MainViewModel(application: Application) : AndroidViewModel(application) {
     private val _isLoadingChip = MutableStateFlow(false)
     val isLoadingChip: StateFlow<Boolean> = _isLoadingChip.asStateFlow()
 
+    private val _chartTitle = MutableStateFlow<String?>(null)
+    val chartTitle: StateFlow<String?> = _chartTitle.asStateFlow()
+
+    private val _chartSongs = MutableStateFlow<List<Song>>(emptyList())
+    val chartSongs: StateFlow<List<Song>> = _chartSongs.asStateFlow()
+
+    private val _isLoadingChart = MutableStateFlow(false)
+    val isLoadingChart: StateFlow<Boolean> = _isLoadingChart.asStateFlow()
+
+    private val _exploreGenres = MutableStateFlow<List<HomeChip>>(emptyList())
+    val exploreGenres: StateFlow<List<HomeChip>> = _exploreGenres.asStateFlow()
+
+    private val _selectedExploreGenre = MutableStateFlow<HomeChip?>(null)
+    val selectedExploreGenre: StateFlow<HomeChip?> = _selectedExploreGenre.asStateFlow()
+
+    private val _exploreGenreSongs = MutableStateFlow<List<Song>>(emptyList())
+    val exploreGenreSongs: StateFlow<List<Song>> = _exploreGenreSongs.asStateFlow()
+
+    private val _isLoadingExploreGenres = MutableStateFlow(false)
+
+    private val _isLoadingExploreGenreSongs = MutableStateFlow(false)
+    val isLoadingExploreGenreSongs: StateFlow<Boolean> = _isLoadingExploreGenreSongs.asStateFlow()
+
+    private var chartLoadedAt = 0L
+    private var chartJob: Job? = null
+    private var exploreGenresJob: Job? = null
+    private var exploreGenreJob: Job? = null
+    private val exploreGenreCache = object : LinkedHashMap<String, List<Song>>(8, 0.75f, true) {
+        override fun removeEldestEntry(eldest: MutableMap.MutableEntry<String, List<Song>>?): Boolean =
+            size > CHIP_CACHE_MAX
+    }
+
     private val _searchResults = MutableStateFlow<List<Song>>(emptyList())
     val exploreSongs: StateFlow<List<Song>> = _searchResults.asStateFlow()
 
     private val _isLoading = MutableStateFlow(false)
     val isLoading: StateFlow<Boolean> = _isLoading.asStateFlow()
-
-    private val _isLoadingMore = MutableStateFlow(false)
-    val isLoadingMore: StateFlow<Boolean> = _isLoadingMore.asStateFlow()
-
-    private val _canLoadMoreExplore = MutableStateFlow(false)
-    val canLoadMoreExplore: StateFlow<Boolean> = _canLoadMoreExplore.asStateFlow()
-
-    private var exploreContinuation: String? = null
-    private var exploreSeedVideoId: String? = null
-    private var isShowingHomeFeed = true
 
     // In-memory chip feed cache; only the last chip feed is persisted.
     private val chipCache = object : LinkedHashMap<String, List<Song>>(8, 0.75f, true) {
@@ -184,7 +203,21 @@ class MainViewModel(application: Application) : AndroidViewModel(application) {
     private val _isLoadingGenreArtists = MutableStateFlow(false)
     val isLoadingGenreArtists: StateFlow<Boolean> = _isLoadingGenreArtists.asStateFlow()
 
+    private val _isLoadingMoreArtists = MutableStateFlow(false)
+    val isLoadingMoreArtists: StateFlow<Boolean> = _isLoadingMoreArtists.asStateFlow()
+
+    private val _canLoadMoreArtists = MutableStateFlow(false)
+    val canLoadMoreArtists: StateFlow<Boolean> = _canLoadMoreArtists.asStateFlow()
+
+    private data class GenreArtistPage(
+        val query: String,
+        var continuation: String?
+    )
+
+    private val genreArtistPages = mutableListOf<GenreArtistPage>()
+    private val suggestedArtistNames = HashSet<String>()
     private var genreArtistSuggestionsJob: Job? = null
+    private var artistPagingJob: Job? = null
 
     private val _showArtistPicker = MutableStateFlow(false)
     val showArtistPicker: StateFlow<Boolean> = _showArtistPicker.asStateFlow()
@@ -199,18 +232,10 @@ class MainViewModel(application: Application) : AndroidViewModel(application) {
     val hiddenUndo: StateFlow<HiddenUndo?> = _hiddenUndo.asStateFlow()
 
     private var personalJob: Job? = null
-    private var personalSignalPlays = 0
     private var lastPersonalAttemptMs = 0L
     private var playsSincePersonalRefresh = 0
+    private var personalRefreshPending = false
     private val hiddenSongIds = HashSet<String>()
-
-    private data class CachedGenreSeeds(val songs: List<Song>, val savedAt: Long)
-
-    private val genreSeedCache = object : LinkedHashMap<String, CachedGenreSeeds>(8, 0.75f, true) {
-        override fun removeEldestEntry(
-            eldest: MutableMap.MutableEntry<String, CachedGenreSeeds>?
-        ): Boolean = size > GENRE_CACHE_MAX
-    }
 
     private val _imageCacheBytes = MutableStateFlow(0L)
     val imageCacheBytes: StateFlow<Long> = _imageCacheBytes.asStateFlow()
@@ -284,6 +309,18 @@ class MainViewModel(application: Application) : AndroidViewModel(application) {
             delay(3_000)
             update.checkSilently()
         }
+        // Flush a deferred personalization refresh once audio pauses.
+        viewModelScope.launch {
+            playback.state
+                .map { it.isPlaying }
+                .distinctUntilChanged()
+                .collect { playing ->
+                    if (!playing && personalRefreshPending) {
+                        personalRefreshPending = false
+                        loadPersonalHome(force = true)
+                    }
+                }
+        }
     }
 
     private fun loadHomeQuickPicks() {
@@ -299,8 +336,6 @@ class MainViewModel(application: Application) : AndroidViewModel(application) {
                     _homeChips.value = cached.chips
                     _selectedChip.value = cached.chips.firstOrNull { it.id == cached.selectedChipId }
                     _chipSongs.value = cached.chipSongs
-                    exploreSeedVideoId = cached.songs.firstOrNull()?.videoId
-                    _canLoadMoreExplore.value = isShowingHomeFeed && exploreSeedVideoId != null
                     if (_searchResults.value.isEmpty()) {
                         _searchResults.value = cached.songs
                     }
@@ -314,9 +349,6 @@ class MainViewModel(application: Application) : AndroidViewModel(application) {
                 val feed = innerTube.fetchHome()
                 if (feed.songs.isNotEmpty()) {
                     _homeSongs.value = feed.songs
-                    exploreSeedVideoId = feed.songs.firstOrNull()?.videoId
-                    exploreContinuation = null
-                    _canLoadMoreExplore.value = isShowingHomeFeed && exploreSeedVideoId != null
                     if (_searchResults.value.isEmpty()) {
                         _searchResults.value = feed.songs
                     }
@@ -404,6 +436,10 @@ class MainViewModel(application: Application) : AndroidViewModel(application) {
     /** Loads a quick mix from a Home shortcut (for example, Indonesian Pop). */
     fun loadQuickMix(chip: HomeChip) {
         _selectedChip.value = chip
+        if (chip.id == HomeChipMapper.CHARTS_CHIP_ID) {
+            loadChart()
+            return
+        }
         val cached = chipCache[chip.id]
         if (cached != null) {
             _chipSongs.value = cached
@@ -429,7 +465,7 @@ class MainViewModel(application: Application) : AndroidViewModel(application) {
         val cached = me.yoganata.zyn.data.local.CachedHome(
             songs = _homeSongs.value.take(HOME_CACHE_SONG_LIMIT),
             chips = _homeChips.value,
-            selectedChipId = selected?.id,
+            selectedChipId = selected?.id?.takeIf { it != HomeChipMapper.CHARTS_CHIP_ID },
             chipSongs = _chipSongs.value.take(CHIP_FEED_LIMIT),
             savedAt = System.currentTimeMillis(),
             contentLocale = ContentLocale.cacheKey(prefs.appLanguage.code)
@@ -456,14 +492,13 @@ class MainViewModel(application: Application) : AndroidViewModel(application) {
             val hiddenArtistKeys = hidden
                 .filter { it.type == HiddenRecommendationType.ARTIST }
                 .mapTo(HashSet()) { it.itemKey.lowercase() }
-            val cached = withContext(Dispatchers.IO) { app.personalHomeCache.load() }
+            val cached = withContext(Dispatchers.IO) { personalHome.cachedRows() }
             if (cached != null && prefs.personalizationEnabled) {
-                _personalRows.value = filterHiddenRows(
+                _personalRows.value = personalHome.filterHiddenRows(
                     rows = cached.rows,
                     hiddenSongs = hiddenSongs,
                     hiddenArtistKeys = hiddenArtistKeys
                 )
-                personalSignalPlays = cached.signalPlays
             }
             // Setup is already visible from the first frame on a fresh install.
             // Do not build personal rows behind it; finishing setup refreshes them.
@@ -474,24 +509,8 @@ class MainViewModel(application: Application) : AndroidViewModel(application) {
         }
     }
 
-    /** Removes hidden songs/artists from already stored rows. */
-    private fun filterHiddenRows(
-        rows: List<PersonalRow>,
-        hiddenSongs: Set<String>,
-        hiddenArtistKeys: Set<String>
-    ): List<PersonalRow> = rows.mapNotNull { row ->
-        if (row.artist?.trim()?.lowercase()?.let { it in hiddenArtistKeys } == true) {
-            return@mapNotNull null
-        }
-        val songs = row.songs.filterNot { song ->
-            song.videoId in hiddenSongs ||
-                song.artist.trim().lowercase() in hiddenArtistKeys
-        }
-        if (songs.isEmpty()) null else row.copy(songs = songs)
-    }
-
     /**
-     * Recomputes personal rows from local stats and the YouTube radio graph.
+     * Recomputes personal rows from local history and the YouTube radio graph.
      * The cache is used first so the UI does not wait for the network.
      */
     private fun loadPersonalHome(force: Boolean = false) {
@@ -508,137 +527,12 @@ class MainViewModel(application: Application) : AndroidViewModel(application) {
         personalJob = viewModelScope.launch {
             _isLoadingPersonal.value = true
             try {
-                val currentPlays = withContext(Dispatchers.IO) { songStatsDao.totalPlays() }
-                val lite = playback.state.value.liteMode
-                val hidden = withContext(Dispatchers.IO) { hiddenDao.all() }
-                val hiddenSongs = hidden
-                    .filter { it.type == HiddenRecommendationType.SONG }
-                    .mapTo(HashSet()) { it.itemKey }
-                val hiddenArtistKeys = hidden
-                    .filter { it.type == HiddenRecommendationType.ARTIST }
-                    .mapTo(HashSet()) { it.itemKey.lowercase() }
-                val cached = withContext(Dispatchers.IO) { app.personalHomeCache.load() }
-                if (cached != null && cached.rows.isNotEmpty() && _personalRows.value.isEmpty()) {
-                    _personalRows.value = filterHiddenRows(
-                        rows = cached.rows,
-                        hiddenSongs = hiddenSongs,
-                        hiddenArtistKeys = hiddenArtistKeys
-                    )
-                    personalSignalPlays = cached.signalPlays
-                }
-                if (!force && cached != null && cached.isFresh(
-                        maxAgeMs = if (lite) PERSONAL_CACHE_TTL_LITE_MS else PERSONAL_CACHE_TTL_MS,
-                        currentPlays = currentPlays
-                    )
-                ) {
-                    return@launch
-                }
-                if (!app.hasNetwork()) return@launch
-
-                val recentStats = withContext(Dispatchers.IO) { songStatsDao.recent(STATS_FETCH_LIMIT) }
-                val topStats = withContext(Dispatchers.IO) { songStatsDao.top(STATS_FETCH_LIMIT) }
-                val stats = (recentStats + topStats)
-                    .distinctBy { it.videoId }
-                    .map { it.toPlayStat() }
-                val favoriteSongs = withContext(Dispatchers.IO) {
-                    favoriteDao.getAll().map { it.toSong() }
-                }
-                val seedLimit = if (lite) 2 else deviceProfile.personalSeedLimit
-                val genreSeeds = resolveGenreSeeds(prefs.favoriteGenres, seedLimit)
-                if (stats.isEmpty() && favoriteSongs.isEmpty() &&
-                    prefs.favoriteArtists.isEmpty() && genreSeeds.isEmpty()
-                ) {
-                    _personalRows.value = emptyList()
-                    return@launch
-                }
-
-                val favoriteIds = favoriteSongs.mapTo(HashSet()) { it.videoId }
-                val seeds = RecommendationEngine.pickSeeds(
-                    stats = stats,
-                    favorites = favoriteSongs,
-                    onboardingArtists = prefs.favoriteArtists,
-                    fallbackSongs = _homeSongs.value,
-                    now = startedAt,
-                    limit = seedLimit,
-                    genreSeeds = genreSeeds
-                ).toMutableList()
-
-                // Onboarding artists missing from the feed/stats are searched first so
-                // recommendations can still start from zero.
-                if (seeds.size < seedLimit) {
-                    for (artist in prefs.favoriteArtists) {
-                        if (seeds.size >= seedLimit || !app.hasNetwork()) break
-                        if (seeds.any { it.song.artist.equals(artist, ignoreCase = true) }) continue
-                        try {
-                            val found = innerTube.searchSongs(artist)
-                                .firstOrNull { it.artist.contains(artist, ignoreCase = true) }
-                                ?: continue
-                            if (seeds.none { it.song.videoId == found.videoId }) {
-                                seeds += RecommendationSeed(found, 0.55)
-                            }
-                        } catch (e: CancellationException) {
-                            throw e
-                        } catch (e: Exception) {
-                            // Ignore an artist that fails the search; other seeds are still used.
-                            Log.d("Zyn", "Artist seed search failed: $artist", e)
-                        }
-                    }
-                }
-                if (seeds.isEmpty()) {
-                    _personalRows.value = emptyList()
-                    return@launch
-                }
-
-                val candidates = mutableListOf<RecommendationCandidate>()
-                for (seed in seeds) {
-                    if (!app.hasNetwork()) break
-                    try {
-                        val page = innerTube.fetchRadioSongs(seed.song.videoId)
-                        page.songs.take(SEED_CANDIDATE_LIMIT).forEachIndexed { index, song ->
-                            if (song.videoId != seed.song.videoId) {
-                                candidates += RecommendationCandidate(
-                                    song = song,
-                                    seedHits = 1,
-                                    seedWeight = seed.weight,
-                                    positionScore = 1.0 - index.toDouble() / SEED_CANDIDATE_LIMIT
-                                )
-                            }
-                        }
-                    } catch (e: CancellationException) {
-                        throw e
-                    } catch (e: Exception) {
-                        // One failed seed does not cancel the other recommendations.
-                        Log.d("Zyn", "Radio seed failed: ${seed.song.videoId}", e)
-                    }
-                }
-
-                val merged = RecommendationEngine.mergeCandidates(candidates)
-                val artistScores = RecommendationEngine.artistAffinity(stats, favoriteIds, startedAt)
-                val lastPlayed = stats.associate { it.song.videoId to it.lastPlayedAt }
-                val rows = buildPersonalRows(
-                    stats = stats,
-                    favoriteIds = favoriteIds,
-                    hiddenSongs = hiddenSongs,
-                    hiddenArtistKeys = hiddenArtistKeys,
-                    merged = merged,
-                    artistScores = artistScores,
-                    lastPlayed = lastPlayed,
-                    discovery = prefs.discoveryLevel,
-                    now = startedAt,
-                    lite = lite
+                val snapshot = personalHome.load(
+                    force = force,
+                    startedAt = startedAt,
+                    fallbackSongs = _homeSongs.value
                 )
-                _personalRows.value = rows
-                personalSignalPlays = currentPlays
-                val savedAt = System.currentTimeMillis()
-                withContext(Dispatchers.IO) {
-                    app.personalHomeCache.save(
-                        CachedPersonalHome(
-                            rows = rows,
-                            savedAt = savedAt,
-                            signalPlays = currentPlays
-                        )
-                    )
-                }
+                _personalRows.value = snapshot.rows
             } catch (e: CancellationException) {
                 throw e
             } catch (e: Exception) {
@@ -649,128 +543,30 @@ class MainViewModel(application: Application) : AndroidViewModel(application) {
         }
     }
 
-    /**
-     * Returns the cached search hits for [genreId], or searches once and keeps
-     * the first [GENRE_SEED_CANDIDATES] results. The cache lets the seed
-     * resolver reuse a genre search instead of repeating it.
-     */
-    private suspend fun genreCandidates(genreId: String, language: String): List<Song> {
-        val key = "$genreId|$language"
-        val now = System.currentTimeMillis()
-        genreSeedCache[key]?.takeIf { now - it.savedAt <= GENRE_CACHE_TTL_MS }?.let {
-            return it.songs
-        }
-        if (!app.hasNetwork()) return emptyList()
-        val query = GenreCatalog.byId(genreId)?.query(language) ?: return emptyList()
-        val found = try {
-            innerTube.searchSongs(query)
-        } catch (e: CancellationException) {
-            throw e
-        } catch (e: Exception) {
-            Log.d("Zyn", "Genre search failed: $genreId", e)
-            emptyList()
-        }
-        if (found.isNotEmpty()) {
-            genreSeedCache[key] = CachedGenreSeeds(
-                songs = found.take(GENRE_SEED_CANDIDATES),
-                savedAt = now
-            )
-        }
-        return found.take(GENRE_SEED_CANDIDATES)
+    /** Drops cached personal rows and refreshes after a taste change. */
+    private fun refreshTaste() {
+        personalHome.clearTasteCaches()
+        app.personalHomeCache.clear()
+        _personalRows.value = emptyList()
+        lastPersonalAttemptMs = 0L
+        if (prefs.personalizationEnabled) loadPersonalHome(force = true)
     }
 
     /**
-     * Resolves selected genres to one YouTube search hit each, keeping artists
-     * distinct so three genres do not all become the same seed.
+     * Refreshes recommendations after several new plays. The network work is
+     * deferred while audio is playing so a radio burst cannot starve ExoPlayer
+     * on a low-RAM device.
      */
-    private suspend fun resolveGenreSeeds(genreIds: List<String>, limit: Int): List<Song> {
-        val ids = GenreCatalog.sanitize(genreIds).take(limit)
-        if (ids.isEmpty()) return emptyList()
-        val language = prefs.appLanguage.code
-        val songs = mutableListOf<Song>()
-        val artists = HashSet<String>()
-        val knownIds = HashSet<String>()
-        for (id in ids) {
-            val song = genreCandidates(id, language).firstOrNull {
-                it.videoId !in knownIds && it.artist.trim().lowercase() !in artists
-            } ?: continue
-            songs += song
-            knownIds += song.videoId
-            artists += song.artist.trim().lowercase()
-        }
-        return songs
-    }
-
-    private fun buildPersonalRows(
-        stats: List<PlayStat>,
-        favoriteIds: Set<String>,
-        hiddenSongs: Set<String>,
-        hiddenArtistKeys: Set<String>,
-        merged: List<RecommendationCandidate>,
-        artistScores: Map<String, Double>,
-        lastPlayed: Map<String, Long>,
-        discovery: DiscoveryLevel,
-        now: Long,
-        lite: Boolean
-    ): List<PersonalRow> {
-        val used = HashSet<String>()
-        fun isHidden(song: Song): Boolean =
-            song.videoId in hiddenSongs ||
-                song.artist.trim().lowercase() in hiddenArtistKeys
-
-        val rows = mutableListOf<PersonalRow>()
-        val top = RecommendationEngine.topSongs(stats, favoriteIds, now, if (lite) 6 else 10)
-            .filterNot(::isHidden)
-            .filter { used.add(it.videoId) }
-        if (top.size >= 3) {
-            rows += PersonalRow(PersonalRowIds.TOP, songs = top)
-        }
-
-        val forgotten = RecommendationEngine.forgottenSongs(stats, favoriteIds, now, if (lite) 6 else 10)
-            .filterNot(::isHidden)
-            .filter { used.add(it.videoId) }
-        if (forgotten.size >= 3) {
-            rows += PersonalRow(PersonalRowIds.FORGOTTEN, songs = forgotten)
-        }
-
-        val forYou = RecommendationEngine.rankCandidates(
-            candidates = merged,
-            artistScores = artistScores,
-            hiddenSongs = hiddenSongs,
-            hiddenArtists = hiddenArtistKeys,
-            lastPlayedBySong = lastPlayed,
-            discovery = discovery,
-            now = now,
-            limit = if (lite) 20 else 25
-        ).filter { used.add(it.videoId) }
-        if (forYou.size >= 4) {
-            rows.add(0, PersonalRow(PersonalRowIds.FOR_YOU, songs = forYou))
-        }
-
-        val topArtist = RecommendationEngine.topArtist(stats, favoriteIds, now)
-        if (topArtist != null && topArtist.trim().lowercase() !in hiddenArtistKeys) {
-            val artistSongs = merged
-                .asSequence()
-                .filter { it.song.artist.equals(topArtist, ignoreCase = true) }
-                .sortedByDescending { it.positionScore + it.seedWeight }
-                .map { it.song }
-                .filter { used.add(it.videoId) }
-                .take(if (lite) 5 else 8)
-                .toList()
-            if (artistSongs.size >= 3) {
-                rows += PersonalRow(PersonalRowIds.ARTIST, artist = topArtist, songs = artistSongs)
-            }
-        }
-        return rows
-    }
-
-    /** Refreshes recommendations after several new plays. */
     private fun maybeRefreshPersonalAfterPlay() {
         if (!prefs.personalizationEnabled) return
         playsSincePersonalRefresh += 1
         if (playsSincePersonalRefresh < PERSONAL_REFRESH_PLAYS) return
         playsSincePersonalRefresh = 0
-        loadPersonalHome()
+        if (playback.state.value.isPlaying) {
+            personalRefreshPending = true
+        } else {
+            loadPersonalHome()
+        }
     }
 
     /** Opens the optional artist picker from Settings. */
@@ -797,11 +593,17 @@ class MainViewModel(application: Application) : AndroidViewModel(application) {
     /**
      * Fills the artist picker with the artists matching the selected genres.
      * Uses YouTube Music's artist search so each row can show a profile image;
-     * the list is never hardcoded.
+     * the list is never hardcoded. Each genre keeps its own continuation token
+     * so scrolling to the end can append another page.
      */
     fun suggestArtists(genres: List<String>) {
         genreArtistSuggestionsJob?.cancel()
+        artistPagingJob?.cancel()
         _genreArtistSuggestions.value = emptyList()
+        genreArtistPages.clear()
+        suggestedArtistNames.clear()
+        _canLoadMoreArtists.value = false
+        _isLoadingMoreArtists.value = false
         val ids = GenreCatalog.sanitize(genres)
         if (ids.isEmpty()) {
             _isLoadingGenreArtists.value = false
@@ -816,7 +618,12 @@ class MainViewModel(application: Application) : AndroidViewModel(application) {
                     val query = GenreCatalog.byId(id)?.query(language)
                         ?: return@map emptyList()
                     try {
-                        innerTube.searchArtists(query)
+                        val page = innerTube.searchArtists(query)
+                        genreArtistPages += GenreArtistPage(
+                            query = query,
+                            continuation = page.continuation
+                        )
+                        page.artists
                     } catch (e: CancellationException) {
                         throw e
                     } catch (e: Exception) {
@@ -825,13 +632,58 @@ class MainViewModel(application: Application) : AndroidViewModel(application) {
                     }
                 }
                 ensureActive()
-                _genreArtistSuggestions.value = ArtistSuggestions.fromGenreArtists(
+                val initial = ArtistSuggestions.fromGenreArtists(
                     genreArtists = genreArtists,
                     perGenre = artistShare(ids.size),
                     limit = ARTIST_SUGGESTION_LIMIT
                 )
+                initial.forEach { suggestedArtistNames += it.name.lowercase() }
+                _genreArtistSuggestions.value = initial
+                _canLoadMoreArtists.value = genreArtistPages.any { it.continuation != null }
             } finally {
                 if (isActive) _isLoadingGenreArtists.value = false
+            }
+        }
+    }
+
+    /** Appends one more artist-search page per selected genre. */
+    fun loadMoreArtists() {
+        if (_isLoadingMoreArtists.value || !_canLoadMoreArtists.value) return
+        if (!app.hasNetwork()) {
+            _canLoadMoreArtists.value = false
+            return
+        }
+        artistPagingJob?.cancel()
+        artistPagingJob = viewModelScope.launch {
+            _isLoadingMoreArtists.value = true
+            try {
+                val additions = mutableListOf<ArtistSuggestion>()
+                for (page in genreArtistPages) {
+                    val token = page.continuation ?: continue
+                    try {
+                        val next = innerTube.searchArtists(page.query, token)
+                        page.continuation = next.continuation
+                        additions += next.artists
+                    } catch (e: CancellationException) {
+                        throw e
+                    } catch (e: Exception) {
+                        Log.d("Zyn", "Artist page failed: ${page.query}", e)
+                    }
+                }
+                ensureActive()
+                val merged = _genreArtistSuggestions.value.toMutableList()
+                for (artist in additions) {
+                    if (merged.size >= MAX_ARTIST_SUGGESTIONS) break
+                    val key = artist.name.trim().lowercase()
+                    if (key.isEmpty() || !suggestedArtistNames.add(key)) continue
+                    merged += artist.copy(name = artist.name.trim())
+                }
+                _genreArtistSuggestions.value = merged
+                _canLoadMoreArtists.value =
+                    merged.size < MAX_ARTIST_SUGGESTIONS &&
+                    genreArtistPages.any { it.continuation != null }
+            } finally {
+                if (isActive) _isLoadingMoreArtists.value = false
             }
         }
     }
@@ -880,8 +732,7 @@ class MainViewModel(application: Application) : AndroidViewModel(application) {
         prefs.favoriteGenres = cleaned
         playback.updateState { it.copy(favoriteGenres = cleaned) }
         _showGenrePicker.value = false
-        genreSeedCache.clear()
-        if (prefs.personalizationEnabled) loadPersonalHome(force = true)
+        refreshTaste()
     }
 
     /**
@@ -913,7 +764,7 @@ class MainViewModel(application: Application) : AndroidViewModel(application) {
                 }
             }
             relatedCache.clear()
-            if (prefs.personalizationEnabled) loadPersonalHome(force = true)
+            refreshTaste()
         }
     }
 
@@ -927,6 +778,7 @@ class MainViewModel(application: Application) : AndroidViewModel(application) {
             _personalRows.value = emptyList()
             _isLoadingPersonal.value = false
             playsSincePersonalRefresh = 0
+            personalRefreshPending = false
         } else {
             loadPersonalHome(force = true)
         }
@@ -1040,30 +892,28 @@ class MainViewModel(application: Application) : AndroidViewModel(application) {
             playback.clearActiveSession()
             hiddenSongIds.clear()
             relatedCache.clear()
+            personalHome.clearTasteCaches()
             withContext(Dispatchers.IO) { app.personalHomeCache.clear() }
             _personalRows.value = emptyList()
             _hiddenArtists.value = emptyList()
-            personalSignalPlays = 0
             playsSincePersonalRefresh = 0
+            personalRefreshPending = false
             _statusMessage.value = UiMessage(R.string.personal_cleared)
             loadPersonalHome(force = true)
         }
     }
 
-    /** Searches songs through InnerTube, or returns Quick Picks when [query] is empty. */
+    /** Searches songs through InnerTube; a blank query returns to Explore's default view. */
     fun search(query: String) {
         if (query.isBlank()) {
-            isShowingHomeFeed = true
-            _searchResults.value = _homeSongs.value
-            _canLoadMoreExplore.value = exploreSeedVideoId != null
+            _searchResults.value = emptyList()
+            loadExplore()
             return
         }
         if (!app.hasNetwork()) {
             _statusMessage.value = UiMessage(R.string.error_offline)
             return
         }
-        isShowingHomeFeed = false
-        _canLoadMoreExplore.value = false
         viewModelScope.launch {
             _isLoading.value = true
             try {
@@ -1077,41 +927,128 @@ class MainViewModel(application: Application) : AndroidViewModel(application) {
         }
     }
 
-    /**
-     * Loads the next Explore page. The first page uses radio seeded by the first
-     * Quick Picks song; later pages use the continuation token.
-     */
-    fun loadMoreExplore() {
-        if (!isShowingHomeFeed || _isLoadingMore.value) return
-        // When offline, tell the user instead of firing a request that is guaranteed to fail.
+    /** Loads Explore's YouTube genre grid and the regional chart when needed. */
+    fun loadExplore() {
+        loadExploreGenres()
+        loadChart()
+    }
+
+    private fun loadExploreGenres() {
+        if (_exploreGenres.value.isNotEmpty() || _isLoadingExploreGenres.value) return
+        if (!app.hasNetwork()) return
+        exploreGenresJob?.cancel()
+        exploreGenresJob = viewModelScope.launch {
+            _isLoadingExploreGenres.value = true
+            try {
+                val genres = innerTube.fetchExploreGenres()
+                if (genres.isNotEmpty()) _exploreGenres.value = genres
+            } catch (e: CancellationException) {
+                throw e
+            } catch (e: Exception) {
+                Log.w("Zyn", "Failed to load Explore genres", e)
+            } finally {
+                _isLoadingExploreGenres.value = false
+            }
+        }
+    }
+
+    /** Loads or reuses the regional chart playlist. */
+    fun loadChart(force: Boolean = false) {
+        val fresh = chartLoadedAt > 0L &&
+            System.currentTimeMillis() - chartLoadedAt <= CHART_CACHE_TTL_MS
+        if (!force && fresh && _chartSongs.value.isNotEmpty()) {
+            if (_selectedChip.value?.id == HomeChipMapper.CHARTS_CHIP_ID) {
+                _chipSongs.value = _chartSongs.value
+            }
+            return
+        }
+        if (!app.hasNetwork()) {
+            if (_chartSongs.value.isEmpty()) {
+                _statusMessage.value = UiMessage(R.string.error_offline)
+            }
+            return
+        }
+        chartJob?.cancel()
+        chartJob = viewModelScope.launch {
+            _isLoadingChart.value = true
+            if (_selectedChip.value?.id == HomeChipMapper.CHARTS_CHIP_ID) {
+                _isLoadingChip.value = true
+            }
+            try {
+                val feed = innerTube.fetchChartFeed()
+                if (feed != null) {
+                    _chartTitle.value = feed.title
+                    _chartSongs.value = feed.songs.take(CHIP_FEED_LIMIT)
+                    chartLoadedAt = System.currentTimeMillis()
+                    if (_selectedChip.value?.id == HomeChipMapper.CHARTS_CHIP_ID) {
+                        _chipSongs.value = _chartSongs.value
+                    }
+                } else if (_chartSongs.value.isEmpty()) {
+                    _statusMessage.value = UiMessage(R.string.error_search)
+                }
+            } catch (e: CancellationException) {
+                throw e
+            } catch (e: Exception) {
+                Log.w("Zyn", "Failed to load charts", e)
+                if (_chartSongs.value.isEmpty()) {
+                    _statusMessage.value = UiMessage(R.string.error_search)
+                }
+            } finally {
+                _isLoadingChart.value = false
+                if (_selectedChip.value?.id == HomeChipMapper.CHARTS_CHIP_ID) {
+                    _isLoadingChip.value = false
+                }
+            }
+        }
+    }
+
+    /** Selects a YouTube mood/genre in Explore and loads its song feed. */
+    fun selectExploreGenre(chip: HomeChip) {
+        if (_selectedExploreGenre.value?.id == chip.id) {
+            _selectedExploreGenre.value = null
+            _exploreGenreSongs.value = emptyList()
+            exploreGenreJob?.cancel()
+            _isLoadingExploreGenreSongs.value = false
+            return
+        }
+        _selectedExploreGenre.value = chip
+        _exploreGenreSongs.value = emptyList()
+        _isLoadingExploreGenreSongs.value = false
+        val cached = exploreGenreCache[chip.id]
+        if (cached != null) {
+            _exploreGenreSongs.value = cached
+            return
+        }
+        exploreGenreJob?.cancel()
         if (!app.hasNetwork()) {
             _statusMessage.value = UiMessage(R.string.error_offline)
             return
         }
-        val seed = exploreSeedVideoId ?: return
-        _isLoadingMore.value = true
-        viewModelScope.launch {
+        exploreGenreJob = viewModelScope.launch {
+            _isLoadingExploreGenreSongs.value = true
             try {
-                val page = exploreContinuation?.let { innerTube.fetchRadioContinuation(it) }
-                    ?: innerTube.fetchRadioSongs(seed)
-                exploreContinuation = page.continuation
-                val knownIds = _homeSongs.value.mapTo(HashSet()) { it.videoId }
-                val fresh = page.songs.filter { it.videoId !in knownIds }
-                if (fresh.isEmpty()) {
-                    _canLoadMoreExplore.value = false
-                } else {
-                    _homeSongs.value = _homeSongs.value + fresh
-                    if (isShowingHomeFeed) {
-                        _searchResults.value = _searchResults.value + fresh
+                val songs = innerTube.fetchHomeChipFeed(chip)
+                    .distinctBy { it.videoId }
+                    .take(CHIP_FEED_LIMIT)
+                if (songs.isNotEmpty()) {
+                    exploreGenreCache[chip.id] = songs
+                    if (_selectedExploreGenre.value?.id == chip.id) {
+                        _exploreGenreSongs.value = songs
                     }
+                } else if (_selectedExploreGenre.value?.id == chip.id) {
+                    _statusMessage.value = UiMessage(R.string.error_search)
                 }
-                if (page.continuation == null) {
-                    _canLoadMoreExplore.value = false
-                }
+            } catch (e: CancellationException) {
+                throw e
             } catch (e: Exception) {
-                Log.w("Zyn", "Failed to load more songs", e)
+                Log.w("Zyn", "Failed to load Explore genre ${chip.label}", e)
+                if (_selectedExploreGenre.value?.id == chip.id) {
+                    _statusMessage.value = UiMessage(R.string.error_search)
+                }
             } finally {
-                _isLoadingMore.value = false
+                if (_selectedExploreGenre.value?.id == chip.id) {
+                    _isLoadingExploreGenreSongs.value = false
+                }
             }
         }
     }
@@ -1133,12 +1070,17 @@ class MainViewModel(application: Application) : AndroidViewModel(application) {
         _chipSongs.value = emptyList()
         _searchResults.value = emptyList()
         _personalRows.value = emptyList()
-        exploreSeedVideoId = null
-        exploreContinuation = null
-        _canLoadMoreExplore.value = false
+        _chartTitle.value = null
+        _chartSongs.value = emptyList()
+        chartLoadedAt = 0L
+        _exploreGenres.value = emptyList()
+        _selectedExploreGenre.value = null
+        _exploreGenreSongs.value = emptyList()
+        exploreGenreCache.clear()
         playback.updateState { it.copy(appLanguage = language) }
         loadHomeQuickPicks()
         loadPersonalHome(force = true)
+        loadExplore()
     }
 
     /** Fetches plain and synchronized lyrics from LRCLIB for the current song. */
@@ -1464,11 +1406,8 @@ class MainViewModel(application: Application) : AndroidViewModel(application) {
         /** Number of Related results cached per song. */
         const val RELATED_CACHE_MAX = 5
 
-        /** Personal recommendation cache age before recomputation. */
-        const val PERSONAL_CACHE_TTL_MS = 6L * 60L * 60L * 1000L
-
-        /** Longer cache in lite mode to save network and battery. */
-        const val PERSONAL_CACHE_TTL_LITE_MS = 12L * 60L * 60L * 1000L
+        /** Regional chart cache age. */
+        const val CHART_CACHE_TTL_MS = 6L * 60L * 60L * 1000L
 
         /** Minimum delay between recomputations to avoid flooding the network. */
         const val PERSONAL_REFRESH_COOLDOWN_MS = 5L * 60L * 1000L
@@ -1476,20 +1415,12 @@ class MainViewModel(application: Application) : AndroidViewModel(application) {
         /** Number of new plays before recommendations are recomputed. */
         const val PERSONAL_REFRESH_PLAYS = 3
 
-        /** Stat row limit read for scoring. */
-        const val STATS_FETCH_LIMIT = 200
-
-        /** Candidates fetched from one radio seed. */
-        const val SEED_CANDIDATE_LIMIT = 30
-
-        /** Genres kept in memory and the songs remembered per genre. */
-        const val GENRE_CACHE_MAX = 8
-        const val GENRE_SEED_CANDIDATES = 8
-        const val GENRE_CACHE_TTL_MS = 6L * 60L * 60L * 1000L
-
         /** Artists taken from each selected genre for the setup artist list. */
         const val ARTISTS_PER_GENRE = 8
         const val ARTIST_SUGGESTION_LIMIT = 20
+
+        /** Hard stop for the paged artist picker. */
+        const val MAX_ARTIST_SUGGESTIONS = 100
 
         /** Favorite artist limit from setup. */
         const val MAX_FAVORITE_ARTISTS = 5

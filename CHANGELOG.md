@@ -5,6 +5,31 @@ All notable changes to Zyn are recorded in this file.
 The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/),
 and versions follow [Semantic Versioning](https://semver.org/).
 
+## [0.1.1]
+
+### Added
+
+- Local Quick Picks built from the last 30 days of plays, plus genre mixes and
+  artist rows from the setup choices, so Home is not empty on a fresh install.
+- Paged artist suggestions: scrolling to the end loads another YouTube artist
+  search page in both setup and Settings.
+- Explore now uses YouTube's mood/genre grid and the regional chart playlist.
+
+### Changed
+
+- Home seeds follow recent plays, top plays, and favorites, matching stable
+  players. Genres and artists are cold-start signals and dedicated rows.
+- The YouTube Home list is labeled "Dari YouTube Music" instead of claiming to
+  be personalized, and the chart shortcut uses YouTube's chart data.
+- The release asset is `zyn-music.apk` (still one universal APK).
+
+### Fixed
+
+- Artist picks no longer lose their seed slot to a play and a genre on the Low
+  tier, and changing genres or artists clears the old personal rows immediately.
+- Personalization refreshes wait for playback to pause instead of competing with
+  audio on low-RAM devices.
+
 ## [0.1.0]
 
 First public release.

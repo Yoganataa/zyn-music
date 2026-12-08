@@ -89,64 +89,93 @@ class RecommendationEngineTest {
     }
 
     @Test
-    fun pickSeeds_combinesStatsOnboardingAndFavoritesWithoutDuplicates() {
-        val stats = listOf(
-            stat("a", artist = "Artis A"),
-            stat("b", artist = "Artis B"),
-            stat("c", artist = "Artis C")
+    fun seedMix_scalesEachHistoryCategory() {
+        assertEquals(
+            RecommendationEngine.SeedMix(recent = 1, top = 1, favorites = 1),
+            RecommendationEngine.seedMix(3)
         )
-        val favorites = listOf(song("d", artist = "Artis D"))
+        assertEquals(
+            RecommendationEngine.SeedMix(recent = 2, top = 1, favorites = 1),
+            RecommendationEngine.seedMix(4)
+        )
+        assertEquals(
+            RecommendationEngine.SeedMix(recent = 2, top = 2, favorites = 2),
+            RecommendationEngine.seedMix(6)
+        )
+    }
+
+    @Test
+    fun pickSeeds_mixesRecentTopAndFavoritesWithoutDuplicates() {
+        val recent = listOf(
+            stat("recent-a", artist = "Artis A"),
+            stat("recent-b", artist = "Artis B")
+        )
+        val top = listOf(
+            stat("recent-a", artist = "Artis A"),
+            stat("top-c", artist = "Artis C")
+        )
+        val favorites = listOf(song("favorite-d", artist = "Artis D"))
         val seeds = RecommendationEngine.pickSeeds(
-            stats = stats,
+            recent = recent,
+            top = top,
             favorites = favorites,
-            onboardingArtists = listOf("Artis C"),
+            onboardingArtists = emptyList(),
             fallbackSongs = emptyList(),
             now = now,
-            limit = 3
+            limit = 6
         )
 
-        assertEquals(3, seeds.size)
-        assertEquals(3, seeds.map { it.song.videoId }.distinct().size)
-        assertTrue(seeds.any { it.song.videoId == "c" })
+        assertEquals(
+            listOf("recent-a", "recent-b", "top-c", "favorite-d"),
+            seeds.map { it.song.videoId }
+        )
     }
 
     @Test
     fun pickSeeds_ignoresRadioOnlyPlays() {
-        val stats = listOf(
+        val recent = listOf(
             stat("radio", playCount = 40, explicitPlayCount = 0, radioPlayCount = 40)
         )
         val seeds = RecommendationEngine.pickSeeds(
-            stats = stats,
+            recent = recent,
+            top = recent,
             favorites = emptyList(),
             onboardingArtists = emptyList(),
             fallbackSongs = emptyList(),
             now = now,
-            limit = 2
+            limit = 3
         )
 
         assertTrue(seeds.isEmpty())
     }
 
     @Test
-    fun pickSeeds_usesExplicitPlay() {
-        val stats = listOf(stat("explicit", explicitPlayCount = 3, radioPlayCount = 40))
+    fun pickSeeds_coldStartUsesGenreAndArtistSeeds() {
+        val genreA = song("genre-a", artist = "Genre A")
+        val genreB = song("genre-b", artist = "Genre B")
+        val artistSong = song("artist-song", artist = "Artis Pilihan")
         val seeds = RecommendationEngine.pickSeeds(
-            stats = stats,
+            recent = emptyList(),
+            top = emptyList(),
             favorites = emptyList(),
-            onboardingArtists = emptyList(),
+            onboardingArtists = listOf("Artis Pilihan"),
             fallbackSongs = emptyList(),
             now = now,
-            limit = 2
+            limit = 3,
+            genreSeeds = listOf(genreA, genreB),
+            artistSeeds = listOf(artistSong)
         )
 
-        assertEquals(listOf("explicit"), seeds.map { it.song.videoId })
+        assertEquals(listOf("genre-a", "genre-b", "artist-song"), seeds.map { it.song.videoId })
+        assertEquals(0.70, seeds.first().weight, 0.0001)
     }
 
     @Test
-    fun pickSeeds_usesFallbackSongForOnboardingArtist() {
+    fun pickSeeds_coldStartUsesFallbackSongForOnboardingArtist() {
         val fallback = song("fallback", artist = "Artis Baru")
         val seeds = RecommendationEngine.pickSeeds(
-            stats = emptyList(),
+            recent = emptyList(),
+            top = emptyList(),
             favorites = emptyList(),
             onboardingArtists = listOf("Artis Baru"),
             fallbackSongs = listOf(fallback),
@@ -155,59 +184,62 @@ class RecommendationEngineTest {
         )
 
         assertEquals(listOf("fallback"), seeds.map { it.song.videoId })
-        assertEquals(0.55, seeds.first().weight, 0.0001)
+        assertEquals(0.70, seeds.first().weight, 0.0001)
     }
 
     @Test
-    fun pickSeeds_usesGenreSeedsBeforeArtistPicks() {
-        val genreA = song("genre-a", artist = "Genre A")
-        val genreB = song("genre-b", artist = "Genre B")
-        val artistSong = song("artist-song", artist = "Artis Pilihan")
+    fun pickSeeds_historyWinsOverOnboarding() {
+        val played = stat("played", artist = "Artis Lama")
         val seeds = RecommendationEngine.pickSeeds(
-            stats = emptyList(),
+            recent = listOf(played),
+            top = listOf(played),
             favorites = emptyList(),
             onboardingArtists = listOf("Artis Pilihan"),
-            fallbackSongs = listOf(artistSong),
+            fallbackSongs = listOf(song("artist-song", artist = "Artis Pilihan")),
             now = now,
             limit = 3,
-            genreSeeds = listOf(genreA, genreB)
+            genreSeeds = listOf(song("genre-a", artist = "Genre A")),
+            artistSeeds = listOf(song("artist-song", artist = "Artis Pilihan"))
         )
 
-        assertEquals(listOf("genre-a", "genre-b", "artist-song"), seeds.map { it.song.videoId })
-        assertEquals(0.50, seeds.first().weight, 0.0001)
+        assertEquals(listOf("played"), seeds.map { it.song.videoId })
     }
 
     @Test
-    fun pickSeeds_keepsArtistSlotOnLowTier() {
+    fun pickSeeds_reservesAnArtistSlotOnColdStart() {
         val genreA = song("genre-a", artist = "Genre A")
-        val genreB = song("genre-b", artist = "Genre B")
         val artistSong = song("artist-song", artist = "Artis Pilihan")
         val seeds = RecommendationEngine.pickSeeds(
-            stats = emptyList(),
+            recent = emptyList(),
+            top = emptyList(),
             favorites = emptyList(),
             onboardingArtists = listOf("Artis Pilihan"),
-            fallbackSongs = listOf(artistSong),
+            fallbackSongs = emptyList(),
             now = now,
             limit = 2,
-            genreSeeds = listOf(genreA, genreB)
+            genreSeeds = listOf(genreA),
+            artistSeeds = listOf(artistSong)
         )
 
         assertEquals(listOf("genre-a", "artist-song"), seeds.map { it.song.videoId })
     }
 
     @Test
-    fun pickSeeds_singleRemainingSlotPrefersGenreOverArtist() {
+    fun pickSeeds_fillsLeftoverSlotsFromTheSameArtist() {
         val seeds = RecommendationEngine.pickSeeds(
-            stats = listOf(stat("played", artist = "Artis Lain")),
+            recent = listOf(
+                stat("recent-a", artist = "Artis A"),
+                stat("recent-b", artist = "Artis A")
+            ),
+            top = listOf(stat("top-c", artist = "Artis A")),
             favorites = emptyList(),
-            onboardingArtists = listOf("Artis Pilihan"),
-            fallbackSongs = listOf(song("artist-song", artist = "Artis Pilihan")),
+            onboardingArtists = emptyList(),
+            fallbackSongs = emptyList(),
             now = now,
-            limit = 2,
-            genreSeeds = listOf(song("genre-a", artist = "Genre A"))
+            limit = 3
         )
 
-        assertEquals(listOf("played", "genre-a"), seeds.map { it.song.videoId })
+        assertEquals(listOf("recent-a", "recent-b", "top-c"), seeds.map { it.song.videoId })
     }
 
     @Test

@@ -12,7 +12,8 @@ place instead of adding a layer.
 MusicApplication (lazy singletons)
   └── MainActivity
         └── MainScreen (shell + tabs)
-              └── MainViewModel (screen, Home, personalization)
+              └── MainViewModel (screen, Home, Explore)
+                    ├── PersonalHomeCoordinator (rows, seeds, taste caches)
                     └── PlaybackCoordinator (player + queue)
                           ├── MediaController → PlaybackService (two ExoPlayers)
                           ├── InnerTubeClient (browse, radio, stream, lyrics)
@@ -35,7 +36,7 @@ clear above it. Tab bodies live in `ui/tabs/`; shared cards and rows live in
 | State | Owner | Notes |
 | --- | --- | --- |
 | Screen, selected tab, section | `MainScreen` | Compose `rememberSaveable`, no ViewModel round trip |
-| Home feed, chips, search, personal rows | `MainViewModel` | Network + cache work, hidden feedback |
+| Home feed, chips, search, Explore, personal rows | `MainViewModel` | Network + cache work, hidden feedback; row assembly in `PersonalHomeCoordinator` |
 | Playback, queue, radio, transitions, stats session | `PlaybackCoordinator` | Single writer for `PlayerUiState` |
 | Settings fields in `PlayerUiState` | `MainViewModel` | Written through `PlaybackCoordinator.updateState` |
 | Favorites, history, playlists, offline metadata | Room | Observed as `StateFlow` from DAOs |
@@ -85,17 +86,26 @@ the handoff. Do not move playback into the ViewModel or the UI.
   Playback must not use ANDROID_VR; it returns `LOGIN_REQUIRED`.
 - `HomeFeedCache` keeps the last good Home feed and chips. An empty response must
   not overwrite good songs; Home falls back to local quick picks.
-- `PersonalHomeCache` keeps personal rows for 6 hours (12 in lite mode).
+- `PersonalHomeCache` (version 2) keeps personal rows, including their genre id,
+  for 6 hours (12 in lite mode). A schema change discards old caches.
 - `StatsRecorder` writes `song_stats` with separate `explicitPlayCount` and
-  `radioPlayCount`. Seeds are chosen in this order: explicit plays, selected
-  genres, onboarding artists, then favorites. Radio plays rank candidates but
-  never choose seeds.
+  `radioPlayCount`. `PersonalHomeCoordinator` mixes seeds per `RecommendationEngine.seedMix`:
+  recent explicit plays, all-time top explicit plays, and favorites. Radio plays
+  rank candidates but never choose seeds.
+- On a fresh install with no history, selected genres and onboarding artists seed
+  the rows, and one seed slot stays free for an artist pick. Once any history
+  exists, genres and artists only produce their own rows, so they cannot crowd
+  out the history mix. Genre rows are limited to three (two in lite mode); artist
+  rows show up to two picked artists plus the top artist from history.
+- Local Quick Picks come from `SongStatsDao.topSince` over the last 30 days, so
+  the first Home row needs no network and is not empty on a new install.
 - `GenreCatalog` maps 13 stable ids to localized search queries; it contains no
-  artists or songs. At most three genres are used, and each resolves to a
-  YouTube search hit with a distinct artist. The setup and Settings artist
-  pickers use a separate artist search for the same genres, so each row can show
-  the artist's profile image; feed/history/favorites are used only when no genre
-  is selected.
+  artists or songs. The setup and Settings artist pickers page a separate artist
+  search for the same genres, 20 suggestions per request up to 100, so each row
+  can show the artist's profile image; feed/history/favorites are used only when
+  no genre is selected.
+- Explore uses YouTube's `FEmusic_moods_and_genres` grid and the regional
+  `FEmusic_charts` playlist instead of a trending search.
 
 ## Device budgets
 
@@ -145,7 +155,7 @@ adding an abstraction speculatively.
 | --- | --- |
 | Screen, layout, tab | `MainScreen`, `ui/tabs/*`, `ui/sheets/*`, `ui/components/*` |
 | Playback, queue, radio, transitions | `PlaybackCoordinator`, then pure rules in `QueueNavigator`/`QueueOps` |
-| Home feed, search, personalization | `MainViewModel`, `HomeFeedCache`, `RecommendationEngine` |
+| Home feed, search, Explore, personalization | `MainViewModel`, `PersonalHomeCoordinator`, `HomeFeedCache`, `RecommendationEngine` |
 | API, parsing, lyrics | `InnerTubeParser` or `LrcParser` first; transport in `InnerTubeClient` |
 | Persistence | Entity + DAO + `AppDatabase` migration; mapper in `SongEntities.kt` |
 | Settings | `AppPreferences`, ID/EN strings, and a control in `SettingsSheet` |

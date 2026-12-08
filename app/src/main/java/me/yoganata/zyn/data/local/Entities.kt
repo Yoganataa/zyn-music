@@ -190,6 +190,17 @@ interface SongStatsDao {
     @Query("SELECT * FROM song_stats ORDER BY playCount DESC, totalPlayedMs DESC LIMIT :limit")
     suspend fun top(limit: Int): List<SongStatsEntity>
 
+    /** Most-played songs whose last play is at or after [since]. */
+    @Query(
+        """
+        SELECT * FROM song_stats
+        WHERE lastPlayedAt >= :since
+        ORDER BY playCount DESC, totalPlayedMs DESC
+        LIMIT :limit
+        """
+    )
+    suspend fun topSince(since: Long, limit: Int): List<SongStatsEntity>
+
     @Query("SELECT COALESCE(SUM(playCount), 0) FROM song_stats")
     suspend fun totalPlays(): Int
 

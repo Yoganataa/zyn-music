@@ -62,6 +62,7 @@ class PersonalHomeCache(context: Context) {
                         JSONObject().apply {
                             put("id", row.id)
                             row.artist?.let { put("artist", it) }
+                            row.genre?.let { put("genre", it) }
                             put("songs", SongJson.toJsonArray(row.songs))
                         }
                     )
@@ -85,6 +86,7 @@ class PersonalHomeCache(context: Context) {
             rows += PersonalRow(
                 id = id,
                 artist = item.optString("artist").takeIf { it.isNotBlank() },
+                genre = item.optString("genre").takeIf { it.isNotBlank() },
                 songs = songs
             )
         }
@@ -99,6 +101,12 @@ class PersonalHomeCache(context: Context) {
     private companion object {
         const val PREFS_NAME = "zyn_personal_cache"
         const val KEY_PERSONAL = "personal_v1"
-        const val VERSION = 1
+
+        /**
+         * Version 2 stores the genre id for "Mix <genre>" rows. Version 1
+         * caches were built by the pre-history seed rule and are discarded so
+         * an update does not keep stale rows for a whole cache window.
+         */
+        const val VERSION = 2
     }
 }

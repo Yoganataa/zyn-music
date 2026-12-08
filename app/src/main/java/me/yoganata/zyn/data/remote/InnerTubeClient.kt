@@ -29,6 +29,18 @@ data class HomeFeed(
     val chips: List<HomeChip>
 )
 
+/** One page of the YouTube Music artist search. */
+data class ArtistPage(
+    val artists: List<ArtistSuggestion>,
+    val continuation: String?
+)
+
+/** The regional chart playlist and its songs. */
+data class ChartFeed(
+    val title: String,
+    val songs: List<Song>
+)
+
 /**
  * Lightweight InnerTube (`youtubei/v1`) client with no login and no JavaScript engine.
  * It uses `OkHttp` and Android's built-in `org.json` to keep APK size and RAM use minimal.
@@ -74,18 +86,31 @@ class InnerTubeClient(
 
     /**
      * Loads a mood/genre feed using the Home chip's `browseEndpoint.params`.
-     * If the chip has no params (a local curated chip), the result is empty and
-     * the caller can use [searchSongs] as a fallback.
+     * Some mood pages (for example Gaming) are landing pages of playlists
+     * instead of song lists, so the first playlist card is opened as a
+     * fallback. If the chip has no params (a local curated chip), the result is
+     * empty and the caller can use [searchSongs] instead.
      */
     suspend fun fetchHomeChipFeed(chip: HomeChip): List<Song> = withContext(Dispatchers.IO) {
         val params = chip.params?.takeIf { it.isNotBlank() } ?: return@withContext emptyList()
+        val browseId = chip.browseId ?: "FEmusic_home"
         val body = JSONObject().apply {
             put("context", webRemixContext())
-            put("browseId", chip.browseId ?: "FEmusic_home")
+            put("browseId", browseId)
             put("params", params)
         }
         val responseJson = postInnerTube(HOME_BROWSE_URL, body)
-        InnerTubeParser.parseSongsFromJsonTree(responseJson).distinctBy { it.videoId }
+        val songs = InnerTubeParser.parseSongsFromJsonTree(responseJson).distinctBy { it.videoId }
+        if (songs.isNotEmpty()) return@withContext songs
+
+        val playlist = InnerTubeParser.parseBrowsePlaylist(responseJson)
+            ?: return@withContext emptyList()
+        val pageBody = JSONObject().apply {
+            put("context", webRemixContext())
+            put("browseId", playlist.playlistId)
+        }
+        InnerTubeParser.parseSongsFromJsonTree(postInnerTube(HOME_BROWSE_URL, pageBody))
+            .distinctBy { it.videoId }
     }
 
     /**
@@ -128,24 +153,73 @@ class InnerTubeClient(
             put("query", query)
             put("params", SONG_FILTER_PARAMS)
         }
-        val responseJson = postInnerTube(SEARCH_URL, body)
-        InnerTubeParser.parseSongsFromJsonTree(responseJson).distinctBy { it.videoId }
+        InnerTubeParser.parseSongsFromJsonTree(postInnerTube(SEARCH_URL, body))
+            .distinctBy { it.videoId }
     }
 
     /**
      * Searches YouTube Music for artists matching [query], returning names and
      * square profile images for the setup and Settings pickers.
      */
-    suspend fun searchArtists(query: String): List<ArtistSuggestion> = withContext(Dispatchers.IO) {
-        if (query.isBlank()) return@withContext emptyList()
+    suspend fun searchArtists(
+        query: String,
+        continuation: String? = null
+    ): ArtistPage = withContext(Dispatchers.IO) {
+        if (query.isBlank() && continuation == null) {
+            return@withContext ArtistPage(emptyList(), null)
+        }
         val body = JSONObject().apply {
             put("context", webRemixContext())
-            put("query", query)
-            put("params", ARTIST_FILTER_PARAMS)
+            if (continuation != null) {
+                put("continuation", continuation)
+            } else {
+                put("query", query)
+                put("params", ARTIST_FILTER_PARAMS)
+            }
         }
         val responseJson = postInnerTube(SEARCH_URL, body)
-        InnerTubeParser.parseArtistsFromJsonTree(responseJson)
-            .distinctBy { it.name.lowercase() }
+        ArtistPage(
+            artists = InnerTubeParser.parseArtistsFromJsonTree(responseJson)
+                .distinctBy { it.name.lowercase() },
+            continuation = InnerTubeParser.parseContinuationToken(responseJson)
+        )
+    }
+
+    /**
+     * Loads YouTube Music's mood/genre buttons for Explore. Each chip carries
+     * the browse id and params used by [fetchHomeChipFeed].
+     */
+    suspend fun fetchExploreGenres(): List<HomeChip> = withContext(Dispatchers.IO) {
+        val body = JSONObject().apply {
+            put("context", webRemixContext())
+            put("browseId", EXPLORE_BROWSE_ID)
+        }
+        InnerTubeParser.parseMoodGenres(postInnerTube(HOME_BROWSE_URL, body))
+    }
+
+    /**
+     * Loads the regional chart playlist (for example "Trending 20 Indonesia")
+     * and its songs. Charts are YouTube's own data, not a local search.
+     */
+    suspend fun fetchChartFeed(): ChartFeed? = withContext(Dispatchers.IO) {
+        val chartsBody = JSONObject().apply {
+            put("context", webRemixContext())
+            put("browseId", CHARTS_BROWSE_ID)
+        }
+        val charts = postInnerTube(HOME_BROWSE_URL, chartsBody)
+        val playlist = InnerTubeParser.parseBrowsePlaylist(charts) ?: return@withContext null
+        val pageBody = JSONObject().apply {
+            put("context", webRemixContext())
+            put("browseId", playlist.playlistId)
+        }
+        val songs = InnerTubeParser.parseSongsFromJsonTree(
+            postInnerTube(HOME_BROWSE_URL, pageBody)
+        ).distinctBy { it.videoId }
+        if (songs.isEmpty()) {
+            null
+        } else {
+            ChartFeed(title = playlist.title, songs = songs)
+        }
     }
 
     /**
@@ -287,6 +361,8 @@ class InnerTubeClient(
             "https://music.youtube.com/youtubei/v1/browse?prettyPrint=false"
         private const val SEARCH_URL =
             "https://music.youtube.com/youtubei/v1/search?prettyPrint=false"
+        private const val CHARTS_BROWSE_ID = "FEmusic_charts"
+        private const val EXPLORE_BROWSE_ID = "FEmusic_moods_and_genres"
         private const val SONG_FILTER_PARAMS = "EgWKAQIIAWoKEAMQBBAJEAoQBQ%3D%3D"
         private const val ARTIST_FILTER_PARAMS = "EgWKAQIgAWoKEAMQBBAJEAoQBQ%3D%3D"
         private const val DEFAULT_USER_AGENT =

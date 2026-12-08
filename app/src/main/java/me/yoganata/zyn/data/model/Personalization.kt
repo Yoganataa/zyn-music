@@ -41,18 +41,26 @@ data class PlayStat(
 
 /**
  * One Home recommendation row. The title is not stored here so it can be
- * localized when rendered; [id] and [artist] are the display keys.
+ * localized when rendered; [id], [artist], and [genre] are the display keys.
+ *
+ * @property id Stable row type from [PersonalRowIds].
+ * @property artist Artist name for an artist row, or `null`.
+ * @property genre Stable [Genre] id for a genre row, or `null`.
+ * @property songs Songs shown in the row.
  */
 data class PersonalRow(
     val id: String,
     val artist: String? = null,
+    val genre: String? = null,
     val songs: List<Song>
 )
 
 /** Recommendation row IDs known to the UI. */
 object PersonalRowIds {
+    const val QUICK_PICKS = "quick_picks"
     const val FOR_YOU = "for_you"
     const val TOP = "top"
     const val FORGOTTEN = "forgotten"
     const val ARTIST = "artist"
+    const val GENRE = "genre"
 }

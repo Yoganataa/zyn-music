@@ -101,6 +101,9 @@ fun OnboardingSheet(
     suggestions: List<ArtistSuggestion>,
     genreSuggestions: List<ArtistSuggestion>,
     isLoadingGenreSuggestions: Boolean,
+    isLoadingMoreArtists: Boolean,
+    canLoadMoreArtists: Boolean,
+    onLoadMoreArtists: () -> Unit,
     onRequestArtistSuggestions: (genres: List<String>) -> Unit,
     onFinish: (artists: List<String>, genres: List<String>, discovery: DiscoveryLevel) -> Unit
 ) {
@@ -234,6 +237,9 @@ fun OnboardingSheet(
                             },
                             hasGenres = selectedGenres.isNotEmpty(),
                             isLoading = isLoadingGenreSuggestions && selectedGenres.isNotEmpty(),
+                            isLoadingMore = isLoadingMoreArtists,
+                            canLoadMore = canLoadMoreArtists,
+                            onLoadMore = onLoadMoreArtists,
                             modifier = Modifier.fillMaxSize()
                         )
                     }
@@ -776,6 +782,9 @@ private fun ArtistStep(
     suggestions: List<ArtistSuggestion>,
     hasGenres: Boolean,
     isLoading: Boolean,
+    isLoadingMore: Boolean,
+    canLoadMore: Boolean,
+    onLoadMore: () -> Unit,
     modifier: Modifier = Modifier
 ) {
     Column(modifier = modifier.fillMaxWidth()) {
@@ -810,6 +819,9 @@ private fun ArtistStep(
             selected = selected,
             suggestions = suggestions,
             isLoading = isLoading,
+            isLoadingMore = isLoadingMore,
+            canLoadMore = canLoadMore,
+            onLoadMore = onLoadMore,
             modifier = Modifier
                 .weight(1f)
                 .fillMaxWidth()

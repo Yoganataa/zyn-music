@@ -80,6 +80,15 @@ Other numbers:
 | Audio underruns | none in eight runs; one in the animations-off refresh run |
 | Release APK | 3.2 MB |
 
+### 0.1.1 re-check
+
+The 0.1.1 build was measured twice on the same Redmi 4A (no reboot, lite profile,
+playback running, personal and K-Pop genre rows filled): tabs 16.6% and 19.7%,
+player 65.0% and 54.3%, song changes 0% in both, cold start 837–855 ms, and
+49–50 MB PSS. Both runs stay inside the 0.1.0 ranges, so the new seed mix,
+Explore mood grid, and paged artist picker did not add measurable jank. This
+re-check ran twice instead of the three runs used above.
+
 ## Reading the numbers
 
 - Track changes are the only motion-free phase and stay at 0% jank in two runs

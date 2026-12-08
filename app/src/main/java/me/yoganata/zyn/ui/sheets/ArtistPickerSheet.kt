@@ -60,6 +60,7 @@ import androidx.compose.ui.unit.dp
 import coil3.compose.AsyncImage
 import me.yoganata.zyn.R
 import me.yoganata.zyn.data.model.ArtistSuggestion
+import me.yoganata.zyn.ui.components.LoadMoreFooter
 
 internal const val MAX_ARTISTS = 5
 
@@ -74,6 +75,9 @@ fun ArtistPickerSheet(
     suggestions: List<ArtistSuggestion>,
     hasGenres: Boolean,
     isLoading: Boolean,
+    isLoadingMore: Boolean,
+    canLoadMore: Boolean,
+    onLoadMore: () -> Unit,
     onDismiss: () -> Unit,
     onSave: (List<String>) -> Unit
 ) {
@@ -136,6 +140,9 @@ fun ArtistPickerSheet(
                 selected = selected,
                 suggestions = suggestions,
                 isLoading = isLoading,
+                isLoadingMore = isLoadingMore,
+                canLoadMore = canLoadMore,
+                onLoadMore = onLoadMore,
                 modifier = Modifier
                     .weight(1f)
                     .fillMaxWidth()
@@ -179,6 +186,9 @@ internal fun ArtistSelector(
     selected: SnapshotStateList<String>,
     suggestions: List<ArtistSuggestion>,
     isLoading: Boolean = false,
+    isLoadingMore: Boolean = false,
+    canLoadMore: Boolean = false,
+    onLoadMore: (() -> Unit)? = null,
     modifier: Modifier = Modifier
 ) {
     var query by remember { mutableStateOf("") }
@@ -292,6 +302,15 @@ internal fun ArtistSelector(
                         style = MaterialTheme.typography.bodyMedium,
                         color = MaterialTheme.colorScheme.onSurfaceVariant,
                         modifier = Modifier.padding(vertical = 20.dp)
+                    )
+                }
+            }
+            if (canLoadMore && onLoadMore != null) {
+                item(key = "load_more") {
+                    LoadMoreFooter(
+                        itemCount = filtered.size,
+                        isLoadingMore = isLoadingMore,
+                        onLoadMore = onLoadMore
                     )
                 }
             }

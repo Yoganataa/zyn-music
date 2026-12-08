@@ -15,7 +15,6 @@
 
     <!-- Empty states -->
     <string name="empty_loading">Loading recommendations…</string>
-    <string name="empty_search_hint">Type a song title to start searching</string>
     <string name="empty_favorites">No favorite songs yet</string>
     <string name="empty_offline">No offline songs yet</string>
     <string name="empty_history">No playback history yet</string>
@@ -125,24 +124,22 @@
     <string name="mood_energetic">Energetic</string>
     <string name="mood_heartbreak">Heartbreak</string>
     <string name="mood_focus">Focus</string>
-    <string name="mood_trending">Trending</string>
     <string name="home_recent_title">Recently played</string>
-    <string name="home_picks_title">Picked for you</string>
+    <string name="home_picks_title">From YouTube Music</string>
     <string name="home_see_all">All</string>
     <string name="home_quick_favorites">Liked songs</string>
     <string name="home_quick_mix">Chill Mix</string>
     <string name="home_quick_offline">Saved offline</string>
-    <string name="home_quick_pop">Trending today</string>
+    <string name="home_quick_pop">Charts</string>
     <string name="home_quick_playlist">Local playlists</string>
     <string name="home_quick_history">Play history</string>
     <string name="home_mix_title">%1$s Mix</string>
     <string name="home_mix_play">Play mix</string>
     <string name="home_mix_loading">Preparing mix…</string>
     <string name="home_empty_recent">No songs played yet</string>
-    <string name="home_empty_picks">No recommendations yet</string>
+    <string name="home_empty_picks">No songs from YouTube Music yet</string>
 
     <!-- Explore & Collection -->
-    <string name="explore_recommended">Explore music</string>
     <string name="explore_results_title">Results for \"%1$s\"</string>
     <string name="empty_search_no_result">No songs found</string>
     <string name="collection_subtitle">Music saved on your device</string>
@@ -206,10 +203,12 @@
     <string name="content_more">More options</string>
 
     <!-- Local personalization -->
+    <string name="personal_quick_picks">Quick picks</string>
     <string name="personal_for_you">For you</string>
     <string name="personal_top">Most played</string>
     <string name="personal_forgotten">Rediscover</string>
     <string name="personal_artist">Because you like %1$s</string>
+    <string name="personal_genre_mix">%1$s Mix</string>
     <string name="personal_play">Play</string>
     <string name="personal_loading">Building your recommendations…</string>
     <string name="personal_dislike_song">Not interested in this song</string>
