@@ -16,6 +16,9 @@ and versions follow [Semantic Versioning](https://semver.org/).
   `version.json`.
 - Song titles on cards and rows wrap to two lines instead of cutting the name,
   and the quick access gradient fills the whole card at every scale.
+- Settings rows stay readable at 320 dp with the largest font: the cache and row
+  actions move below the copy instead of squeezing the title, and the about
+  values align to their first line.
 
 ## [0.1.1]
 

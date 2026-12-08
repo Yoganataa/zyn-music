@@ -82,7 +82,9 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.vector.ImageVector
+import androidx.compose.ui.platform.LocalConfiguration
 import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.text.font.FontWeight
@@ -336,6 +338,7 @@ fun SettingsScreen(
                         .background(MaterialTheme.colorScheme.surface)
                         .padding(16.dp)
                 ) {
+                    val stackedAction = useStackedSettingActions()
                     Row(verticalAlignment = Alignment.CenterVertically) {
                         SettingsIcon(Icons.Default.Storage)
                         Spacer(Modifier.width(12.dp))
@@ -354,11 +357,13 @@ fun SettingsScreen(
                                 color = MaterialTheme.colorScheme.onSurfaceVariant
                             )
                         }
-                        TextButton(
-                            onClick = onClearImageCache,
-                            enabled = imageCacheBytes > 0L
-                        ) {
-                            Text(stringResource(R.string.settings_cache_clear))
+                        if (!stackedAction) {
+                            TextButton(
+                                onClick = onClearImageCache,
+                                enabled = imageCacheBytes > 0L
+                            ) {
+                                Text(stringResource(R.string.settings_cache_clear))
+                            }
                         }
                     }
                     LinearProgressIndicator(
@@ -377,6 +382,15 @@ fun SettingsScreen(
                         color = MaterialTheme.colorScheme.primary,
                         trackColor = MaterialTheme.colorScheme.surfaceVariant
                     )
+                    if (stackedAction) {
+                        TextButton(
+                            onClick = onClearImageCache,
+                            enabled = imageCacheBytes > 0L,
+                            modifier = Modifier.align(Alignment.End)
+                        ) {
+                            Text(stringResource(R.string.settings_cache_clear))
+                        }
+                    }
                 }
 
                 SettingsSectionLabel(stringResource(R.string.settings_section_personalization))
@@ -718,6 +732,7 @@ private fun ActionRow(
     enabled: Boolean,
     onClick: () -> Unit
 ) {
+    val stackedAction = useStackedSettingActions()
     Row(
         modifier = Modifier
             .fillMaxWidth()
@@ -740,13 +755,26 @@ private fun ActionRow(
                 style = MaterialTheme.typography.bodySmall,
                 color = MaterialTheme.colorScheme.onSurfaceVariant
             )
+            if (stackedAction) {
+                Text(
+                    text = actionLabel,
+                    style = MaterialTheme.typography.labelMedium,
+                    color = if (enabled) MaterialTheme.colorScheme.primary
+                    else MaterialTheme.colorScheme.onSurfaceVariant,
+                    modifier = Modifier
+                        .align(Alignment.End)
+                        .padding(top = 6.dp)
+                )
+            }
         }
-        Text(
-            text = actionLabel,
-            style = MaterialTheme.typography.labelMedium,
-            color = if (enabled) MaterialTheme.colorScheme.primary
-            else MaterialTheme.colorScheme.onSurfaceVariant
-        )
+        if (!stackedAction) {
+            Text(
+                text = actionLabel,
+                style = MaterialTheme.typography.labelMedium,
+                color = if (enabled) MaterialTheme.colorScheme.primary
+                else MaterialTheme.colorScheme.onSurfaceVariant
+            )
+        }
     }
 }
 
@@ -963,12 +991,14 @@ private fun OptionPill(
 
 @Composable
 private fun InfoRow(icon: ImageVector, label: String, value: String) {
-    Row(modifier = Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
+    Row(modifier = Modifier.fillMaxWidth(), verticalAlignment = Alignment.Top) {
         Icon(
             imageVector = icon,
             contentDescription = null,
             tint = MaterialTheme.colorScheme.onSurfaceVariant,
-            modifier = Modifier.size(16.dp)
+            modifier = Modifier
+                .padding(top = 2.dp)
+                .size(16.dp)
         )
         Spacer(Modifier.width(8.dp))
         Text(
@@ -976,9 +1006,28 @@ private fun InfoRow(icon: ImageVector, label: String, value: String) {
             style = MaterialTheme.typography.bodySmall,
             color = MaterialTheme.colorScheme.onSurfaceVariant
         )
+        Spacer(Modifier.width(12.dp))
         Spacer(Modifier.weight(1f))
-        Text(value, style = MaterialTheme.typography.bodySmall, fontWeight = FontWeight.Medium)
+        Text(
+            value,
+            style = MaterialTheme.typography.bodySmall,
+            fontWeight = FontWeight.Medium,
+            textAlign = TextAlign.End
+        )
     }
+}
+
+/**
+ * At 320 dp with the largest font there is no room for a row's copy and its
+ * action side by side; the action drops below the copy instead of squeezing
+ * the title into a broken wrap. Splitting the same width rule keeps the
+ * Settings list consistent over a font or display size change.
+ */
+@Composable
+private fun useStackedSettingActions(): Boolean {
+    val widthDp = LocalConfiguration.current.screenWidthDp
+    val fontScale = LocalDensity.current.fontScale
+    return widthDp < 340 || fontScale > 1.15f
 }
 
 private fun formatBytes(bytes: Long): String {
