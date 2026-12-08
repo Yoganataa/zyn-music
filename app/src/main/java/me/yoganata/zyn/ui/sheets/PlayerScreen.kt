@@ -265,54 +265,57 @@ fun PlayerScreen(
                     }
                 }
 
-                Row(
+                AnimatedContent(
+                    targetState = song,
+                    contentKey = { it.videoId },
                     modifier = Modifier
                         .fillMaxWidth()
                         .padding(top = 14.dp),
-                    verticalAlignment = Alignment.CenterVertically
-                ) {
-                    Box(modifier = Modifier.weight(1f)) {
-                        AnimatedContent(
-                            targetState = song,
-                            contentKey = { it.videoId },
+                    transitionSpec = {
+                        fadeIn(motion.spec(motion.medium)) togetherWith
+                            fadeOut(motion.spec(motion.short))
+                    },
+                    label = "player-track"
+                ) { current ->
+                    Column(modifier = Modifier.fillMaxWidth()) {
+                        // The title owns the full width so long names get their
+                        // two lines at the largest font scale. The actions ride
+                        // with the artist line instead of squeezing it.
+                        Text(
+                            text = current.title,
+                            style = MaterialTheme.typography.headlineSmall,
+                            maxLines = 2,
+                            overflow = TextOverflow.Ellipsis
+                        )
+                        Row(
                             modifier = Modifier.fillMaxWidth(),
-                            transitionSpec = {
-                                fadeIn(motion.spec(motion.medium)) togetherWith
-                                    fadeOut(motion.spec(motion.short))
-                            },
-                            label = "player-track"
-                        ) { current ->
-                            Column(modifier = Modifier.fillMaxWidth()) {
-                                Text(
-                                    text = current.title,
-                                    style = MaterialTheme.typography.headlineSmall,
-                                    maxLines = 2,
-                                    overflow = TextOverflow.Ellipsis
+                            verticalAlignment = Alignment.CenterVertically
+                        ) {
+                            Text(
+                                text = current.artist,
+                                style = MaterialTheme.typography.bodyLarge,
+                                color = MaterialTheme.colorScheme.onSurfaceVariant,
+                                maxLines = 1,
+                                overflow = TextOverflow.Ellipsis,
+                                modifier = Modifier.weight(1f)
+                            )
+                            IconButton(onClick = onAddToPlaylist) {
+                                Icon(
+                                    Icons.Default.AddCircleOutline,
+                                    contentDescription = stringResource(R.string.content_add_playlist),
+                                    tint = MaterialTheme.colorScheme.onBackground
                                 )
-                                Text(
-                                    text = current.artist,
-                                    style = MaterialTheme.typography.bodyLarge,
-                                    color = MaterialTheme.colorScheme.onSurfaceVariant,
-                                    maxLines = 1,
-                                    overflow = TextOverflow.Ellipsis
+                            }
+                            IconButton(onClick = onToggleFavorite) {
+                                Icon(
+                                    imageVector = if (isFavorite) Icons.Default.Favorite
+                                    else Icons.Default.FavoriteBorder,
+                                    contentDescription = stringResource(R.string.content_favorite),
+                                    tint = if (isFavorite) MaterialTheme.colorScheme.primary
+                                    else MaterialTheme.colorScheme.onBackground
                                 )
                             }
                         }
-                    }
-                    IconButton(onClick = onAddToPlaylist) {
-                        Icon(
-                            Icons.Default.AddCircleOutline,
-                            contentDescription = stringResource(R.string.content_add_playlist),
-                            tint = MaterialTheme.colorScheme.onBackground
-                        )
-                    }
-                    IconButton(onClick = onToggleFavorite) {
-                        Icon(
-                            imageVector = if (isFavorite) Icons.Default.Favorite else Icons.Default.FavoriteBorder,
-                            contentDescription = stringResource(R.string.content_favorite),
-                            tint = if (isFavorite) MaterialTheme.colorScheme.primary
-                            else MaterialTheme.colorScheme.onBackground
-                        )
                     }
                 }
 

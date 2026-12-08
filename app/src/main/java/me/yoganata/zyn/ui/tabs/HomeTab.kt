@@ -13,6 +13,7 @@ import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
+import androidx.compose.foundation.layout.fillMaxHeight
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
@@ -518,7 +519,7 @@ private fun RecentSongCard(song: Song, onClick: () -> Unit) {
             text = song.title,
             style = MaterialTheme.typography.bodyMedium,
             fontWeight = FontWeight.Bold,
-            maxLines = 1,
+            maxLines = 2,
             overflow = TextOverflow.Ellipsis
         )
         SongSubtitleText(text = song.artist)
@@ -562,7 +563,7 @@ private fun PersonalSongCard(
                 text = song.title,
                 style = MaterialTheme.typography.bodyMedium,
                 fontWeight = FontWeight.Bold,
-                maxLines = 1,
+                maxLines = 2,
                 overflow = TextOverflow.Ellipsis
             )
             SongSubtitleText(text = song.artist)
@@ -631,7 +632,8 @@ private fun QuickAccessCard(
     ) {
         Box(
             modifier = Modifier
-                .size(40.dp)
+                .width(40.dp)
+                .fillMaxHeight()
                 .background(Brush.linearGradient(item.colors)),
             contentAlignment = Alignment.Center
         ) {
