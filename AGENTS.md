@@ -82,6 +82,7 @@ Only rules that are not obvious from the code:
 - Room is v3 with `exportSchema = false`; `MIGRATION_1_2` and `MIGRATION_2_3` must stay. Entity changes need a version bump plus a migration; never destructive fallback on an existing install. Song metadata is duplicated across six entities and `toSong()`/`SongEntities.kt` mappers; update all.
 - Cancellation must be rethrown in playback, download, and update coroutines; otherwise a rapid track change or cancelled download is reported as a failure. Empty catches are forbidden: every catch logs, rethrows, or sets a user-visible error.
 - `PlaybackCoordinator` binds the `MediaController` ~350 ms after init so ExoPlayer creation does not compete with the first frame; `awaitController()` re-binds if the user taps earlier. Keep the delay.
+- `MainActivity.attachBaseContext` pins a configuration snapshot to apply the app language. `onResume` must recreate when the system `fontScale` or `densityDpi` differs from that snapshot, or the UI keeps the old scale after a font or display size change made while the app was in the background.
 - Source files have a 1,500-line soft limit; split by responsibility, not by layer. `./gradlew detekt` and `scripts/audit.sh` run in CI.
 - JVM tests need the real `org.json` test dependency; keep parser, queue, personalization, lyrics, and cache logic free of Android APIs. Test pure helpers, not `MainViewModel`.
 - minSdk 24 with Java 17 and no core-library desugaring: avoid `java.time` and APIs newer than 24 unless guarded.

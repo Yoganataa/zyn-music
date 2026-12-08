@@ -68,4 +68,19 @@ class MainActivity : ComponentActivity() {
             }
         }
     }
+
+    override fun onResume() {
+        super.onResume()
+        // attachBaseContext pins a configuration snapshot so the app language
+        // survives; a font or display size change while Zyn sits in the
+        // background leaves that snapshot stale and the UI keeps the old
+        // scale until the process restarts. Follow the system config instead.
+        val systemMetrics = application.resources.displayMetrics
+        val systemConfig = application.resources.configuration
+        if (systemConfig.fontScale != resources.configuration.fontScale ||
+            systemMetrics.densityDpi != resources.displayMetrics.densityDpi
+        ) {
+            recreate()
+        }
+    }
 }

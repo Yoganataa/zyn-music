@@ -5,6 +5,18 @@ All notable changes to Zyn are recorded in this file.
 The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/),
 and versions follow [Semantic Versioning](https://semver.org/).
 
+## [Unreleased]
+
+### Fixed
+
+- Font and display size changes made in system Settings while Zyn is in the
+  background now apply on return; the UI no longer keeps the old scale until
+  the process restarts.
+- Update notes render as headings and bullets instead of raw Markdown from
+  `version.json`.
+- Song titles on cards and rows wrap to two lines instead of cutting the name,
+  and the quick access gradient fills the whole card at every scale.
+
 ## [0.1.1]
 
 ### Added
