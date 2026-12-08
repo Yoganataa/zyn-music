@@ -7,6 +7,12 @@ and versions follow [Semantic Versioning](https://semver.org/).
 
 ## [Unreleased]
 
+### Changed
+
+- Settings option rows share the width when every label fits, subtitles are
+  shorter in both languages, and section spacing is tighter, so the cards no
+  longer leave a dead area beside the pills.
+
 ### Fixed
 
 - Font and display size changes made in system Settings while Zyn is in the

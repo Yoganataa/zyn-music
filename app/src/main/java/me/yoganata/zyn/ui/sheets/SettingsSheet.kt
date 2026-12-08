@@ -14,7 +14,6 @@ import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.ColumnScope
 import androidx.compose.foundation.layout.FlowRow
-import androidx.compose.foundation.layout.FlowRowScope
 import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
@@ -88,6 +87,7 @@ import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.text.rememberTextMeasurer
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.dp
 import me.yoganata.zyn.BuildConfig
@@ -188,6 +188,36 @@ fun SettingsScreen(
                         icon = Icons.Default.SwapHoriz,
                         title = stringResource(R.string.settings_transition_title),
                         subtitle = stringResource(R.string.settings_transition_subtitle),
+                        options = listOf(
+                            SegmentOption(
+                                label = stringResource(R.string.transition_gapless),
+                                selected = state.transitionMode == TransitionMode.GAPLESS,
+                                onClick = { onSelectTransition(TransitionMode.GAPLESS) }
+                            ),
+                            SegmentOption(
+                                label = stringResource(R.string.transition_crossfade),
+                                selected = state.transitionMode == TransitionMode.CROSSFADE,
+                                onClick = {
+                                    if (state.lowRamDevice &&
+                                        state.transitionMode != TransitionMode.CROSSFADE
+                                    ) {
+                                        showCrossfadeWarning = true
+                                    } else {
+                                        onSelectTransition(TransitionMode.CROSSFADE)
+                                    }
+                                }
+                            ),
+                            SegmentOption(
+                                label = stringResource(R.string.transition_fade),
+                                selected = state.transitionMode == TransitionMode.FADE,
+                                onClick = { onSelectTransition(TransitionMode.FADE) }
+                            ),
+                            SegmentOption(
+                                label = stringResource(R.string.transition_direct),
+                                selected = state.transitionMode == TransitionMode.DIRECT,
+                                onClick = { onSelectTransition(TransitionMode.DIRECT) }
+                            )
+                        ),
                         warning = if (state.lowRamDevice &&
                             state.transitionMode == TransitionMode.CROSSFADE
                         ) {
@@ -195,57 +225,29 @@ fun SettingsScreen(
                         } else {
                             null
                         }
-                    ) {
-                        OptionPill(
-                            label = stringResource(R.string.transition_gapless),
-                            selected = state.transitionMode == TransitionMode.GAPLESS,
-                            onClick = { onSelectTransition(TransitionMode.GAPLESS) },
-                        )
-                        OptionPill(
-                            label = stringResource(R.string.transition_crossfade),
-                            selected = state.transitionMode == TransitionMode.CROSSFADE,
-                            onClick = {
-                                if (state.lowRamDevice &&
-                                    state.transitionMode != TransitionMode.CROSSFADE
-                                ) {
-                                    showCrossfadeWarning = true
-                                } else {
-                                    onSelectTransition(TransitionMode.CROSSFADE)
-                                }
-                            },
-                        )
-                        OptionPill(
-                            label = stringResource(R.string.transition_fade),
-                            selected = state.transitionMode == TransitionMode.FADE,
-                            onClick = { onSelectTransition(TransitionMode.FADE) },
-                        )
-                        OptionPill(
-                            label = stringResource(R.string.transition_direct),
-                            selected = state.transitionMode == TransitionMode.DIRECT,
-                            onClick = { onSelectTransition(TransitionMode.DIRECT) },
-                        )
-                    }
+                    )
                     SegmentRow(
                         icon = Icons.Default.Equalizer,
                         title = stringResource(R.string.settings_audio_title),
-                        subtitle = stringResource(R.string.settings_audio_subtitle)
-                    ) {
-                        OptionPill(
-                            label = stringResource(R.string.quality_low_short),
-                            selected = state.audioQuality == AudioQuality.LOW,
-                            onClick = { onSelectQuality(AudioQuality.LOW) },
+                        subtitle = stringResource(R.string.settings_audio_subtitle),
+                        options = listOf(
+                            SegmentOption(
+                                label = stringResource(R.string.quality_low_short),
+                                selected = state.audioQuality == AudioQuality.LOW,
+                                onClick = { onSelectQuality(AudioQuality.LOW) }
+                            ),
+                            SegmentOption(
+                                label = stringResource(R.string.quality_normal_short),
+                                selected = state.audioQuality == AudioQuality.NORMAL,
+                                onClick = { onSelectQuality(AudioQuality.NORMAL) }
+                            ),
+                            SegmentOption(
+                                label = stringResource(R.string.quality_high_short),
+                                selected = state.audioQuality == AudioQuality.HIGH,
+                                onClick = { onSelectQuality(AudioQuality.HIGH) }
+                            )
                         )
-                        OptionPill(
-                            label = stringResource(R.string.quality_normal_short),
-                            selected = state.audioQuality == AudioQuality.NORMAL,
-                            onClick = { onSelectQuality(AudioQuality.NORMAL) },
-                        )
-                        OptionPill(
-                            label = stringResource(R.string.quality_high_short),
-                            selected = state.audioQuality == AudioQuality.HIGH,
-                            onClick = { onSelectQuality(AudioQuality.HIGH) },
-                        )
-                    }
+                    )
                     SwitchRow(
                         icon = Icons.Default.Lyrics,
                         title = stringResource(R.string.settings_karaoke_title),
@@ -294,40 +296,42 @@ fun SettingsScreen(
                     SegmentRow(
                         icon = Icons.Default.Image,
                         title = stringResource(R.string.settings_cover_title),
-                        subtitle = stringResource(R.string.settings_cover_subtitle)
-                    ) {
-                        OptionPill(
-                            label = stringResource(R.string.cover_low),
-                            selected = state.coverQuality == CoverQuality.LOW,
-                            onClick = { onSelectCoverQuality(CoverQuality.LOW) },
+                        subtitle = stringResource(R.string.settings_cover_subtitle),
+                        options = listOf(
+                            SegmentOption(
+                                label = stringResource(R.string.cover_low),
+                                selected = state.coverQuality == CoverQuality.LOW,
+                                onClick = { onSelectCoverQuality(CoverQuality.LOW) }
+                            ),
+                            SegmentOption(
+                                label = stringResource(R.string.cover_medium),
+                                selected = state.coverQuality == CoverQuality.MEDIUM,
+                                onClick = { onSelectCoverQuality(CoverQuality.MEDIUM) }
+                            ),
+                            SegmentOption(
+                                label = stringResource(R.string.cover_high),
+                                selected = state.coverQuality == CoverQuality.HIGH,
+                                onClick = { onSelectCoverQuality(CoverQuality.HIGH) }
+                            )
                         )
-                        OptionPill(
-                            label = stringResource(R.string.cover_medium),
-                            selected = state.coverQuality == CoverQuality.MEDIUM,
-                            onClick = { onSelectCoverQuality(CoverQuality.MEDIUM) },
-                        )
-                        OptionPill(
-                            label = stringResource(R.string.cover_high),
-                            selected = state.coverQuality == CoverQuality.HIGH,
-                            onClick = { onSelectCoverQuality(CoverQuality.HIGH) },
-                        )
-                    }
+                    )
                     SegmentRow(
                         icon = Icons.Default.Language,
                         title = stringResource(R.string.settings_language_title),
-                        subtitle = stringResource(R.string.settings_language_subtitle)
-                    ) {
-                        OptionPill(
-                            label = stringResource(R.string.language_indonesian),
-                            selected = state.appLanguage == AppLanguage.INDONESIAN,
-                            onClick = { onSelectLanguage(AppLanguage.INDONESIAN) },
+                        subtitle = stringResource(R.string.settings_language_subtitle),
+                        options = listOf(
+                            SegmentOption(
+                                label = stringResource(R.string.language_indonesian),
+                                selected = state.appLanguage == AppLanguage.INDONESIAN,
+                                onClick = { onSelectLanguage(AppLanguage.INDONESIAN) }
+                            ),
+                            SegmentOption(
+                                label = stringResource(R.string.language_english),
+                                selected = state.appLanguage == AppLanguage.ENGLISH,
+                                onClick = { onSelectLanguage(AppLanguage.ENGLISH) }
+                            )
                         )
-                        OptionPill(
-                            label = stringResource(R.string.language_english),
-                            selected = state.appLanguage == AppLanguage.ENGLISH,
-                            onClick = { onSelectLanguage(AppLanguage.ENGLISH) },
-                        )
-                    }
+                    )
                 }
 
                 SettingsSectionLabel(stringResource(R.string.settings_section_storage))
@@ -406,27 +410,28 @@ fun SettingsScreen(
                         icon = Icons.Default.Tune,
                         title = stringResource(R.string.settings_discovery_title),
                         subtitle = stringResource(R.string.settings_discovery_subtitle),
-                        enabled = state.personalizationEnabled
-                    ) {
-                        OptionPill(
-                            label = stringResource(R.string.discovery_familiar),
-                            selected = state.discoveryLevel == DiscoveryLevel.FAMILIAR,
-                            enabled = state.personalizationEnabled,
-                            onClick = { onSelectDiscovery(DiscoveryLevel.FAMILIAR) },
+                        enabled = state.personalizationEnabled,
+                        options = listOf(
+                            SegmentOption(
+                                label = stringResource(R.string.discovery_familiar),
+                                selected = state.discoveryLevel == DiscoveryLevel.FAMILIAR,
+                                enabled = state.personalizationEnabled,
+                                onClick = { onSelectDiscovery(DiscoveryLevel.FAMILIAR) }
+                            ),
+                            SegmentOption(
+                                label = stringResource(R.string.discovery_balanced),
+                                selected = state.discoveryLevel == DiscoveryLevel.BALANCED,
+                                enabled = state.personalizationEnabled,
+                                onClick = { onSelectDiscovery(DiscoveryLevel.BALANCED) }
+                            ),
+                            SegmentOption(
+                                label = stringResource(R.string.discovery_discover),
+                                selected = state.discoveryLevel == DiscoveryLevel.DISCOVER,
+                                enabled = state.personalizationEnabled,
+                                onClick = { onSelectDiscovery(DiscoveryLevel.DISCOVER) }
+                            )
                         )
-                        OptionPill(
-                            label = stringResource(R.string.discovery_balanced),
-                            selected = state.discoveryLevel == DiscoveryLevel.BALANCED,
-                            enabled = state.personalizationEnabled,
-                            onClick = { onSelectDiscovery(DiscoveryLevel.BALANCED) },
-                        )
-                        OptionPill(
-                            label = stringResource(R.string.discovery_discover),
-                            selected = state.discoveryLevel == DiscoveryLevel.DISCOVER,
-                            enabled = state.personalizationEnabled,
-                            onClick = { onSelectDiscovery(DiscoveryLevel.DISCOVER) },
-                        )
-                    }
+                    )
                     ActionRow(
                         icon = Icons.Default.Person,
                         title = stringResource(R.string.settings_artists_title),
@@ -610,7 +615,7 @@ private fun SettingsSectionLabel(text: String) {
         style = MaterialTheme.typography.labelMedium,
         fontWeight = FontWeight.Bold,
         color = MaterialTheme.colorScheme.onSurfaceVariant,
-        modifier = Modifier.padding(start = 4.dp, top = 24.dp, bottom = 10.dp)
+        modifier = Modifier.padding(start = 4.dp, top = 20.dp, bottom = 8.dp)
     )
 }
 
@@ -673,14 +678,21 @@ private fun SwitchRow(
     }
 }
 
+private class SegmentOption(
+    val label: String,
+    val selected: Boolean,
+    val enabled: Boolean = true,
+    val onClick: () -> Unit
+)
+
 @Composable
 private fun SegmentRow(
     icon: ImageVector,
     title: String,
     subtitle: String,
+    options: List<SegmentOption>,
     enabled: Boolean = true,
-    warning: String? = null,
-    content: @Composable FlowRowScope.() -> Unit
+    warning: String? = null
 ) {
     Column(
         modifier = Modifier
@@ -706,12 +718,37 @@ private fun SegmentRow(
             }
         }
         Spacer(Modifier.height(10.dp))
-        FlowRow(
-            modifier = Modifier.fillMaxWidth(),
-            horizontalArrangement = Arrangement.spacedBy(6.dp),
-            verticalArrangement = Arrangement.spacedBy(6.dp),
-            content = content
-        )
+        if (segmentsFillRow(options)) {
+            Row(
+                modifier = Modifier.fillMaxWidth(),
+                horizontalArrangement = Arrangement.spacedBy(6.dp)
+            ) {
+                options.forEach { option ->
+                    OptionPill(
+                        label = option.label,
+                        selected = option.selected,
+                        enabled = enabled && option.enabled,
+                        onClick = option.onClick,
+                        modifier = Modifier.weight(1f)
+                    )
+                }
+            }
+        } else {
+            FlowRow(
+                modifier = Modifier.fillMaxWidth(),
+                horizontalArrangement = Arrangement.spacedBy(6.dp),
+                verticalArrangement = Arrangement.spacedBy(6.dp)
+            ) {
+                options.forEach { option ->
+                    OptionPill(
+                        label = option.label,
+                        selected = option.selected,
+                        enabled = enabled && option.enabled,
+                        onClick = option.onClick
+                    )
+                }
+            }
+        }
         if (warning != null) {
             Spacer(Modifier.height(8.dp))
             Text(
@@ -721,6 +758,28 @@ private fun SegmentRow(
             )
         }
     }
+}
+
+/**
+ * Option pills share the row when every label still fits on one line, so the
+ * card does not leave a dead area beside a short left-aligned group without
+ * wrapping a label inside a stretched pill. The label is measured with the
+ * same style and font scale the pill draws, so a larger font simply falls back
+ * to the wrapping flow instead of guessing from the screen width.
+ */
+@Composable
+private fun segmentsFillRow(options: List<SegmentOption>): Boolean {
+    val density = LocalDensity.current
+    val measurer = rememberTextMeasurer()
+    val style = MaterialTheme.typography.labelMedium
+    val widestLabelDp = options.maxOf { option ->
+        with(density) {
+            measurer.measure(text = option.label, style = style).size.width.toDp().value
+        }
+    }
+    val cardWidthDp = LocalConfiguration.current.screenWidthDp - 72f
+    val segmentWidthDp = (cardWidthDp - 6f * (options.size - 1)) / options.size
+    return segmentWidthDp >= widestLabelDp + 25f
 }
 
 @Composable
@@ -897,19 +956,21 @@ private fun HiddenArtistsBlock(
         Row(verticalAlignment = Alignment.CenterVertically) {
             SettingsIcon(Icons.Default.PersonOff)
             Spacer(Modifier.width(12.dp))
-            Text(
-                text = stringResource(R.string.settings_hidden_title),
-                style = MaterialTheme.typography.titleSmall
-            )
+            Column(modifier = Modifier.weight(1f)) {
+                Text(
+                    text = stringResource(R.string.settings_hidden_title),
+                    style = MaterialTheme.typography.titleSmall
+                )
+                if (artists.isEmpty()) {
+                    Text(
+                        text = stringResource(R.string.settings_hidden_empty),
+                        style = MaterialTheme.typography.bodySmall,
+                        color = MaterialTheme.colorScheme.onSurfaceVariant
+                    )
+                }
+            }
         }
-        if (artists.isEmpty()) {
-            Text(
-                text = stringResource(R.string.settings_hidden_empty),
-                style = MaterialTheme.typography.bodySmall,
-                color = MaterialTheme.colorScheme.onSurfaceVariant,
-                modifier = Modifier.padding(start = 52.dp, top = 4.dp)
-            )
-        } else {
+        if (artists.isNotEmpty()) {
             Spacer(Modifier.height(10.dp))
             LazyRow(
                 horizontalArrangement = Arrangement.spacedBy(8.dp),

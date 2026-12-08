@@ -49,11 +49,11 @@
     <!-- Settings -->
     <string name="settings_title">Settings</string>
     <string name="settings_language_title">Language</string>
-    <string name="settings_language_subtitle">App display language</string>
+    <string name="settings_language_subtitle">App language</string>
     <string name="language_indonesian">Bahasa Indonesia</string>
     <string name="language_english">English</string>
     <string name="settings_transition_title">Track Transition</string>
-    <string name="settings_transition_subtitle">Gapless, a 6-second crossfade, a short fade, or a direct switch</string>
+    <string name="settings_transition_subtitle">How tracks change</string>
     <string name="transition_gapless">Gapless</string>
     <string name="transition_crossfade">Crossfade</string>
     <string name="transition_fade">Fade 1.5s</string>
@@ -174,14 +174,14 @@
     <!-- New settings -->
     <string name="settings_section_playback">Playback</string>
     <string name="settings_lite_title">Lite mode</string>
-    <string name="settings_lite_subtitle">Automatically on for 3 GB RAM devices and below</string>
+    <string name="settings_lite_subtitle">Automatic on low-RAM phones</string>
     <string name="settings_animations_title">Animations</string>
-    <string name="settings_animations_subtitle">Progress wave &amp; screen transitions</string>
-    <string name="settings_animations_lite_subtitle">Automatically shorter while lite mode is on</string>
+    <string name="settings_animations_subtitle">On-screen motion</string>
+    <string name="settings_animations_lite_subtitle">Shorter in lite mode</string>
     <string name="settings_cover_title">Album cover</string>
-    <string name="settings_cover_subtitle">Low = saves more memory</string>
+    <string name="settings_cover_subtitle">Cover image quality</string>
     <string name="settings_audio_title">Audio</string>
-    <string name="settings_audio_subtitle">Data saver is best for weak signal</string>
+    <string name="settings_audio_subtitle">Playback quality</string>
     <string name="settings_section_storage">Storage</string>
     <string name="settings_cache_title">Image cache</string>
     <string name="settings_cache_usage">%1$s of %2$s</string>
@@ -234,13 +234,13 @@
     <!-- Personalization and appearance settings -->
     <string name="settings_section_appearance">Appearance &amp; language</string>
     <string name="settings_dynamic_color_title">Dynamic color</string>
-    <string name="settings_dynamic_color_subtitle">Accent follows your wallpaper</string>
-    <string name="settings_dynamic_color_unavailable">Available on Android 12 and above</string>
+    <string name="settings_dynamic_color_subtitle">Match your wallpaper</string>
+    <string name="settings_dynamic_color_unavailable">Requires Android 12+</string>
     <string name="settings_karaoke_title">Karaoke</string>
-    <string name="settings_karaoke_subtitle">Highlight lyrics as the song plays</string>
-    <string name="settings_karaoke_lite_subtitle">Lite mode: line highlight without animation</string>
+    <string name="settings_karaoke_subtitle">Highlight the current line</string>
+    <string name="settings_karaoke_lite_subtitle">Line highlight without animation</string>
     <string name="settings_update_title">Update app</string>
-    <string name="settings_update_subtitle">Check the latest release on GitHub</string>
+    <string name="settings_update_subtitle">Latest release from GitHub</string>
     <string name="settings_update_action">Check</string>
     <string name="update_checking_title">Checking for updates</string>
     <string name="update_checking_message">Contacting GitHub…</string>
@@ -267,9 +267,9 @@
     <string name="update_close">Close</string>
     <string name="settings_section_personalization">Personalization</string>
     <string name="settings_personal_title">Local personalization</string>
-    <string name="settings_personal_subtitle">Recommendations from what you play on this device</string>
+    <string name="settings_personal_subtitle">From what you listen to</string>
     <string name="settings_discovery_title">Discovery level</string>
-    <string name="settings_discovery_subtitle">How far recommendations stray from your habits</string>
+    <string name="settings_discovery_subtitle">How adventurous suggestions are</string>
     <string name="discovery_familiar">Familiar</string>
     <string name="discovery_balanced">Balanced</string>
     <string name="discovery_discover">Discover</string>
@@ -281,11 +281,11 @@
     <string name="settings_artists_empty">No artists selected yet</string>
     <string name="settings_artists_action">Edit</string>
     <string name="settings_hidden_title">Hidden artists</string>
-    <string name="settings_hidden_empty">No hidden artists</string>
-    <string name="settings_clear_personal">Clear personalization data</string>
-    <string name="settings_clear_personal_subtitle">Removes listening stats and the hidden list.</string>
-    <string name="settings_clear_personal_confirm_title">Clear personalization data?</string>
-    <string name="settings_clear_personal_confirm_message">Listening stats and hidden items will be removed. Favorites and playlists stay safe.</string>
+    <string name="settings_hidden_empty">No hidden artists yet</string>
+    <string name="settings_clear_personal">Clear personalization</string>
+    <string name="settings_clear_personal_subtitle">Listening stats and hidden suggestions.</string>
+    <string name="settings_clear_personal_confirm_title">Clear personalization?</string>
+    <string name="settings_clear_personal_confirm_message">Listening stats and hidden suggestions will be removed. Favorites and playlists stay safe.</string>
     <string name="settings_clear_personal_confirm">Clear</string>
 
     <!-- Device check and setup -->

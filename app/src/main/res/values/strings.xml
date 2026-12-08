@@ -49,11 +49,11 @@
     <!-- Settings -->
     <string name="settings_title">Pengaturan</string>
     <string name="settings_language_title">Bahasa</string>
-    <string name="settings_language_subtitle">Bahasa tampilan aplikasi</string>
+    <string name="settings_language_subtitle">Bahasa aplikasi</string>
     <string name="language_indonesian">Bahasa Indonesia</string>
     <string name="language_english">English</string>
     <string name="settings_transition_title">Transisi Lagu</string>
-    <string name="settings_transition_subtitle">Gapless, crossfade 6 detik, fade singkat, atau langsung</string>
+    <string name="settings_transition_subtitle">Cara perpindahan lagu</string>
     <string name="transition_gapless">Gapless</string>
     <string name="transition_crossfade">Crossfade</string>
     <string name="transition_fade">Fade 1,5s</string>
@@ -79,7 +79,7 @@
     <string name="settings_donation_value">payment.yoganata.me</string>
     <string name="settings_donation_url">https://payment.yoganata.me</string>
     <string name="settings_credits_title">Kredit</string>
-    <string name="settings_credits_value">Daftar pustaka dan layanan</string>
+    <string name="settings_credits_value">Pustaka dan layanan</string>
     <string name="settings_license_title">Lisensi</string>
     <string name="settings_license_value">GNU GPL v3.0</string>
 
@@ -173,17 +173,17 @@
     <!-- New settings -->
     <string name="settings_section_playback">Pemutaran</string>
     <string name="settings_lite_title">Mode ringan</string>
-    <string name="settings_lite_subtitle">Otomatis aktif di HP RAM 3 GB ke bawah</string>
+    <string name="settings_lite_subtitle">Otomatis di HP RAM kecil</string>
     <string name="settings_animations_title">Animasi</string>
-    <string name="settings_animations_subtitle">Gelombang progres &amp; transisi layar</string>
-    <string name="settings_animations_lite_subtitle">Otomatis lebih singkat saat mode ringan aktif</string>
+    <string name="settings_animations_subtitle">Efek gerak di layar</string>
+    <string name="settings_animations_lite_subtitle">Lebih singkat saat mode ringan</string>
     <string name="settings_cover_title">Sampul album</string>
-    <string name="settings_cover_subtitle">Rendah = lebih hemat memori</string>
+    <string name="settings_cover_subtitle">Kualitas gambar sampul</string>
     <string name="settings_audio_title">Audio</string>
-    <string name="settings_audio_subtitle">Hemat cocok untuk sinyal lemah</string>
+    <string name="settings_audio_subtitle">Kualitas audio</string>
     <string name="settings_section_storage">Penyimpanan</string>
     <string name="settings_cache_title">Cache gambar</string>
-    <string name="settings_cache_usage">%1$s dari %2$s</string>
+    <string name="settings_cache_usage">%1$s / %2$s</string>
     <string name="settings_cache_clear">Bersihkan</string>
     <string name="settings_section_about">Tentang</string>
     <string name="cover_low">Rendah</string>
@@ -234,13 +234,13 @@
     <!-- Personalization and appearance settings -->
     <string name="settings_section_appearance">Tampilan &amp; bahasa</string>
     <string name="settings_dynamic_color_title">Warna dinamis</string>
-    <string name="settings_dynamic_color_subtitle">Aksen mengikuti wallpaper perangkat</string>
-    <string name="settings_dynamic_color_unavailable">Tersedia di Android 12 ke atas</string>
+    <string name="settings_dynamic_color_subtitle">Ikuti warna wallpaper</string>
+    <string name="settings_dynamic_color_unavailable">Butuh Android 12+</string>
     <string name="settings_karaoke_title">Karaoke</string>
-    <string name="settings_karaoke_subtitle">Sorot lirik mengikuti lagu</string>
-    <string name="settings_karaoke_lite_subtitle">Mode ringan: sorot per baris tanpa animasi</string>
+    <string name="settings_karaoke_subtitle">Lirik menyala per baris</string>
+    <string name="settings_karaoke_lite_subtitle">Sorot per baris tanpa animasi</string>
     <string name="settings_update_title">Perbarui aplikasi</string>
-    <string name="settings_update_subtitle">Periksa rilis terbaru dari GitHub</string>
+    <string name="settings_update_subtitle">Rilis terbaru dari GitHub</string>
     <string name="settings_update_action">Periksa</string>
     <string name="update_checking_title">Memeriksa pembaruan</string>
     <string name="update_checking_message">Menghubungi GitHub…</string>
@@ -267,9 +267,9 @@
     <string name="update_close">Tutup</string>
     <string name="settings_section_personalization">Personalisasi</string>
     <string name="settings_personal_title">Personalisasi lokal</string>
-    <string name="settings_personal_subtitle">Rekomendasi dari lagu yang kamu dengar di perangkat ini</string>
+    <string name="settings_personal_subtitle">Dari lagu yang kamu dengar</string>
     <string name="settings_discovery_title">Tingkat eksplorasi</string>
-    <string name="settings_discovery_subtitle">Seberapa jauh rekomendasi keluar dari kebiasaanmu</string>
+    <string name="settings_discovery_subtitle">Seberapa berani saran baru</string>
     <string name="discovery_familiar">Familiar</string>
     <string name="discovery_balanced">Seimbang</string>
     <string name="discovery_discover">Jelajah</string>
@@ -281,11 +281,11 @@
     <string name="settings_artists_empty">Belum ada artis dipilih</string>
     <string name="settings_artists_action">Atur</string>
     <string name="settings_hidden_title">Artis disembunyikan</string>
-    <string name="settings_hidden_empty">Tidak ada artis yang disembunyikan</string>
-    <string name="settings_clear_personal">Hapus data personalisasi</string>
-    <string name="settings_clear_personal_subtitle">Menghapus statistik dengar dan daftar yang disembunyikan.</string>
-    <string name="settings_clear_personal_confirm_title">Hapus data personalisasi?</string>
-    <string name="settings_clear_personal_confirm_message">Statistik dengar dan daftar yang disembunyikan akan dihapus. Favorit dan playlist tetap aman.</string>
+    <string name="settings_hidden_empty">Belum ada artis disembunyikan</string>
+    <string name="settings_clear_personal">Hapus personalisasi</string>
+    <string name="settings_clear_personal_subtitle">Statistik dengar dan rekomendasi tersembunyi.</string>
+    <string name="settings_clear_personal_confirm_title">Hapus personalisasi?</string>
+    <string name="settings_clear_personal_confirm_message">Statistik dengar dan rekomendasi tersembunyi akan dihapus. Favorit dan playlist tetap aman.</string>
     <string name="settings_clear_personal_confirm">Hapus</string>
 
     <!-- Device check and setup -->
