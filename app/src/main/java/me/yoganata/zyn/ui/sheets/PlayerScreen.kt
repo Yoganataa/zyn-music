@@ -552,34 +552,41 @@ private fun PlayerTabs(activePanel: Int, onSelect: (Int) -> Unit) {
     Row(
         modifier = Modifier
             .fillMaxWidth()
-            .padding(top = 8.dp),
-        horizontalArrangement = Arrangement.SpaceEvenly
+            .padding(top = 8.dp)
     ) {
         PlayerTab(
             label = stringResource(R.string.player_tab_next),
             selected = activePanel == 1,
-            onClick = { onSelect(1) }
+            onClick = { onSelect(1) },
+            modifier = Modifier.weight(1f)
         )
         PlayerTab(
             label = stringResource(R.string.player_lyrics),
             selected = activePanel == 2,
-            onClick = { onSelect(2) }
+            onClick = { onSelect(2) },
+            modifier = Modifier.weight(1f)
         )
         PlayerTab(
             label = stringResource(R.string.player_tab_related),
             selected = activePanel == 3,
-            onClick = { onSelect(3) }
+            onClick = { onSelect(3) },
+            modifier = Modifier.weight(1f)
         )
     }
 }
 
 @Composable
-private fun PlayerTab(label: String, selected: Boolean, onClick: () -> Unit) {
+private fun PlayerTab(
+    label: String,
+    selected: Boolean,
+    onClick: () -> Unit,
+    modifier: Modifier = Modifier
+) {
     Column(
-        modifier = Modifier
+        modifier = modifier
             .clip(RoundedCornerShape(12.dp))
             .clickable(onClick = onClick)
-            .padding(horizontal = 16.dp, vertical = 8.dp),
+            .padding(horizontal = 4.dp, vertical = 8.dp),
         horizontalAlignment = Alignment.CenterHorizontally
     ) {
         Text(

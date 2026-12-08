@@ -1,6 +1,7 @@
 package me.yoganata.zyn.ui.components
 
 import android.content.Context
+import android.os.Build
 import android.util.Log
 import android.graphics.Bitmap
 import android.graphics.Canvas
@@ -16,8 +17,10 @@ import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.platform.LocalContext
 import coil3.BitmapImage
 import coil3.SingletonImageLoader
+import coil3.request.ErrorResult
 import coil3.request.ImageRequest
 import coil3.request.SuccessResult
+import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.withContext
 import me.yoganata.zyn.ui.theme.AppColors
@@ -48,7 +51,12 @@ object ArtworkColorExtractor {
         if (url.isBlank()) return fallback
         synchronized(cache) { cache[url] }?.let { return it }
         return withContext(Dispatchers.Default) {
-            val colors = runCatching { extract(context, url) }.getOrDefault(fallback)
+            val colors = runCatching { extract(context, url) }
+                .onFailure { error ->
+                    if (error is CancellationException) throw error
+                    Log.w("Zyn", "Cover color extraction failed", error)
+                }
+                .getOrDefault(fallback)
             synchronized(cache) { cache[url] = colors }
             colors
         }
@@ -61,14 +69,30 @@ object ArtworkColorExtractor {
             .size(32, 32)
             .build()
         val result = loader.execute(request)
-        val image = (result as? SuccessResult)?.image ?: return fallback
-        val bitmap = when (image) {
+        if (result !is SuccessResult) {
+            Log.w("Zyn", "Cover color load failed: ${(result as? ErrorResult)?.throwable}")
+            return fallback
+        }
+        val image = result.image
+        val source = when (image) {
             is BitmapImage -> image.bitmap
             else -> {
                 val copy = Bitmap.createBitmap(image.width, image.height, Bitmap.Config.ARGB_8888)
                 image.draw(Canvas(copy))
                 copy
             }
+        }
+        // Coil decodes to a hardware bitmap on API 26+; getPixel() throws on it.
+        // A 32x32 software copy is cheap and keeps the extraction working.
+        val bitmap = if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.O &&
+            source.config == Bitmap.Config.HARDWARE
+        ) {
+            source.copy(Bitmap.Config.ARGB_8888, false) ?: run {
+                Log.w("Zyn", "Cover color bitmap copy failed")
+                return fallback
+            }
+        } else {
+            source
         }
         if (bitmap.width <= 0 || bitmap.height <= 0) return fallback
 

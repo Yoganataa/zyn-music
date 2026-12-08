@@ -498,12 +498,17 @@ internal fun HomeTab(
 /* Explore                                                             */
 /* ------------------------------------------------------------------ */
 
+// Only the artwork corners are rounded. Clipping the whole card with a 16 dp
+// shape cuts the bottom-left of the artist line, because the subtitle sits at
+// the card's bottom edge.
+private val CardTopClip = RoundedCornerShape(topStart = 16.dp, topEnd = 16.dp)
+
 @Composable
 private fun RecentSongCard(song: Song, onClick: () -> Unit) {
     Column(
         modifier = Modifier
             .width(132.dp)
-            .clip(RoundedCornerShape(16.dp))
+            .clip(CardTopClip)
             .clickable(onClick = onClick)
     ) {
         SongThumbnail(url = song.thumbnailUrl, size = 132.dp, cornerRadius = 16.dp)
@@ -547,7 +552,7 @@ private fun PersonalSongCard(
     Box(modifier = Modifier.width(132.dp)) {
         Column(
             modifier = Modifier
-                .clip(RoundedCornerShape(16.dp))
+                .clip(CardTopClip)
                 .clickable(onClick = onClick)
         ) {
             SongThumbnail(url = song.thumbnailUrl, size = 132.dp, cornerRadius = 16.dp)
