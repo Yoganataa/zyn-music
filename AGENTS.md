@@ -20,7 +20,7 @@ User instructions in chat override this file. When a convention changes, update 
 
 ## Commands
 
-Run from the repo root with the checked-in wrapper. JDK 17+ (JDK 21 works) and `ANDROID_HOME` are required; `local.properties` is not committed.
+Run from the repo root with the checked-in wrapper. JDK 17+ (JDK 21 works) and `ANDROID_HOME` are required; `local.properties` is not committed. Gradle is capped at a 1.5 GB heap with two workers and the Kotlin daemon at 1 GB (`gradle.properties`), which keeps a 2 GB host usable; raise them only with RAM to spare, and run `./gradlew --stop` to release the daemons.
 
 - All JVM tests: `./gradlew testGithubDebugUnitTest`
 - One suite: `./gradlew testGithubDebugUnitTest --tests me.yoganata.zyn.FormattersTest`
