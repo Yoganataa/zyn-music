@@ -485,30 +485,23 @@ fun SettingsScreen(
                         title = stringResource(R.string.settings_device_title),
                         subtitle = deviceProfileSummary(deviceProfile)
                     )
-                }
-                Spacer(Modifier.height(8.dp))
-                Column(
-                    modifier = Modifier
-                        .fillMaxWidth()
-                        .clip(RoundedCornerShape(22.dp))
-                        .background(MaterialTheme.colorScheme.surface)
-                        .padding(16.dp),
-                    verticalArrangement = Arrangement.spacedBy(10.dp)
-                ) {
-                    InfoRow(
+                    ProfileRow(
                         icon = Icons.Default.Cloud,
-                        label = stringResource(R.string.settings_source_label),
-                        value = stringResource(R.string.settings_source_value)
+                        title = stringResource(R.string.settings_source_label),
+                        subtitle = stringResource(R.string.settings_source_value)
                     )
-                    InfoRow(
+                    ProfileRow(
                         icon = Icons.Default.Schedule,
-                        label = stringResource(R.string.settings_buffer_label),
-                        value = stringResource(R.string.settings_buffer_value)
+                        title = stringResource(R.string.settings_buffer_label),
+                        subtitle = stringResource(R.string.settings_buffer_value)
                     )
-                    InfoRow(
+                    ProfileRow(
                         icon = Icons.Default.Info,
-                        label = stringResource(R.string.settings_version_label),
-                        value = stringResource(R.string.settings_version_value, BuildConfig.VERSION_NAME)
+                        title = stringResource(R.string.settings_version_label),
+                        subtitle = stringResource(
+                            R.string.settings_version_value,
+                            BuildConfig.VERSION_NAME
+                        )
                     )
                 }
                 Spacer(Modifier.height(8.dp))
@@ -1048,34 +1041,6 @@ private fun OptionPill(
             .clickable(enabled = enabled, onClick = onClick)
             .padding(vertical = 10.dp, horizontal = 12.dp)
     )
-}
-
-@Composable
-private fun InfoRow(icon: ImageVector, label: String, value: String) {
-    Row(modifier = Modifier.fillMaxWidth(), verticalAlignment = Alignment.Top) {
-        Icon(
-            imageVector = icon,
-            contentDescription = null,
-            tint = MaterialTheme.colorScheme.onSurfaceVariant,
-            modifier = Modifier
-                .padding(top = 2.dp)
-                .size(16.dp)
-        )
-        Spacer(Modifier.width(8.dp))
-        Text(
-            label,
-            style = MaterialTheme.typography.bodySmall,
-            color = MaterialTheme.colorScheme.onSurfaceVariant
-        )
-        Spacer(Modifier.width(12.dp))
-        Spacer(Modifier.weight(1f))
-        Text(
-            value,
-            style = MaterialTheme.typography.bodySmall,
-            fontWeight = FontWeight.Medium,
-            textAlign = TextAlign.End
-        )
-    }
 }
 
 /**

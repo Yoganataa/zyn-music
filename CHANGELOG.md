@@ -12,6 +12,9 @@ and versions follow [Semantic Versioning](https://semver.org/).
 - Settings option rows share the width when every label fits, subtitles are
   shorter in both languages, and section spacing is tighter, so the cards no
   longer leave a dead area beside the pills.
+- The about facts (music source, audio buffer, version) use the same
+  icon/title/subtitle rows as the rest of the list instead of a small
+  key–value card.
 
 ### Fixed
 
