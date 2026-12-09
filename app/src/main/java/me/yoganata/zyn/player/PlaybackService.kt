@@ -361,12 +361,10 @@ class PlaybackService : MediaSessionService() {
                     args.getLong(EXTRA_DURATION_MS, DEFAULT_CROSSFADE_MS)
                 )
                 ACTION_CANCEL_CROSSFADE -> cancelCrossfade()
-                ACTION_PREVIOUS -> PlaybackCommandBus.send(PlaybackCommandBus.Command.PREVIOUS)
-                ACTION_NEXT -> PlaybackCommandBus.send(PlaybackCommandBus.Command.NEXT)
-                ACTION_TOGGLE_FAVORITE ->
-                    PlaybackCommandBus.send(PlaybackCommandBus.Command.TOGGLE_FAVORITE)
-                ACTION_CYCLE_REPEAT ->
-                    PlaybackCommandBus.send(PlaybackCommandBus.Command.CYCLE_REPEAT)
+                ACTION_PREVIOUS -> dispatch(PlaybackCommandBus.Command.PREVIOUS)
+                ACTION_NEXT -> dispatch(PlaybackCommandBus.Command.NEXT)
+                ACTION_TOGGLE_FAVORITE -> dispatch(PlaybackCommandBus.Command.TOGGLE_FAVORITE)
+                ACTION_CYCLE_REPEAT -> dispatch(PlaybackCommandBus.Command.CYCLE_REPEAT)
                 ACTION_UPDATE_NOTIFICATION -> {
                     notificationFavorite = args.getBoolean(
                         EXTRA_NOTIFICATION_FAVORITE,
@@ -379,6 +377,18 @@ class PlaybackService : MediaSessionService() {
                 }
             }
             return Futures.immediateFuture(SessionResult(SessionResult.RESULT_SUCCESS))
+        }
+    }
+
+    /**
+     * Sends a notification command to the UI queue. Without a collector (the
+     * activity was removed but playback continues) previous still restarts the
+     * current item on the session player; the other commands need the queue.
+     */
+    private fun dispatch(command: PlaybackCommandBus.Command) {
+        if (PlaybackCommandBus.send(command)) return
+        if (command == PlaybackCommandBus.Command.PREVIOUS) {
+            mediaSession?.player?.seekTo(0L)
         }
     }
 
