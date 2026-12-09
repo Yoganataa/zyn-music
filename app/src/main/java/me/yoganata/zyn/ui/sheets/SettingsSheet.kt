@@ -13,7 +13,6 @@ import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.ColumnScope
-import androidx.compose.foundation.layout.FlowRow
 import androidx.compose.foundation.layout.IntrinsicSize
 import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Row
@@ -62,7 +61,6 @@ import androidx.compose.material3.IconButton
 import androidx.compose.material3.LinearProgressIndicator
 import androidx.compose.material3.LocalContentColor
 import androidx.compose.material3.MaterialTheme
-import androidx.compose.material3.RadioButton
 import androidx.compose.material3.Switch
 import androidx.compose.material3.SwitchDefaults
 import androidx.compose.material3.Text
@@ -84,7 +82,6 @@ import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.text.font.FontWeight
-import androidx.compose.ui.text.rememberTextMeasurer
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.dp
 import me.yoganata.zyn.BuildConfig
@@ -136,11 +133,7 @@ fun SettingsScreen(
     BackHandler(onBack = onClose)
     var showClearConfirm by remember { mutableStateOf(false) }
     var showCrossfadeWarning by remember { mutableStateOf(false) }
-    var showTransitionDialog by remember { mutableStateOf(false) }
-    var showQualityDialog by remember { mutableStateOf(false) }
-    var showCoverDialog by remember { mutableStateOf(false) }
-    var showLanguageDialog by remember { mutableStateOf(false) }
-    var showHiddenArtistsDialog by remember { mutableStateOf(false) }
+    var activeSheet by remember { mutableStateOf<SettingsSheetTarget?>(null) }
     val dynamicColorSupported = Build.VERSION.SDK_INT >= Build.VERSION_CODES.S
     val context = LocalContext.current
     val repository = BuildConfig.UPDATE_REPO
@@ -171,6 +164,11 @@ fun SettingsScreen(
     val languageLabel = when (state.appLanguage) {
         AppLanguage.INDONESIAN -> stringResource(R.string.language_indonesian)
         AppLanguage.ENGLISH -> stringResource(R.string.language_english)
+    }
+    val discoveryLabel = when (state.discoveryLevel) {
+        DiscoveryLevel.FAMILIAR -> stringResource(R.string.discovery_familiar)
+        DiscoveryLevel.BALANCED -> stringResource(R.string.discovery_balanced)
+        DiscoveryLevel.DISCOVER -> stringResource(R.string.discovery_discover)
     }
 
     CompositionLocalProvider(LocalContentColor provides MaterialTheme.colorScheme.onBackground) {
@@ -284,14 +282,14 @@ fun SettingsScreen(
                         } else {
                             null
                         },
-                        onClick = { showTransitionDialog = true }
+                        onClick = { activeSheet = SettingsSheetTarget.TRANSITION }
                     )
                     ChoiceRow(
                         icon = Icons.Default.Equalizer,
                         title = stringResource(R.string.settings_audio_title),
                         subtitle = stringResource(R.string.settings_audio_subtitle),
                         value = qualityLabel,
-                        onClick = { showQualityDialog = true }
+                        onClick = { activeSheet = SettingsSheetTarget.AUDIO }
                     )
                 }
 
@@ -302,14 +300,14 @@ fun SettingsScreen(
                         title = stringResource(R.string.settings_cover_title),
                         subtitle = stringResource(R.string.settings_cover_subtitle),
                         value = coverLabel,
-                        onClick = { showCoverDialog = true }
+                        onClick = { activeSheet = SettingsSheetTarget.COVER }
                     )
                     ChoiceRow(
                         icon = Icons.Default.Language,
                         title = stringResource(R.string.settings_language_title),
                         subtitle = stringResource(R.string.settings_language_subtitle),
                         value = languageLabel,
-                        onClick = { showLanguageDialog = true }
+                        onClick = { activeSheet = SettingsSheetTarget.LANGUAGE }
                     )
                 }
 
@@ -329,31 +327,13 @@ fun SettingsScreen(
                         checked = state.personalizationEnabled,
                         onCheckedChange = onTogglePersonalization
                     )
-                    SegmentRow(
+                    ChoiceRow(
                         icon = Icons.Default.Tune,
                         title = stringResource(R.string.settings_discovery_title),
                         subtitle = stringResource(R.string.settings_discovery_subtitle),
+                        value = discoveryLabel,
                         enabled = state.personalizationEnabled,
-                        options = listOf(
-                            SegmentOption(
-                                label = stringResource(R.string.discovery_familiar),
-                                selected = state.discoveryLevel == DiscoveryLevel.FAMILIAR,
-                                enabled = state.personalizationEnabled,
-                                onClick = { onSelectDiscovery(DiscoveryLevel.FAMILIAR) }
-                            ),
-                            SegmentOption(
-                                label = stringResource(R.string.discovery_balanced),
-                                selected = state.discoveryLevel == DiscoveryLevel.BALANCED,
-                                enabled = state.personalizationEnabled,
-                                onClick = { onSelectDiscovery(DiscoveryLevel.BALANCED) }
-                            ),
-                            SegmentOption(
-                                label = stringResource(R.string.discovery_discover),
-                                selected = state.discoveryLevel == DiscoveryLevel.DISCOVER,
-                                enabled = state.personalizationEnabled,
-                                onClick = { onSelectDiscovery(DiscoveryLevel.DISCOVER) }
-                            )
-                        )
+                        onClick = { activeSheet = SettingsSheetTarget.DISCOVERY }
                     )
                     ChoiceRow(
                         icon = Icons.Default.Person,
@@ -373,7 +353,7 @@ fun SettingsScreen(
                         icon = Icons.Default.PersonOff,
                         title = stringResource(R.string.settings_hidden_title),
                         value = selectionValue(hiddenArtists.size),
-                        onClick = { showHiddenArtistsDialog = true }
+                        onClick = { activeSheet = SettingsSheetTarget.HIDDEN_ARTISTS }
                     )
                     DestructiveRow(
                         title = stringResource(R.string.settings_clear_personal),
@@ -423,116 +403,79 @@ fun SettingsScreen(
             }
         }
 
-        if (showTransitionDialog) {
-            ChoiceDialog(
+        when (activeSheet) {
+            SettingsSheetTarget.TRANSITION -> ChoiceSheet(
                 title = stringResource(R.string.settings_transition_title),
                 options = listOf(
-                    SegmentOption(
-                        label = stringResource(R.string.transition_gapless),
-                        selected = state.transitionMode == TransitionMode.GAPLESS,
-                        onClick = { onSelectTransition(TransitionMode.GAPLESS) }
-                    ),
-                    SegmentOption(
-                        label = stringResource(R.string.transition_crossfade),
-                        selected = state.transitionMode == TransitionMode.CROSSFADE,
-                        onClick = {
-                            if (state.lowRamDevice &&
-                                state.transitionMode != TransitionMode.CROSSFADE
-                            ) {
-                                showCrossfadeWarning = true
-                            } else {
-                                onSelectTransition(TransitionMode.CROSSFADE)
-                            }
-                        }
-                    ),
-                    SegmentOption(
-                        label = stringResource(R.string.transition_fade),
-                        selected = state.transitionMode == TransitionMode.FADE,
-                        onClick = { onSelectTransition(TransitionMode.FADE) }
-                    ),
-                    SegmentOption(
-                        label = stringResource(R.string.transition_direct),
-                        selected = state.transitionMode == TransitionMode.DIRECT,
-                        onClick = { onSelectTransition(TransitionMode.DIRECT) }
-                    )
+                    ChoiceSheetOption(stringResource(R.string.transition_gapless)),
+                    ChoiceSheetOption(stringResource(R.string.transition_crossfade)),
+                    ChoiceSheetOption(stringResource(R.string.transition_fade)),
+                    ChoiceSheetOption(stringResource(R.string.transition_direct))
                 ),
-                onDismiss = { showTransitionDialog = false }
+                selectedIndex = state.transitionMode.ordinal,
+                onSelect = { index ->
+                    val mode = TransitionMode.entries[index]
+                    if (mode == TransitionMode.CROSSFADE &&
+                        state.lowRamDevice &&
+                        state.transitionMode != TransitionMode.CROSSFADE
+                    ) {
+                        showCrossfadeWarning = true
+                    } else {
+                        onSelectTransition(mode)
+                    }
+                },
+                onDismiss = { activeSheet = null }
             )
-        }
 
-        if (showQualityDialog) {
-            ChoiceDialog(
+            SettingsSheetTarget.AUDIO -> ChoiceSheet(
                 title = stringResource(R.string.settings_audio_title),
                 options = listOf(
-                    SegmentOption(
-                        label = stringResource(R.string.quality_low_short),
-                        selected = state.audioQuality == AudioQuality.LOW,
-                        onClick = { onSelectQuality(AudioQuality.LOW) }
-                    ),
-                    SegmentOption(
-                        label = stringResource(R.string.quality_normal_short),
-                        selected = state.audioQuality == AudioQuality.NORMAL,
-                        onClick = { onSelectQuality(AudioQuality.NORMAL) }
-                    ),
-                    SegmentOption(
-                        label = stringResource(R.string.quality_high_short),
-                        selected = state.audioQuality == AudioQuality.HIGH,
-                        onClick = { onSelectQuality(AudioQuality.HIGH) }
-                    )
+                    ChoiceSheetOption(stringResource(R.string.quality_low_short)),
+                    ChoiceSheetOption(stringResource(R.string.quality_normal_short)),
+                    ChoiceSheetOption(stringResource(R.string.quality_high_short))
                 ),
-                onDismiss = { showQualityDialog = false }
+                selectedIndex = state.audioQuality.ordinal,
+                onSelect = { index -> onSelectQuality(AudioQuality.entries[index]) },
+                onDismiss = { activeSheet = null }
             )
-        }
 
-        if (showCoverDialog) {
-            ChoiceDialog(
+            SettingsSheetTarget.COVER -> ChoiceSheet(
                 title = stringResource(R.string.settings_cover_title),
                 options = listOf(
-                    SegmentOption(
-                        label = stringResource(R.string.cover_low),
-                        selected = state.coverQuality == CoverQuality.LOW,
-                        onClick = { onSelectCoverQuality(CoverQuality.LOW) }
-                    ),
-                    SegmentOption(
-                        label = stringResource(R.string.cover_medium),
-                        selected = state.coverQuality == CoverQuality.MEDIUM,
-                        onClick = { onSelectCoverQuality(CoverQuality.MEDIUM) }
-                    ),
-                    SegmentOption(
-                        label = stringResource(R.string.cover_high),
-                        selected = state.coverQuality == CoverQuality.HIGH,
-                        onClick = { onSelectCoverQuality(CoverQuality.HIGH) }
-                    )
+                    ChoiceSheetOption(stringResource(R.string.cover_low)),
+                    ChoiceSheetOption(stringResource(R.string.cover_medium)),
+                    ChoiceSheetOption(stringResource(R.string.cover_high))
                 ),
-                onDismiss = { showCoverDialog = false }
+                selectedIndex = state.coverQuality.ordinal,
+                onSelect = { index -> onSelectCoverQuality(CoverQuality.entries[index]) },
+                onDismiss = { activeSheet = null }
             )
-        }
 
-        if (showLanguageDialog) {
-            ChoiceDialog(
+            SettingsSheetTarget.LANGUAGE -> ChoiceSheet(
                 title = stringResource(R.string.settings_language_title),
                 options = listOf(
-                    SegmentOption(
-                        label = stringResource(R.string.language_indonesian),
-                        selected = state.appLanguage == AppLanguage.INDONESIAN,
-                        onClick = { onSelectLanguage(AppLanguage.INDONESIAN) }
-                    ),
-                    SegmentOption(
-                        label = stringResource(R.string.language_english),
-                        selected = state.appLanguage == AppLanguage.ENGLISH,
-                        onClick = { onSelectLanguage(AppLanguage.ENGLISH) }
-                    )
+                    ChoiceSheetOption(stringResource(R.string.language_indonesian)),
+                    ChoiceSheetOption(stringResource(R.string.language_english))
                 ),
-                onDismiss = { showLanguageDialog = false }
+                selectedIndex = state.appLanguage.ordinal,
+                onSelect = { index -> onSelectLanguage(AppLanguage.entries[index]) },
+                onDismiss = { activeSheet = null }
             )
-        }
 
-        if (showHiddenArtistsDialog) {
-            HiddenArtistsDialog(
+            SettingsSheetTarget.DISCOVERY -> DiscoverySheet(
+                description = stringResource(discoveryDescription(state.discoveryLevel)),
+                selectedIndex = state.discoveryLevel.ordinal,
+                onSelect = { index -> onSelectDiscovery(DiscoveryLevel.entries[index]) },
+                onDismiss = { activeSheet = null }
+            )
+
+            SettingsSheetTarget.HIDDEN_ARTISTS -> HiddenArtistsSheet(
                 artists = hiddenArtists,
                 onRemove = onRemoveHiddenArtist,
-                onDismiss = { showHiddenArtistsDialog = false }
+                onDismiss = { activeSheet = null }
             )
+
+            null -> Unit
         }
 
         if (showClearConfirm) {
@@ -869,110 +812,6 @@ private fun ChoiceRow(
     }
 }
 
-private class SegmentOption(
-    val label: String,
-    val selected: Boolean,
-    val enabled: Boolean = true,
-    val onClick: () -> Unit
-)
-
-@Composable
-private fun SegmentRow(
-    icon: ImageVector,
-    title: String,
-    subtitle: String,
-    options: List<SegmentOption>,
-    enabled: Boolean = true,
-    warning: String? = null
-) {
-    Column(
-        modifier = Modifier
-            .fillMaxWidth()
-            .background(MaterialTheme.colorScheme.surface)
-            .padding(16.dp)
-    ) {
-        Row(verticalAlignment = Alignment.CenterVertically) {
-            SettingsIcon(icon, enabled = enabled)
-            Spacer(Modifier.width(12.dp))
-            Column {
-                Text(
-                    title,
-                    style = MaterialTheme.typography.titleSmall,
-                    color = if (enabled) MaterialTheme.colorScheme.onSurface
-                    else MaterialTheme.colorScheme.onSurfaceVariant
-                )
-                Text(
-                    subtitle,
-                    style = MaterialTheme.typography.bodySmall,
-                    color = MaterialTheme.colorScheme.onSurfaceVariant
-                )
-            }
-        }
-        Spacer(Modifier.height(10.dp))
-        if (segmentsFillRow(options)) {
-            Row(
-                modifier = Modifier.fillMaxWidth(),
-                horizontalArrangement = Arrangement.spacedBy(6.dp)
-            ) {
-                options.forEach { option ->
-                    OptionPill(
-                        label = option.label,
-                        selected = option.selected,
-                        enabled = enabled && option.enabled,
-                        onClick = option.onClick,
-                        modifier = Modifier.weight(1f)
-                    )
-                }
-            }
-        } else {
-            FlowRow(
-                modifier = Modifier.fillMaxWidth(),
-                horizontalArrangement = Arrangement.spacedBy(6.dp),
-                verticalArrangement = Arrangement.spacedBy(6.dp)
-            ) {
-                options.forEach { option ->
-                    OptionPill(
-                        label = option.label,
-                        selected = option.selected,
-                        enabled = enabled && option.enabled,
-                        onClick = option.onClick
-                    )
-                }
-            }
-        }
-        if (warning != null) {
-            Spacer(Modifier.height(8.dp))
-            Text(
-                text = warning,
-                style = MaterialTheme.typography.bodySmall,
-                color = MaterialTheme.colorScheme.error
-            )
-        }
-    }
-}
-
-/**
- * Option pills share the row when every label still fits on one line, so the
- * card does not leave a dead area beside a short left-aligned group without
- * wrapping a label inside a stretched pill. The label is measured with the
- * same style and font scale the pill draws, so a larger font simply falls back
- * to the wrapping flow instead of guessing from the screen width.
- */
-@Composable
-private fun segmentsFillRow(options: List<SegmentOption>): Boolean {
-    val density = LocalDensity.current
-    val measurer = rememberTextMeasurer()
-    val style = MaterialTheme.typography.labelMedium
-    val widestLabelDp = options.maxOf { option ->
-        with(density) {
-            measurer.measure(text = option.label, style = style).size.width.toDp().value
-        }
-    }
-    val cardWidthDp = LocalConfiguration.current.screenWidthDp - 72f
-    val segmentWidthDp = (cardWidthDp - 6f * (options.size - 1)) / options.size
-    return segmentWidthDp >= widestLabelDp + 25f
-}
-
 @Composable
 private fun StorageCard(
     imageCacheBytes: Long,
@@ -1265,63 +1104,6 @@ private fun LinkRow(
 }
 
 @Composable
-private fun HiddenArtistsDialog(
-    artists: List<String>,
-    onRemove: (String) -> Unit,
-    onDismiss: () -> Unit
-) {
-    AlertDialog(
-        onDismissRequest = onDismiss,
-        title = { Text(stringResource(R.string.settings_hidden_title)) },
-        text = {
-            if (artists.isEmpty()) {
-                Text(stringResource(R.string.settings_hidden_empty))
-            } else {
-                Column(
-                    modifier = Modifier
-                        .heightIn(max = 300.dp)
-                        .verticalScroll(rememberScrollState())
-                ) {
-                    artists.forEach { artist ->
-                        Row(
-                            modifier = Modifier
-                                .fillMaxWidth()
-                                .padding(vertical = 2.dp),
-                            verticalAlignment = Alignment.CenterVertically
-                        ) {
-                            Text(
-                                text = artist,
-                                style = MaterialTheme.typography.bodyMedium,
-                                modifier = Modifier.weight(1f)
-                            )
-                            IconButton(
-                                onClick = { onRemove(artist) },
-                                modifier = Modifier.size(36.dp)
-                            ) {
-                                Icon(
-                                    imageVector = Icons.Default.Close,
-                                    contentDescription = stringResource(R.string.content_delete),
-                                    tint = MaterialTheme.colorScheme.onSurfaceVariant,
-                                    modifier = Modifier.size(18.dp)
-                                )
-                            }
-                        }
-                    }
-                }
-            }
-        },
-        confirmButton = {
-            TextButton(onClick = onDismiss) {
-                Text(stringResource(R.string.dialog_close))
-            }
-        },
-        containerColor = MaterialTheme.colorScheme.surface,
-        titleContentColor = MaterialTheme.colorScheme.onSurface,
-        textContentColor = MaterialTheme.colorScheme.onSurfaceVariant
-    )
-}
-
-@Composable
 private fun DestructiveRow(
     title: String,
     subtitle: String,
@@ -1369,84 +1151,10 @@ private fun SettingsIcon(icon: ImageVector, enabled: Boolean = true) {
     }
 }
 
-@Composable
-private fun OptionPill(
-    label: String,
-    selected: Boolean,
-    onClick: () -> Unit,
-    modifier: Modifier = Modifier,
-    enabled: Boolean = true
-) {
-    Text(
-        text = label,
-        style = MaterialTheme.typography.labelMedium,
-        textAlign = TextAlign.Center,
-        color = when {
-            !enabled -> MaterialTheme.colorScheme.onSurfaceVariant.copy(alpha = 0.55f)
-            selected -> MaterialTheme.colorScheme.onPrimary
-            else -> MaterialTheme.colorScheme.onSurfaceVariant
-        },
-        modifier = modifier
-            .clip(RoundedCornerShape(if (selected) 20.dp else 12.dp))
-            .background(
-                when {
-                    !enabled -> MaterialTheme.colorScheme.surfaceVariant.copy(alpha = 0.5f)
-                    selected -> MaterialTheme.colorScheme.primary
-                    else -> MaterialTheme.colorScheme.surfaceVariant
-                }
-            )
-            .clickable(enabled = enabled, onClick = onClick)
-            .padding(vertical = 10.dp, horizontal = 12.dp)
-    )
-}
-
-@Composable
-private fun ChoiceDialog(
-    title: String,
-    options: List<SegmentOption>,
-    onDismiss: () -> Unit
-) {
-    AlertDialog(
-        onDismissRequest = onDismiss,
-        title = { Text(title) },
-        text = {
-            Column(verticalArrangement = Arrangement.spacedBy(2.dp)) {
-                options.forEach { option ->
-                    Row(
-                        modifier = Modifier
-                            .fillMaxWidth()
-                            .clip(RoundedCornerShape(12.dp))
-                            .clickable(enabled = option.enabled) {
-                                option.onClick()
-                                onDismiss()
-                            }
-                            .padding(horizontal = 8.dp, vertical = 6.dp),
-                        verticalAlignment = Alignment.CenterVertically
-                    ) {
-                        RadioButton(
-                            selected = option.selected,
-                            onClick = null,
-                            enabled = option.enabled
-                        )
-                        Spacer(Modifier.width(10.dp))
-                        Text(
-                            text = option.label,
-                            style = MaterialTheme.typography.bodyLarge
-                        )
-                    }
-                }
-            }
-        },
-        confirmButton = {},
-        dismissButton = {
-            TextButton(onClick = onDismiss) {
-                Text(stringResource(R.string.dialog_cancel))
-            }
-        },
-        containerColor = MaterialTheme.colorScheme.surface,
-        titleContentColor = MaterialTheme.colorScheme.onSurface,
-        textContentColor = MaterialTheme.colorScheme.onSurface
-    )
+private fun discoveryDescription(level: DiscoveryLevel): Int = when (level) {
+    DiscoveryLevel.FAMILIAR -> R.string.discovery_familiar_desc
+    DiscoveryLevel.BALANCED -> R.string.discovery_balanced_desc
+    DiscoveryLevel.DISCOVER -> R.string.discovery_discover_desc
 }
 
 @Composable
@@ -1456,6 +1164,15 @@ private fun selectionValue(count: Int): String {
     } else {
         stringResource(R.string.settings_value_selected, count)
     }
+}
+
+private enum class SettingsSheetTarget {
+    TRANSITION,
+    AUDIO,
+    COVER,
+    LANGUAGE,
+    DISCOVERY,
+    HIDDEN_ARTISTS
 }
 
 /**

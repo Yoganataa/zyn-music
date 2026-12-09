@@ -104,14 +104,14 @@ import me.yoganata.zyn.data.model.ArtistSuggestion
 import me.yoganata.zyn.data.model.Song
 import me.yoganata.zyn.ui.components.SongSubtitleText
 import me.yoganata.zyn.ui.components.SongThumbnail
-import me.yoganata.zyn.ui.sheets.AddToPlaylistDialog
+import me.yoganata.zyn.ui.sheets.AddToPlaylistSheet
 import me.yoganata.zyn.ui.sheets.ArtistPickerSheet
 import me.yoganata.zyn.ui.sheets.CreatePlaylistDialog
 import me.yoganata.zyn.ui.sheets.GenrePickerSheet
 import me.yoganata.zyn.ui.sheets.OnboardingSheet
 import me.yoganata.zyn.ui.sheets.PlayerScreen
 import me.yoganata.zyn.ui.sheets.SettingsScreen
-import me.yoganata.zyn.ui.sheets.UpdateDialog
+import me.yoganata.zyn.ui.sheets.UpdateSheet
 import me.yoganata.zyn.ui.theme.LocalCoverQuality
 import me.yoganata.zyn.ui.theme.LocalLiteMode
 import me.yoganata.zyn.ui.theme.LocalMotion
@@ -178,7 +178,7 @@ fun MainScreen(viewModel: MainViewModel) {
     val hiddenUndo by viewModel.hiddenUndo.collectAsState()
     val updateState by viewModel.updateState.collectAsState()
     val availableUpdate by viewModel.availableUpdate.collectAsState()
-    val silentUpdate by viewModel.silentUpdate.collectAsState()
+    val updateSheetVisible by viewModel.updateSheetVisible.collectAsState()
 
     val resources = LocalResources.current
     val activity = LocalActivity.current
@@ -193,6 +193,7 @@ fun MainScreen(viewModel: MainViewModel) {
     var showSettings by remember { mutableStateOf(false) }
     var songForPlaylistDialog by remember { mutableStateOf<Song?>(null) }
     var showNewPlaylistDialog by remember { mutableStateOf(false) }
+    var updateBannerDismissed by rememberSaveable { mutableStateOf(false) }
 
     val snackbarHostState = remember { SnackbarHostState() }
     val relatedLabel = stringResource(R.string.player_tab_related)
@@ -205,20 +206,12 @@ fun MainScreen(viewModel: MainViewModel) {
         }
     }
 
-    LaunchedEffect(selectedTab) {
-        if (selectedTab == TAB_EXPLORE) viewModel.loadExplore()
+    LaunchedEffect(availableUpdate?.versionName) {
+        updateBannerDismissed = false
     }
 
-    LaunchedEffect(silentUpdate) {
-        val version = silentUpdate ?: return@LaunchedEffect
-        val result = snackbarHostState.showSnackbar(
-            message = resources.getString(R.string.update_available_snackbar, version),
-            actionLabel = resources.getString(R.string.settings_title),
-            withDismissAction = true,
-            duration = SnackbarDuration.Long
-        )
-        viewModel.clearSilentUpdate()
-        if (result == SnackbarResult.ActionPerformed) showSettings = true
+    LaunchedEffect(selectedTab) {
+        if (selectedTab == TAB_EXPLORE) viewModel.loadExplore()
     }
 
     LaunchedEffect(hiddenUndo) {
@@ -327,7 +320,12 @@ fun MainScreen(viewModel: MainViewModel) {
                                         selectedPlaylistId = -1L
                                     },
                                     onAddToPlaylist = { songForPlaylistDialog = it },
-                                    hasUpdate = availableUpdate != null
+                                    hasUpdate = availableUpdate != null,
+                                    availableVersion = availableUpdate?.versionName,
+                                    updateState = updateState,
+                                    showUpdateBanner = !updateBannerDismissed,
+                                    onOpenUpdate = viewModel::showUpdateSheet,
+                                    onDismissUpdateBanner = { updateBannerDismissed = true }
                                 )
                                 TAB_EXPLORE -> ExploreTab(
                                     viewModel = viewModel,
@@ -613,8 +611,9 @@ fun MainScreen(viewModel: MainViewModel) {
                 )
             }
 
-            songForPlaylistDialog?.let { targetSong ->
-                AddToPlaylistDialog(
+            val targetSong = songForPlaylistDialog
+            if (targetSong != null) {
+                AddToPlaylistSheet(
                     song = targetSong,
                     playlists = playlists,
                     onDismiss = { songForPlaylistDialog = null },
@@ -629,13 +628,22 @@ fun MainScreen(viewModel: MainViewModel) {
                 )
             }
 
-            if (BuildConfig.HAS_UPDATER) {
-                UpdateDialog(
+            if (BuildConfig.HAS_UPDATER && updateSheetVisible) {
+                UpdateSheet(
                     state = updateState,
-                    onDismiss = viewModel::dismissUpdate,
+                    onDismissRequest = viewModel::hideUpdateSheet,
                     onDownload = viewModel::downloadUpdate,
                     onInstall = viewModel::installUpdate,
-                    onRetry = viewModel::retryUpdate
+                    onRetry = viewModel::retryUpdate,
+                    onCancelDownload = viewModel::cancelUpdateDownload,
+                    onLater = {
+                        updateBannerDismissed = true
+                        viewModel.hideUpdateSheet()
+                    },
+                    onIgnoreVersion = {
+                        updateBannerDismissed = true
+                        viewModel.ignoreUpdateVersion()
+                    }
                 )
             }
         }

@@ -247,7 +247,7 @@ class MainViewModel(application: Application) : AndroidViewModel(application) {
     private val update = UpdateController(app, viewModelScope, prefs) { _statusMessage.value = it }
     val updateState: StateFlow<UpdateUiState> = update.state
     val availableUpdate: StateFlow<UpdateInfo?> = update.availableUpdate
-    val silentUpdate: StateFlow<String?> = update.silentUpdate
+    val updateSheetVisible: StateFlow<Boolean> = update.sheetVisible
 
     private val _lyricsState = MutableStateFlow<LyricsState>(LyricsState.Idle)
     val lyricsState: StateFlow<LyricsState> = _lyricsState.asStateFlow()
@@ -1204,20 +1204,26 @@ class MainViewModel(application: Application) : AndroidViewModel(application) {
         }
     }
 
-    /** Manual update check from Settings. */
+    /** Manual update check from Settings; opens the sheet. */
     fun checkForUpdates() = update.checkForUpdates()
+
+    /** Opens the sheet for a version found by the silent check. */
+    fun showUpdateSheet() = update.showUpdateSheet()
+
+    /** Hides the sheet without dismissing the version. */
+    fun hideUpdateSheet() = update.hideUpdateSheet()
 
     /** Downloads the found update APK and verifies it. */
     fun downloadUpdate() = update.downloadUpdate()
 
+    /** Cancels an in-flight download and keeps the version available. */
+    fun cancelUpdateDownload() = update.cancelUpdateDownload()
+
     /** Opens the package installer, or the unknown-sources permission settings. */
     fun installUpdate() = update.installUpdate()
 
-    /** Closes the update dialog and cancels any running work. */
-    fun dismissUpdate() = update.dismissUpdate()
-
-    /** Marks the silent-update snackbar as consumed. */
-    fun clearSilentUpdate() = update.clearSilentUpdate()
+    /** Stops offering this version until a newer one appears. */
+    fun ignoreUpdateVersion() = update.ignoreUpdateVersion()
 
     /** Retries the check or download for the current stage. */
     fun retryUpdate() = update.retryUpdate()

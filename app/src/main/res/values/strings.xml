@@ -269,6 +269,13 @@
     <string name="update_permission_required">Izinkan pemasangan dari sumber ini, lalu ketuk Pasang lagi.</string>
     <string name="update_retry">Coba lagi</string>
     <string name="update_close">Tutup</string>
+    <string name="update_ignore_version">Abaikan versi ini</string>
+    <string name="update_banner_title">Pembaruan tersedia</string>
+    <string name="update_banner_ready">Siap dipasang</string>
+    <string name="update_banner_downloading">Mengunduh pembaruan</string>
+    <string name="update_banner_version">Versi %1$s</string>
+    <string name="update_banner_progress">Versi %1$s · %2$d%%</string>
+    <string name="update_banner_dismiss">Tutup pemberitahuan pembaruan</string>
     <string name="settings_section_personalization">Personalisasi</string>
     <string name="settings_personal_title">Personalisasi lokal</string>
     <string name="settings_personal_subtitle">Dari lagu yang kamu dengar</string>

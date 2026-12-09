@@ -17,7 +17,6 @@ import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
-import androidx.compose.foundation.layout.FlowRow
 import androidx.compose.foundation.layout.IntrinsicSize
 import androidx.compose.foundation.layout.aspectRatio
 import androidx.compose.foundation.layout.fillMaxHeight
@@ -76,11 +75,12 @@ import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.text.font.FontWeight
-import androidx.compose.ui.text.rememberTextMeasurer
 import androidx.compose.ui.text.style.TextAlign
+import androidx.compose.ui.layout.ContentScale
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
+import coil3.compose.AsyncImage
 import me.yoganata.zyn.R
 import me.yoganata.zyn.data.local.CoverQuality
 import me.yoganata.zyn.data.local.DeviceProfile
@@ -825,6 +825,7 @@ private fun GenreStep(
     modifier: Modifier = Modifier
 ) {
     val genreScroll = rememberScrollState()
+    var showDiscovery by rememberSaveable { mutableStateOf(false) }
     Column(modifier = modifier.fillMaxWidth()) {
         Box(
             modifier = Modifier
@@ -835,13 +836,14 @@ private fun GenreStep(
                 selected = selected,
                 scrollState = genreScroll,
                 pillStyle = true,
+                header = {
+                    DiscoveryRow(
+                        levelLabel = discoveryLabel(discovery),
+                        onClick = { showDiscovery = true }
+                    )
+                },
                 modifier = Modifier.fillMaxSize()
-            ) {
-                DiscoveryCard(
-                    discovery = discovery,
-                    onDiscoveryChange = onDiscoveryChange
-                )
-            }
+            )
             if (genreScroll.canScrollForward) {
                 Box(
                     modifier = Modifier
@@ -860,149 +862,31 @@ private fun GenreStep(
             }
         }
     }
+    if (showDiscovery) {
+        DiscoverySheet(
+            description = stringResource(discoveryDescription(discovery)),
+            selectedIndex = discovery.ordinal,
+            onSelect = { index ->
+                onDiscoveryChange(DiscoveryLevel.entries[index])
+            },
+            onDismiss = { showDiscovery = false }
+        )
+    }
 }
 
 @Composable
-private fun DiscoveryCard(
-    discovery: DiscoveryLevel,
-    onDiscoveryChange: (DiscoveryLevel) -> Unit
-) {
-    Column(
-        modifier = Modifier
-            .fillMaxWidth()
-            .clip(RoundedCornerShape(20.dp))
-            .background(MaterialTheme.colorScheme.surface)
-            .padding(16.dp)
-    ) {
-        Text(
-            text = stringResource(R.string.settings_discovery_title),
-            style = MaterialTheme.typography.titleSmall
-        )
-        Text(
-            text = stringResource(discoveryDescription(discovery)),
-            style = MaterialTheme.typography.bodySmall,
-            color = MaterialTheme.colorScheme.onSurfaceVariant,
-            modifier = Modifier.padding(top = 2.dp)
-        )
-        Spacer(Modifier.height(12.dp))
-        val labels = listOf(
-            stringResource(R.string.discovery_familiar),
-            stringResource(R.string.discovery_balanced),
-            stringResource(R.string.discovery_discover)
-        )
-        val levels = listOf(
-            DiscoveryLevel.FAMILIAR,
-            DiscoveryLevel.BALANCED,
-            DiscoveryLevel.DISCOVER
-        )
-        val track = Modifier
-            .fillMaxWidth()
-            .clip(RoundedCornerShape(24.dp))
-            .background(MaterialTheme.colorScheme.surfaceVariant.copy(alpha = 0.45f))
-            .padding(4.dp)
-        if (discoverySegmentsFillRow(labels)) {
-            Row(
-                modifier = track,
-                horizontalArrangement = Arrangement.spacedBy(4.dp)
-            ) {
-                labels.forEachIndexed { index, label ->
-                    DiscoveryOption(
-                        label = label,
-                        selected = discovery == levels[index],
-                        onClick = { onDiscoveryChange(levels[index]) },
-                        modifier = Modifier.weight(1f)
-                    )
-                }
-            }
-        } else {
-            FlowRow(
-                modifier = track,
-                horizontalArrangement = Arrangement.spacedBy(
-                    4.dp,
-                    Alignment.CenterHorizontally
-                ),
-                verticalArrangement = Arrangement.spacedBy(4.dp)
-            ) {
-                labels.forEachIndexed { index, label ->
-                    DiscoveryOption(
-                        label = label,
-                        selected = discovery == levels[index],
-                        onClick = { onDiscoveryChange(levels[index]) },
-                        horizontalPadding = 14.dp
-                    )
-                }
-            }
-        }
+private fun discoveryLabel(level: DiscoveryLevel): String = stringResource(
+    when (level) {
+        DiscoveryLevel.FAMILIAR -> R.string.discovery_familiar
+        DiscoveryLevel.BALANCED -> R.string.discovery_balanced
+        DiscoveryLevel.DISCOVER -> R.string.discovery_discover
     }
-}
+)
 
 private fun discoveryDescription(level: DiscoveryLevel): Int = when (level) {
     DiscoveryLevel.FAMILIAR -> R.string.discovery_familiar_desc
     DiscoveryLevel.BALANCED -> R.string.discovery_balanced_desc
     DiscoveryLevel.DISCOVER -> R.string.discovery_discover_desc
-}
-
-/**
- * Equal segments only when every label still fits beside its neighbours at the
- * current font scale; otherwise the options wrap instead of clipping a label.
- */
-@Composable
-private fun discoverySegmentsFillRow(labels: List<String>): Boolean {
-    val density = LocalDensity.current
-    val measurer = rememberTextMeasurer()
-    val style = MaterialTheme.typography.labelLarge
-    val widestLabelDp = labels.maxOf { label ->
-        with(density) {
-            measurer.measure(text = label, style = style).size.width.toDp().value
-        }
-    }
-    val trackWidthDp = LocalConfiguration.current.screenWidthDp - 80f
-    val segmentWidthDp = (trackWidthDp - 4f * (labels.size - 1)) / labels.size
-    return segmentWidthDp >= widestLabelDp + 10f
-}
-
-@Composable
-private fun DiscoveryOption(
-    label: String,
-    selected: Boolean,
-    onClick: () -> Unit,
-    modifier: Modifier = Modifier,
-    horizontalPadding: Dp = 0.dp
-) {
-    val shape = CircleShape
-    Text(
-        text = label,
-        style = MaterialTheme.typography.labelLarge,
-        textAlign = TextAlign.Center,
-        color = if (selected) {
-            MaterialTheme.colorScheme.onSurface
-        } else {
-            MaterialTheme.colorScheme.onSurfaceVariant
-        },
-        maxLines = 1,
-        modifier = modifier
-            .clip(shape)
-            .background(
-                if (selected) {
-                    MaterialTheme.colorScheme.primary.copy(alpha = 0.18f)
-                } else {
-                    Color.Transparent
-                }
-            )
-            .then(
-                if (selected) {
-                    Modifier.border(
-                        width = 1.dp,
-                        color = MaterialTheme.colorScheme.primary.copy(alpha = 0.6f),
-                        shape = shape
-                    )
-                } else {
-                    Modifier
-                }
-            )
-            .clickable(onClick = onClick)
-            .padding(horizontal = horizontalPadding, vertical = 10.dp)
-    )
 }
 
 @Composable
@@ -1016,6 +900,9 @@ private fun ArtistStep(
     onLoadMore: () -> Unit,
     modifier: Modifier = Modifier
 ) {
+    val imagesByName = remember(suggestions) {
+        suggestions.associate { it.name.lowercase() to it.imageUrl }
+    }
     Column(modifier = modifier.fillMaxWidth()) {
         Text(
             text = stringResource(R.string.onboarding_title),
@@ -1037,6 +924,7 @@ private fun ArtistStep(
         Spacer(Modifier.height(16.dp))
         ArtistSlots(
             selected = selected,
+            imagesByName = imagesByName,
             onRemove = { name -> selected.remove(name) }
         )
         Text(
@@ -1068,6 +956,7 @@ private fun ArtistStep(
 @Composable
 private fun ArtistSlots(
     selected: List<String>,
+    imagesByName: Map<String, String>,
     onRemove: (String) -> Unit
 ) {
     Row(
@@ -1109,6 +998,15 @@ private fun ArtistSlots(
                             fontWeight = FontWeight.Bold,
                             color = MaterialTheme.colorScheme.onSurface
                         )
+                        val imageUrl = imagesByName[name.lowercase()].orEmpty()
+                        if (imageUrl.isNotBlank()) {
+                            AsyncImage(
+                                model = imageUrl,
+                                contentDescription = null,
+                                contentScale = ContentScale.Crop,
+                                modifier = Modifier.fillMaxSize()
+                            )
+                        }
                     }
                     Box(
                         modifier = Modifier

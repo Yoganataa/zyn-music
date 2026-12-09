@@ -630,7 +630,7 @@ private fun ArtistAvatar(
                 MaterialTheme.colorScheme.primary
             }
         )
-        if (!onboardingStyle && imageUrl.isNotBlank()) {
+        if (imageUrl.isNotBlank()) {
             AsyncImage(
                 model = imageUrl,
                 contentDescription = null,

@@ -74,10 +74,12 @@ import me.yoganata.zyn.ui.components.SongSubtitleText
 import me.yoganata.zyn.ui.components.FilterPill
 import me.yoganata.zyn.ui.components.SectionHeader
 import me.yoganata.zyn.ui.components.SongThumbnail
+import me.yoganata.zyn.ui.components.UpdateBanner
 import me.yoganata.zyn.ui.theme.LocalMotion
 import me.yoganata.zyn.ui.theme.AppColors
 import me.yoganata.zyn.ui.LocalBottomContentPadding
 import me.yoganata.zyn.ui.MainViewModel
+import me.yoganata.zyn.ui.UpdateUiState
 import me.yoganata.zyn.ui.SECTION_FAVORITES
 import me.yoganata.zyn.ui.SECTION_OFFLINE
 import me.yoganata.zyn.ui.SECTION_PLAYLISTS
@@ -116,7 +118,12 @@ internal fun HomeTab(
     onOpenExplore: () -> Unit,
     onOpenCollection: (Int) -> Unit,
     onAddToPlaylist: (Song) -> Unit,
-    hasUpdate: Boolean = false
+    hasUpdate: Boolean = false,
+    availableVersion: String? = null,
+    updateState: UpdateUiState = UpdateUiState.Hidden,
+    showUpdateBanner: Boolean = true,
+    onOpenUpdate: () -> Unit = {},
+    onDismissUpdateBanner: () -> Unit = {}
 ) {
     val listState = rememberLazyListState()
     val scope = rememberCoroutineScope()
@@ -255,6 +262,16 @@ internal fun HomeTab(
                 style = MaterialTheme.typography.headlineMedium,
                 modifier = Modifier.padding(horizontal = 20.dp, vertical = 4.dp)
             )
+        }
+        if (availableVersion != null && showUpdateBanner) {
+            item(key = "home_update_banner") {
+                UpdateBanner(
+                    state = updateState,
+                    versionName = availableVersion,
+                    onOpen = onOpenUpdate,
+                    onDismiss = onDismissUpdateBanner
+                )
+            }
         }
         item(key = "home_moods") {
             LazyRow(

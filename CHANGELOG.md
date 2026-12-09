@@ -13,20 +13,30 @@ and versions follow [Semantic Versioning](https://semver.org/).
   shorter in both languages, and section spacing is tighter, so the cards no
   longer leave a dead area beside the pills.
 - Settings follows the new grouped layout: quick-toggle cards lead, Playback and
-  Display show the active value with a chevron and open a compact choice dialog,
+  Display show the active value with a chevron and open a compact bottom sheet,
   Personalization ends with a centred clear action, About is an identity card
   with one update button and three fact columns, and the links have their own
   lighter list.
 - First-run setup follows the new design: the device check opens with a radar
   graphic and metered preset cards, genres are tinted pills with a selection
-  dot count, discovery is a segmented control, and artists get five monogram
-  slots plus a grouped initials list.
+  dot count, discovery is a row that opens a short sheet, and artists get five
+  photo slots plus a grouped list that falls back to initials.
 - Setup reflows below 340 dp or above 1.15 font scale: the device metrics become
   full-width rows, the radar shrinks, and the discovery options wrap instead of
   clipping a label.
 - At 320 dp with the largest font the quick cards become full-width rows, the
   choice value moves under its subtitle, and the about facts stack, so no label
   is squeezed or clipped.
+
+- Lists and actions open in bottom sheets instead of dialogs: update, transition,
+  quality, cover, language, hidden artists, and add to playlist. Destructive
+  confirmations and the create-playlist text input stay dialogs.
+- Setup shows artist photos instead of initials when the suggestion has one, and
+  discovery is a compact row that opens a short sheet, matching Settings.
+- An available update is a compact Home banner that opens a release-notes sheet.
+  Dismissing the sheet keeps a running download alive, the banner shows its
+  progress, "Later" keeps the version, and "Ignore this version" hides it until
+  a newer one appears.
 
 ### Fixed
 
@@ -35,6 +45,8 @@ and versions follow [Semantic Versioning](https://semver.org/).
   the process restarts.
 - Update notes render as headings and bullets instead of raw Markdown from
   `version.json`.
+- A failed update check no longer counts as checked, so the next launch retries
+  instead of waiting a day.
 - Song titles on cards and rows wrap to two lines instead of cutting the name,
   and the quick access gradient fills the whole card at every scale.
 - Settings rows stay readable at 320 dp with the largest font: the cache and row

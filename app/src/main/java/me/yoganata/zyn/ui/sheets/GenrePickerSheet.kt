@@ -141,7 +141,7 @@ internal fun GenreSelector(
     scrollState: ScrollState,
     modifier: Modifier = Modifier,
     pillStyle: Boolean = false,
-    footer: (@Composable () -> Unit)? = null
+    header: (@Composable () -> Unit)? = null
 ) {
     fun toggle(id: String) {
         if (id in selected) {
@@ -165,6 +165,10 @@ internal fun GenreSelector(
             color = MaterialTheme.colorScheme.onSurfaceVariant,
             modifier = Modifier.padding(top = 8.dp)
         )
+        if (header != null) {
+            Spacer(Modifier.height(10.dp))
+            header()
+        }
         if (pillStyle) {
             Row(
                 modifier = Modifier
@@ -254,11 +258,6 @@ internal fun GenreSelector(
         }
 
         Spacer(Modifier.height(12.dp))
-
-        if (footer != null) {
-            footer()
-            Spacer(Modifier.height(12.dp))
-        }
     }
 }
 

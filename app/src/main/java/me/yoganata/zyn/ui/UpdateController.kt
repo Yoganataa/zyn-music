@@ -19,8 +19,9 @@ import me.yoganata.zyn.data.update.UpdateInstaller
 import me.yoganata.zyn.util.hasNetwork
 
 /**
- * Owns the update dialog state and the once-per-day silent check. The silent
- * path never opens the dialog; it only raises a badge and a snackbar hint.
+ * Owns the update flow. A silent startup check raises [availableUpdate] and a
+ * Home banner; it never opens the sheet. The sheet is opened from that banner
+ * or from Settings, and the download keeps running while the sheet is visible.
  */
 class UpdateController(
     context: Context,
@@ -38,9 +39,8 @@ class UpdateController(
     private val _available = MutableStateFlow<UpdateInfo?>(null)
     val availableUpdate: StateFlow<UpdateInfo?> = _available.asStateFlow()
 
-    /** Version found by the silent check, consumed once by the snackbar. */
-    private val _silentUpdate = MutableStateFlow<String?>(null)
-    val silentUpdate: StateFlow<String?> = _silentUpdate.asStateFlow()
+    private val _sheetVisible = MutableStateFlow(false)
+    val sheetVisible: StateFlow<Boolean> = _sheetVisible.asStateFlow()
 
     private var checkJob: Job? = null
     private var downloadJob: Job? = null
@@ -51,13 +51,15 @@ class UpdateController(
         if (!appContext.hasNetwork()) return
         if (!UpdatePolicy.shouldCheck(prefs.lastUpdateCheckAt, now)) return
         if (checkJob?.isActive == true) return
-        prefs.lastUpdateCheckAt = now
         checkJob = scope.launch {
             try {
-                val info = checker.fetchLatest() ?: return@launch
+                val info = checker.fetchLatest()
+                // Record the attempt only after a successful response so a
+                // transient network failure retries on the next launch.
+                prefs.lastUpdateCheckAt = now
+                if (info == null) return@launch
                 if (info.versionName == prefs.dismissedUpdateVersion) return@launch
                 _available.value = info
-                _silentUpdate.value = info.versionName
             } catch (e: CancellationException) {
                 throw e
             } catch (e: Exception) {
@@ -66,11 +68,12 @@ class UpdateController(
         }
     }
 
-    /** Manual check from Settings; this one is allowed to open the dialog. */
+    /** Manual check from Settings; this one opens the sheet. */
     fun checkForUpdates() {
         if (!BuildConfig.HAS_UPDATER) return
         val current = _state.value
         if (current is UpdateUiState.Checking || current is UpdateUiState.Downloading) return
+        _sheetVisible.value = true
         checkJob = scope.launch {
             _state.value = UpdateUiState.Checking
             try {
@@ -93,10 +96,38 @@ class UpdateController(
         }
     }
 
+    /** Opens the sheet for a version found by the silent check or a manual check. */
+    fun showUpdateSheet() {
+        if (!BuildConfig.HAS_UPDATER) return
+        val info = _available.value
+        if (info == null) {
+            checkForUpdates()
+            return
+        }
+        if (_state.value is UpdateUiState.Hidden) {
+            _state.value = UpdateUiState.Available(info)
+        }
+        _sheetVisible.value = true
+    }
+
+    /**
+     * Hides the sheet without forgetting the available version or the banner.
+     * A running download keeps going and reports progress through the banner;
+     * only [cancelUpdateDownload] stops it.
+     */
+    fun hideUpdateSheet() {
+        if (_state.value is UpdateUiState.Checking) {
+            checkJob?.cancel()
+            _state.value = UpdateUiState.Hidden
+        }
+        _sheetVisible.value = false
+    }
+
     fun downloadUpdate() {
         if (!BuildConfig.HAS_UPDATER) return
         val info = _available.value ?: return
         if (downloadJob?.isActive == true) return
+        _sheetVisible.value = true
         downloadJob = scope.launch {
             _state.value = UpdateUiState.Downloading(info, 0f)
             try {
@@ -119,6 +150,13 @@ class UpdateController(
         }
     }
 
+    fun cancelUpdateDownload() {
+        downloadJob?.cancel()
+        downloadJob = null
+        _state.value = UpdateUiState.Hidden
+        _sheetVisible.value = false
+    }
+
     fun installUpdate() {
         val ready = _state.value as? UpdateUiState.Ready ?: return
         if (!UpdateInstaller.canInstall(appContext)) {
@@ -127,26 +165,20 @@ class UpdateController(
             return
         }
         if (UpdateInstaller.install(appContext, ready.file)) {
+            _available.value = null
             _state.value = UpdateUiState.Hidden
+            _sheetVisible.value = false
         } else {
             onStatus(UiMessage(R.string.update_install_failed))
         }
     }
 
-    fun dismissUpdate() {
-        checkJob?.cancel()
-        downloadJob?.cancel()
-        checkJob = null
-        downloadJob = null
+    /** Stops showing this version until a newer one appears. */
+    fun ignoreUpdateVersion() {
         prefs.dismissedUpdateVersion = _available.value?.versionName
         _available.value = null
-        _silentUpdate.value = null
         _state.value = UpdateUiState.Hidden
-    }
-
-    /** Marks the silent-update snackbar as consumed. */
-    fun clearSilentUpdate() {
-        _silentUpdate.value = null
+        _sheetVisible.value = false
     }
 
     fun retryUpdate() {
