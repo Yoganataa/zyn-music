@@ -43,8 +43,8 @@ android {
         applicationId = "me.yoganata.zyn"
         minSdk = 24
         targetSdk = 37
-        versionCode = 2
-        versionName = "0.1.1"
+        versionCode = 3
+        versionName = "0.1.2"
         buildConfigField("String", "UPDATE_REPO", "\"Yoganataa/zyn-music\"")
         resourceConfigurations += listOf("id", "en")
     }

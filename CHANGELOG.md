@@ -5,7 +5,7 @@ All notable changes to Zyn are recorded in this file.
 The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/),
 and versions follow [Semantic Versioning](https://semver.org/).
 
-## [Unreleased]
+## [0.1.2]
 
 ### Added
 
@@ -40,7 +40,6 @@ and versions follow [Semantic Versioning](https://semver.org/).
 - At 320 dp with the largest font the quick cards become full-width rows, the
   choice value moves under its subtitle, and the about facts stack, so no label
   is squeezed or clipped.
-
 - The release APK drops from 3.3 MB to about 2.9 MB: only the Indonesian and
   English resources are packaged, since those are the only languages the app
   offers.
