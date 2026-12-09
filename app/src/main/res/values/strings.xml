@@ -27,7 +27,6 @@
         <item quantity="one">%1$d lagu</item>
         <item quantity="other">%1$d lagu</item>
     </plurals>
-    <string name="playlist_with_count">%1$s (%2$d)</string>
     <string name="playlist_download_all">Unduh</string>
     <string name="dialog_new_playlist_title">Playlist Lokal Baru</string>
     <string name="dialog_playlist_name_hint">Nama playlist…</string>
@@ -252,7 +251,6 @@
     <string name="update_up_to_date_message">Kamu memakai versi terbaru Zyn (%1$s).</string>
     <string name="update_available_title">Pembaruan tersedia</string>
     <string name="update_available_message">Versi %1$s tersedia. Kamu memakai %2$s.</string>
-    <string name="update_available_snackbar">Versi %1$s tersedia.</string>
     <string name="update_notes_title">Catatan rilis</string>
     <string name="update_download">Unduh</string>
     <string name="update_later">Nanti</string>

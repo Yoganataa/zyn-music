@@ -28,6 +28,9 @@ and versions follow [Semantic Versioning](https://semver.org/).
   choice value moves under its subtitle, and the about facts stack, so no label
   is squeezed or clipped.
 
+- The release APK drops from 3.3 MB to about 2.9 MB: only the Indonesian and
+  English resources are packaged, since those are the only languages the app
+  offers.
 - Lists and actions open in bottom sheets instead of dialogs: update, transition,
   quality, cover, language, hidden artists, and add to playlist. Destructive
   confirmations and the create-playlist text input stay dialogs.

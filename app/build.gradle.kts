@@ -46,6 +46,7 @@ android {
         versionCode = 2
         versionName = "0.1.1"
         buildConfigField("String", "UPDATE_REPO", "\"Yoganataa/zyn-music\"")
+        resourceConfigurations += listOf("id", "en")
     }
 
     flavorDimensions += "distribution"
