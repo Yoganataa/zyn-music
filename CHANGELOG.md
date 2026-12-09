@@ -7,6 +7,13 @@ and versions follow [Semantic Versioning](https://semver.org/).
 
 ## [Unreleased]
 
+### Changed
+
+- The artist picker also adds the lead artists from each genre's song search,
+  because YouTube's artist filter often ends after one page. Thin genres such
+  as Indonesian Pop now show more of their artists; rows without a profile
+  image use the existing monogram.
+
 ### Fixed
 
 - Artist suggestions no longer drop the rest of a genre's first page or stop at

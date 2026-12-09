@@ -24,6 +24,23 @@ data class ArtistSuggestion(
 object ArtistSuggestions {
 
     /**
+     * Reads the lead artist from each song row. YouTube's artist filter often
+     * ends after one page, while the matching song search has more names, so
+     * the picker uses this as a second, still dynamic source.
+     */
+    fun fromSongs(songs: List<Song>): List<ArtistSuggestion> {
+        val seen = HashSet<String>()
+        val result = ArrayList<ArtistSuggestion>()
+        for (song in songs) {
+            val name = song.artist.trim()
+            if (name.isEmpty() || name.equals("Unknown Artist", ignoreCase = true)) continue
+            if (!seen.add(name.lowercase())) continue
+            result += ArtistSuggestion(name)
+        }
+        return result
+    }
+
+    /**
      * @param genreArtists Search hits for each selected genre, in selection order.
      * @param seen Lowercase names already shown; new names are added to it.
      */

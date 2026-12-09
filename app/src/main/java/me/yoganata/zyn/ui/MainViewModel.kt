@@ -624,9 +624,11 @@ class MainViewModel(application: Application) : AndroidViewModel(application) {
 
     /**
      * Fills the artist picker with the artists matching the selected genres.
-     * Uses YouTube Music's artist search so each row can show a profile image;
-     * the list is never hardcoded. Each genre keeps its own continuation token
-     * so scrolling to the end can append another page.
+     * Uses YouTube Music's artist search first, so rows can show a profile
+     * image, then adds the lead artists from each genre's song search because
+     * the artist filter often ends after one page. The list is never
+     * hardcoded. Each genre keeps its own continuation token so scrolling to
+     * the end can append another page.
      */
     fun suggestArtists(genres: List<String>) {
         genreArtistSuggestionsJob?.cancel()
@@ -670,6 +672,33 @@ class MainViewModel(application: Application) : AndroidViewModel(application) {
                 )
                 _genreArtistSuggestions.value = initial
                 _canLoadMoreArtists.value = genreArtistPages.any { it.continuation != null }
+                _isLoadingGenreArtists.value = false
+
+                // YouTube's artist filter often ends after one page, so widen
+                // the list with the lead artists from the same genre's top
+                // songs. This is still live YouTube data, not a local list.
+                val songArtists = ids.map { id ->
+                    if (!app.hasNetwork()) return@map emptyList<ArtistSuggestion>()
+                    val query = GenreCatalog.byId(id)?.query(language)
+                        ?: return@map emptyList()
+                    try {
+                        ArtistSuggestions.fromSongs(innerTube.searchSongs(query))
+                    } catch (e: CancellationException) {
+                        throw e
+                    } catch (e: Exception) {
+                        Log.d("Zyn", "Genre song artist search failed: $id", e)
+                        emptyList()
+                    }
+                }
+                ensureActive()
+                val additions = ArtistSuggestions.fromGenreArtists(
+                    genreArtists = songArtists,
+                    seen = suggestedArtistNames
+                )
+                if (additions.isNotEmpty()) {
+                    _genreArtistSuggestions.value =
+                        _genreArtistSuggestions.value + additions
+                }
             } finally {
                 if (isActive) _isLoadingGenreArtists.value = false
             }

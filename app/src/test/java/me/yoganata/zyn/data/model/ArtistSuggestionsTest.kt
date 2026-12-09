@@ -75,4 +75,34 @@ class ArtistSuggestionsTest {
             ArtistSuggestions.fromGenreArtists(listOf(emptyList()))
         )
     }
+
+    private fun song(artist: String) = Song(
+        videoId = "id-${artist.hashCode()}",
+        title = "title",
+        artist = artist,
+        thumbnailUrl = "",
+        durationSec = 0
+    )
+
+    @Test
+    fun `song credits become trimmed distinct artist names`() {
+        val result = ArtistSuggestions.fromSongs(
+            listOf(
+                song("Mahalini"),
+                song("  Mahalini  "),
+                song("Noah"),
+                song("Unknown Artist"),
+                song("   "),
+                song("Tulus")
+            )
+        )
+
+        assertEquals(listOf("Mahalini", "Noah", "Tulus"), result.map { it.name })
+        assertEquals("", result.first().imageUrl)
+    }
+
+    @Test
+    fun `no songs returns nothing`() {
+        assertEquals(emptyList<ArtistSuggestion>(), ArtistSuggestions.fromSongs(emptyList()))
+    }
 }

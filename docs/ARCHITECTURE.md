@@ -113,8 +113,10 @@ the handoff. Do not move playback into the ViewModel or the UI.
   artists or songs. The setup and Settings artist pickers run a separate artist
   search for each genre, merge the pages round-robin, and keep paging while
   YouTube returns a continuation (no fixed cap), so every genre contributes and
-  later artists are not dropped; each row can show the artist's profile image,
-  and feed/history/favorites are used only when no genre is selected.
+  later artists are not dropped. Because YouTube's artist filter often ends
+  after one page, the picker then adds the lead artists from each genre's song
+  search; artist rows can show a profile image, song-derived rows use the
+  monogram, and feed/history/favorites are used only when no genre is selected.
 - Explore uses YouTube's `FEmusic_moods_and_genres` grid and the regional
   `FEmusic_charts` playlist instead of a trending search.
 
