@@ -4,7 +4,6 @@ import me.yoganata.zyn.data.model.Song
 import me.yoganata.zyn.player.QueueNavigator
 import me.yoganata.zyn.player.RepeatOption
 import org.junit.Assert.assertEquals
-import org.junit.Assert.assertNotEquals
 import org.junit.Assert.assertNull
 import org.junit.Test
 
@@ -19,18 +18,15 @@ class QueueNavigatorTest {
 
     @Test
     fun nextIndex_respectsRepeatModes() {
-        assertEquals(1, QueueNavigator.nextIndex(sampleQueue, 0, false, RepeatOption.OFF, true))
-        assertNull(QueueNavigator.nextIndex(sampleQueue, 2, false, RepeatOption.OFF, true))
-        assertEquals(0, QueueNavigator.nextIndex(sampleQueue, 2, false, RepeatOption.OFF, false))
-        assertEquals(0, QueueNavigator.nextIndex(sampleQueue, 2, false, RepeatOption.ALL, true))
+        assertEquals(1, QueueNavigator.nextIndex(sampleQueue, 0, RepeatOption.OFF, true))
+        assertNull(QueueNavigator.nextIndex(sampleQueue, 2, RepeatOption.OFF, true))
+        assertEquals(0, QueueNavigator.nextIndex(sampleQueue, 2, RepeatOption.OFF, false))
+        assertEquals(0, QueueNavigator.nextIndex(sampleQueue, 2, RepeatOption.ALL, true))
     }
 
     @Test
-    fun nextIndex_shuffleNeverRepeatsSameSongWhenMultipleExist() {
-        repeat(10) {
-            val next = QueueNavigator.nextIndex(sampleQueue, 1, true, RepeatOption.OFF, true)
-            assertNotEquals(1, next)
-        }
+    fun nextIndex_followsTheStoredQueueOrder() {
+        assertEquals(2, QueueNavigator.nextIndex(sampleQueue, 1, RepeatOption.OFF, true))
     }
 
     @Test

@@ -12,9 +12,16 @@ and versions follow [Semantic Versioning](https://semver.org/).
 - The media notification has previous, play/pause, next, favorite, and repeat
   buttons. The heart and repeat icons follow the app state, the labels follow
   the app language, and expanding the notification shows all five.
+- The queue panel has five sections (History, Now playing, Next in queue,
+  Continue playing, Autoplay) and opens at the Now playing header, so the songs
+  that already played sit above it. Play next and Add to queue both land in
+  Next in queue, and Continue playing shows the queue source.
 
 ### Changed
 
+- Shuffle now reorders the queue once instead of drawing a random index on
+  every Next, so the queue panel shows the order that will actually play and
+  unshuffle restores the source order.
 - Settings option rows share the width when every label fits, subtitles are
   shorter in both languages, and section spacing is tighter, so the cards no
   longer leave a dead area beside the pills.
@@ -50,6 +57,11 @@ and versions follow [Semantic Versioning](https://semver.org/).
 
 ### Fixed
 
+- Next and Previous follow the songs that actually played instead of a random
+  queue neighbour or `currentIndex - 1`; with shuffle on, Previous returns to
+  the real previous song and Next replays it.
+- Skipping no longer trims or rebuilds the radio queue, so Next after Previous
+  plays the same song again and the queue keeps its length.
 - Font and display size changes made in system Settings while Zyn is in the
   background now apply on return; the UI no longer keeps the old scale until
   the process restarts.

@@ -7,6 +7,7 @@ import org.junit.Assert.assertEquals
 import org.junit.Assert.assertNotNull
 import org.junit.Assert.assertNull
 import org.junit.Test
+import kotlin.random.Random
 
 /** Tests for pure queue operations: play next, add, remove/undo, and grouping. */
 class QueueOpsTest {
@@ -49,7 +50,7 @@ class QueueOpsTest {
     }
 
     @Test
-    fun addToQueue_insertsAfterUserBlockBeforeRadio() {
+    fun addToQueue_insertsInTheManualBlockBeforeSourceSongs() {
         val mutation = QueueOps.addToQueue(
             queue = listOf(a, b, c, d),
             origins = listOf(QueueOrigin.USER, QueueOrigin.USER, QueueOrigin.RADIO, QueueOrigin.RADIO),
@@ -57,8 +58,26 @@ class QueueOpsTest {
             song = song("e")
         )
 
+        assertEquals(listOf(a, song("e"), b, c, d), mutation.queue)
+        assertEquals(QueueOrigin.MANUAL, mutation.origins[1])
+    }
+
+    @Test
+    fun addToQueue_insertsAfterExistingManualSongs() {
+        val mutation = QueueOps.addToQueue(
+            queue = listOf(a, b, c, d),
+            origins = listOf(
+                QueueOrigin.USER,
+                QueueOrigin.PLAY_NEXT,
+                QueueOrigin.USER,
+                QueueOrigin.RADIO
+            ),
+            currentIndex = 0,
+            song = song("e")
+        )
+
         assertEquals(listOf(a, b, song("e"), c, d), mutation.queue)
-        assertEquals(QueueOrigin.USER, mutation.origins[2])
+        assertEquals(QueueOrigin.MANUAL, mutation.origins[2])
     }
 
     @Test
@@ -95,7 +114,27 @@ class QueueOpsTest {
     }
 
     @Test
-    fun sections_groupUserQueueAndRadioSeparately() {
+    fun sections_splitManualContinueAndRadio() {
+        val sections = QueueOps.sections(
+            queue = listOf(a, b, c, d, song("e")),
+            origins = listOf(
+                QueueOrigin.USER,
+                QueueOrigin.USER,
+                QueueOrigin.MANUAL,
+                QueueOrigin.PLAY_NEXT,
+                QueueOrigin.RADIO
+            ),
+            currentIndex = 1
+        )
+
+        assertEquals(1, sections.current)
+        assertEquals(listOf(2, 3), sections.manualQueue)
+        assertEquals(emptyList<Int>(), sections.continueQueue)
+        assertEquals(listOf(4), sections.radio)
+    }
+
+    @Test
+    fun sections_keepSourceSongsInContinuePlayingUntilRadio() {
         val sections = QueueOps.sections(
             queue = listOf(a, b, c, d, song("e")),
             origins = listOf(
@@ -108,10 +147,53 @@ class QueueOpsTest {
             currentIndex = 1
         )
 
-        assertEquals(listOf(0), sections.played)
         assertEquals(1, sections.current)
-        assertEquals(listOf(2), sections.userQueue)
+        assertEquals(emptyList<Int>(), sections.manualQueue)
+        assertEquals(listOf(2), sections.continueQueue)
         assertEquals(listOf(3, 4), sections.radio)
+    }
+
+    @Test
+    fun shuffleContinue_keepsManualAndRadioInOrder() {
+        val queue = listOf(a, b, c, d, song("e"), song("f"))
+        val origins = listOf(
+            QueueOrigin.USER,
+            QueueOrigin.PLAY_NEXT,
+            QueueOrigin.USER,
+            QueueOrigin.USER,
+            QueueOrigin.RADIO,
+            QueueOrigin.RADIO
+        )
+
+        val shuffled = QueueOps.shuffleContinue(queue, origins, 0, Random(7))!!
+
+        assertEquals(a, shuffled.queue[0])
+        assertEquals(b, shuffled.queue[1])
+        assertEquals(QueueOrigin.RADIO, shuffled.origins[4])
+        assertEquals(QueueOrigin.RADIO, shuffled.origins[5])
+        assertEquals(queue.toSet(), shuffled.queue.toSet())
+    }
+
+    @Test
+    fun restoreContinueOrder_undoesTheShuffle() {
+        val queue = listOf(a, b, c, d, song("e"), song("f"))
+        val origins = listOf(
+            QueueOrigin.USER,
+            QueueOrigin.PLAY_NEXT,
+            QueueOrigin.USER,
+            QueueOrigin.USER,
+            QueueOrigin.RADIO,
+            QueueOrigin.RADIO
+        )
+        val shuffled = QueueOps.shuffleContinue(queue, origins, 0, Random(7))!!
+        val restored = QueueOps.restoreContinueOrder(
+            shuffled.queue,
+            shuffled.origins,
+            0,
+            listOf("c", "d", "e")
+        )!!
+
+        assertEquals(listOf(a, b, c, d, song("e"), song("f")), restored.queue)
     }
 
     @Test

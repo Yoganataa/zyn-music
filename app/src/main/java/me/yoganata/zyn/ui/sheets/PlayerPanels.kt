@@ -110,17 +110,29 @@ private fun QueuePanel(
     onMoveQueue: (Int, Int) -> Unit
 ) {
     val sections = QueueOps.sections(state.queue, state.queueOrigins, state.currentIndex)
+    val indexById = state.queue.withIndex().associate { (index, song) -> song.videoId to index }
+    val historyIndices = state.queueHistory
+        .mapNotNull { indexById[it] }
+        .filter { it != sections.current }
+        .distinct()
+    val nowHeaderIndex = if (sections.current == null || historyIndices.isEmpty()) {
+        0
+    } else {
+        historyIndices.size + 1
+    }
+    val listState = rememberLazyListState(initialFirstVisibleItemIndex = nowHeaderIndex)
     LazyColumn(
+        state = listState,
         modifier = Modifier
             .fillMaxSize()
             .padding(top = 8.dp),
         cacheWindow = LazyLayoutCacheWindow(ahead = 120.dp, behind = 80.dp)
     ) {
-        if (sections.played.isNotEmpty()) {
-            item(key = "header_played") {
+        if (historyIndices.isNotEmpty()) {
+            item(key = "header_history") {
                 QueueSectionLabel(stringResource(R.string.player_queue_played))
             }
-            items(sections.played, key = { "played_$it" }) { index ->
+            items(historyIndices, key = { "history_$it" }) { index ->
                 QueueRow(
                     song = state.queue[index],
                     isCurrent = false,
@@ -142,21 +154,46 @@ private fun QueuePanel(
                 )
             }
         }
-        if (sections.userQueue.isNotEmpty()) {
-            item(key = "header_user") {
+        if (sections.manualQueue.isNotEmpty()) {
+            item(key = "header_manual") {
                 QueueSectionLabel(stringResource(R.string.player_queue_user))
             }
-            items(sections.userQueue, key = { "user_$it" }) { index ->
+            items(sections.manualQueue, key = { "manual_$it" }) { index ->
                 QueueRow(
                     song = state.queue[index],
                     isCurrent = false,
                     canRemove = true,
                     onClick = { onJumpQueue(index) },
                     onRemove = { onRemoveQueue(listOf(index)) },
-                    onMoveUp = if (sections.userQueue.first() != index) {
+                    onMoveUp = if (sections.manualQueue.first() != index) {
                         { onMoveQueue(index, index - 1) }
                     } else null,
-                    onMoveDown = if (sections.userQueue.last() != index) {
+                    onMoveDown = if (sections.manualQueue.last() != index) {
+                        { onMoveQueue(index, index + 1) }
+                    } else null
+                )
+            }
+        }
+        if (sections.continueQueue.isNotEmpty()) {
+            item(key = "header_continue") {
+                QueueSectionLabel(
+                    text = stringResource(R.string.player_queue_continue),
+                    subtitle = state.sourceLabel?.let {
+                        stringResource(R.string.player_queue_from, it)
+                    }
+                )
+            }
+            items(sections.continueQueue, key = { "continue_$it" }) { index ->
+                QueueRow(
+                    song = state.queue[index],
+                    isCurrent = false,
+                    canRemove = true,
+                    onClick = { onJumpQueue(index) },
+                    onRemove = { onRemoveQueue(listOf(index)) },
+                    onMoveUp = if (sections.continueQueue.first() != index) {
+                        { onMoveQueue(index, index - 1) }
+                    } else null,
+                    onMoveDown = if (sections.continueQueue.last() != index) {
                         { onMoveQueue(index, index + 1) }
                     } else null
                 )
@@ -164,7 +201,10 @@ private fun QueuePanel(
         }
         if (sections.radio.isNotEmpty()) {
             item(key = "header_radio") {
-                QueueSectionLabel(stringResource(R.string.player_queue_radio))
+                QueueSectionLabel(
+                    text = stringResource(R.string.player_queue_radio),
+                    subtitle = stringResource(R.string.player_queue_similar)
+                )
             }
             items(sections.radio, key = { "radio_$it" }) { index ->
                 QueueRow(
@@ -190,13 +230,23 @@ private fun QueuePanel(
 }
 
 @Composable
-private fun QueueSectionLabel(text: String) {
-    Text(
-        text = text,
-        style = MaterialTheme.typography.labelSmall,
-        color = MaterialTheme.colorScheme.primary,
-        modifier = Modifier.padding(start = 4.dp, top = 12.dp, bottom = 4.dp)
-    )
+private fun QueueSectionLabel(text: String, subtitle: String? = null) {
+    Column(modifier = Modifier.padding(start = 4.dp, top = 12.dp, bottom = 4.dp)) {
+        Text(
+            text = text,
+            style = MaterialTheme.typography.labelSmall,
+            color = MaterialTheme.colorScheme.primary
+        )
+        if (subtitle != null) {
+            Text(
+                text = subtitle,
+                style = MaterialTheme.typography.bodySmall,
+                color = MaterialTheme.colorScheme.onSurfaceVariant,
+                maxLines = 1,
+                overflow = TextOverflow.Ellipsis
+            )
+        }
+    }
 }
 
 @Composable

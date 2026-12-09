@@ -153,9 +153,12 @@
     <string name="player_tab_next">Berikutnya</string>
     <string name="player_tab_related">Terkait</string>
     <string name="player_queue_now">Sedang diputar</string>
-    <string name="player_queue_played">Diputar</string>
-    <string name="player_queue_user">Berikutnya</string>
-    <string name="player_queue_radio">Radio</string>
+    <string name="player_queue_played">Riwayat</string>
+    <string name="player_queue_user">Antrean berikutnya</string>
+    <string name="player_queue_continue">Lanjutkan memutar</string>
+    <string name="player_queue_radio">Putar otomatis</string>
+    <string name="player_queue_from">Dari %1$s</string>
+    <string name="player_queue_similar">Lagu serupa</string>
     <string name="player_remove_queue">Hapus dari antrean</string>
     <string name="player_undo">Urungkan</string>
     <string name="player_queue_removed">Lagu dihapus dari antrean</string>

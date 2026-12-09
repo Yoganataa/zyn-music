@@ -13,21 +13,19 @@ enum class RepeatOption { OFF, ALL, ONE }
 object QueueNavigator {
 
     /**
-     * Computes the next song index from [shuffleEnabled] and [repeatOption].
+     * Computes the next song index from the queue order and [repeatOption].
+     * Shuffle is applied by reordering the queue before playback, so this stays
+     * a simple forward step.
      *
      * @return The next index, or `null` when the queue ends.
      */
     fun nextIndex(
         queue: List<Song>,
         currentIndex: Int,
-        shuffleEnabled: Boolean,
         repeatOption: RepeatOption,
         fromAutoEnd: Boolean
     ): Int? {
         if (queue.isEmpty()) return null
-        if (shuffleEnabled && queue.size > 1) {
-            return queue.indices.filter { it != currentIndex }.random()
-        }
         val candidate = currentIndex + 1
         return when {
             candidate < queue.size -> candidate

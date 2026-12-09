@@ -33,7 +33,16 @@ Both pickers can be reopened later from Settings.
 - Tapping a song appends it to the queue, or jumps to it if it is already
   queued. **Play mix** and **Play all** replace the queue.
 - The player has shuffle, repeat, a sleep timer, and a queue panel with
-  **Play next**, **Add to queue**, reorder, and remove with undo.
+  **Play next**, **Add to queue**, reorder, and remove with undo. The panel has
+  five sections: **History**, **Now playing**, **Next in queue**,
+  **Continue playing**, and **Autoplay**. It opens at Now playing; scroll up to
+  see the songs that already played.
+- **Play next** and **Add to queue** both land in **Next in queue**. The rest of
+  the source list stays under **Continue playing**, and radio songs sit under
+  **Autoplay**.
+- **Previous** returns to the song that actually played, even with shuffle on.
+  Pressing **Next** after that replays the same song before moving on. Skipping
+  does not rebuild the radio chain.
 - The media notification offers previous, play/pause, next, favorite, and repeat.
   Expand it to see all five; they act on the same queue and state as the app.
 - Radio fills the queue with related songs. Starting a new song resets the

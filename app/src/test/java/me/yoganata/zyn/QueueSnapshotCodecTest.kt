@@ -30,7 +30,8 @@ class QueueSnapshotCodecTest {
             repeatOption = RepeatOption.ALL,
             shuffleEnabled = true,
             sourceLabel = "Mix Santai",
-            savedAt = 123L
+            savedAt = 123L,
+            historyIds = listOf("a")
         )
 
         val decoded = QueueSnapshotCodec.decode(QueueSnapshotCodec.encode(snapshot))
@@ -52,6 +53,7 @@ class QueueSnapshotCodecTest {
         assertEquals(listOf(QueueOrigin.USER, QueueOrigin.USER), decoded.origins)
         assertEquals(RepeatOption.ALL, decoded.repeatOption)
         assertNull(decoded.sourceLabel)
+        assertEquals(emptyList<String>(), decoded.historyIds)
     }
 
     @Test
@@ -69,10 +71,26 @@ class QueueSnapshotCodecTest {
         assertEquals(1, decoded.currentIndex)
         assertEquals(RepeatOption.OFF, decoded.repeatOption)
         assertEquals(QueueOrigin.USER, decoded.origins[1])
+        assertEquals(emptyList<String>(), decoded.historyIds)
+    }
+
+    @Test
+    fun decode_v3KeepsKnownHistoryIdsOnly() {
+        val json = JSONObject().apply {
+            put("version", 3)
+            put("songs", SongJson.toJsonArray(songs))
+            put("currentIndex", 1)
+            put("historyIds", JSONArray().put("a").put("tidak-ada"))
+        }
+
+        val decoded = QueueSnapshotCodec.decode(json.toString())!!
+
+        assertEquals(listOf("a"), decoded.historyIds)
     }
 
     @Test
     fun decode_rejectsWrongVersionEmptyQueueAndBrokenJson() {
+        assertNull(QueueSnapshotCodec.decode("""{"version":4,"songs":[]}"""))
         assertNull(QueueSnapshotCodec.decode("""{"version":3,"songs":[]}"""))
         assertNull(QueueSnapshotCodec.decode("""{"version":2,"songs":[]}"""))
         assertNull(QueueSnapshotCodec.decode("bukan json"))

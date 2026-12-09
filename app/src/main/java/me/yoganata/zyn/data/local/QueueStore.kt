@@ -14,7 +14,9 @@ import java.io.File
  * process is killed.
  *
  * Version 2 adds [origins] and [sourceLabel] so Up Next/Radio grouping and the
- * "Played from" label remain correct after restore.
+ * "Played from" label remain correct after restore. Version 3 adds
+ * [historyIds] and [shuffleBaseIds] so Previous, the History section, and the
+ * shuffle order survive process death.
  */
 data class QueueSnapshot(
     val songs: List<Song>,
@@ -24,7 +26,9 @@ data class QueueSnapshot(
     val repeatOption: RepeatOption,
     val shuffleEnabled: Boolean,
     val sourceLabel: String?,
-    val savedAt: Long
+    val savedAt: Long,
+    val historyIds: List<String> = emptyList(),
+    val shuffleBaseIds: List<String> = emptyList()
 )
 
 /**
@@ -73,7 +77,7 @@ class QueueStore(context: Context) {
  */
 internal object QueueSnapshotCodec {
 
-    private const val VERSION = 2
+    private const val VERSION = 3
 
     fun encode(snapshot: QueueSnapshot): String = JSONObject().apply {
         put("version", VERSION)
@@ -89,6 +93,18 @@ internal object QueueSnapshotCodec {
         put("repeat", snapshot.repeatOption.name)
         put("shuffle", snapshot.shuffleEnabled)
         snapshot.sourceLabel?.let { put("sourceLabel", it) }
+        put(
+            "historyIds",
+            JSONArray().apply {
+                snapshot.historyIds.forEach { put(it) }
+            }
+        )
+        put(
+            "shuffleBaseIds",
+            JSONArray().apply {
+                snapshot.shuffleBaseIds.forEach { put(it) }
+            }
+        )
         put("savedAt", snapshot.savedAt)
     }.toString()
 
@@ -115,6 +131,38 @@ internal object QueueSnapshotCodec {
             List(songs.size) { QueueOrigin.USER }
         }
 
+        val knownIds = songs.mapTo(HashSet()) { it.videoId }
+        val historyIds = if (version >= 3) {
+            val array = json.optJSONArray("historyIds")
+            if (array == null) {
+                emptyList()
+            } else {
+                buildList {
+                    for (index in 0 until array.length()) {
+                        val id = array.optString(index)
+                        if (id.isNotBlank() && id in knownIds) add(id)
+                    }
+                }
+            }
+        } else {
+            emptyList()
+        }
+        val shuffleBaseIds = if (version >= 3) {
+            val array = json.optJSONArray("shuffleBaseIds")
+            if (array == null) {
+                emptyList()
+            } else {
+                buildList {
+                    for (index in 0 until array.length()) {
+                        val id = array.optString(index)
+                        if (id.isNotBlank() && id in knownIds) add(id)
+                    }
+                }
+            }
+        } else {
+            emptyList()
+        }
+
         QueueSnapshot(
             songs = songs,
             origins = origins,
@@ -125,7 +173,9 @@ internal object QueueSnapshotCodec {
             }.getOrDefault(RepeatOption.OFF),
             shuffleEnabled = json.optBoolean("shuffle", false),
             sourceLabel = json.optString("sourceLabel").takeIf { it.isNotBlank() },
-            savedAt = json.optLong("savedAt", 0L)
+            savedAt = json.optLong("savedAt", 0L),
+            historyIds = historyIds,
+            shuffleBaseIds = shuffleBaseIds
         )
     }.getOrNull()
 }

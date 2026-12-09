@@ -68,6 +68,8 @@ data class PlayerUiState(
     val durationMs: Long = 0L,
     val queue: List<Song> = emptyList(),
     val queueOrigins: List<QueueOrigin> = emptyList(),
+    /** Video ids of the songs actually played before the current one. */
+    val queueHistory: List<String> = emptyList(),
     val currentIndex: Int = -1,
     val shuffleEnabled: Boolean = false,
     val repeatOption: RepeatOption = RepeatOption.OFF,
@@ -1407,8 +1409,7 @@ class MainViewModel(application: Application) : AndroidViewModel(application) {
 
     fun playPrevious() = playback.playPrevious()
 
-    fun jumpToQueueIndex(index: Int, trimRadio: Boolean = true) =
-        playback.jumpToQueueIndex(index, trimRadio)
+    fun jumpToQueueIndex(index: Int) = playback.jumpToQueueIndex(index)
 
     fun toggleShuffle() = playback.toggleShuffle()
 

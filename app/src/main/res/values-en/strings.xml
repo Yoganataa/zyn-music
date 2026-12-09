@@ -154,9 +154,12 @@
     <string name="player_tab_next">Up next</string>
     <string name="player_tab_related">Related</string>
     <string name="player_queue_now">Now playing</string>
-    <string name="player_queue_played">Played</string>
-    <string name="player_queue_user">Up next</string>
-    <string name="player_queue_radio">Radio</string>
+    <string name="player_queue_played">History</string>
+    <string name="player_queue_user">Next in queue</string>
+    <string name="player_queue_continue">Continue playing</string>
+    <string name="player_queue_radio">Autoplay</string>
+    <string name="player_queue_from">From %1$s</string>
+    <string name="player_queue_similar">Similar content</string>
     <string name="player_remove_queue">Remove from queue</string>
     <string name="player_undo">Undo</string>
     <string name="player_queue_removed">Removed from queue</string>

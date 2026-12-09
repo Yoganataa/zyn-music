@@ -58,10 +58,20 @@ fields.
 - Transport and queue commands (`playSongFromList`, `playAll`, play next, seek,
   shuffle, repeat, sleep timer).
 - Radio growth and reset. Radio entries are `QueueOrigin.RADIO`; starting a new
-  explicit song trims stale radio entries after it, while auto-advance keeps the
-  chain.
+  explicit song trims stale radio entries after it, while auto-advance, skips,
+  and queue taps keep the chain.
+- Play history and queue sections. `PlaybackHistory` records the songs that
+  actually played and holds the Previous/Next cursor; `PlayerUiState.queueHistory`
+  feeds the History section. `QueueOps.sections` splits the upcoming queue into
+  Next in queue (`PLAY_NEXT`/`MANUAL`), Continue playing (`USER`), and Autoplay
+  (`RADIO`). `QueuePanel` opens at the Now Playing header.
+- Shuffle order. Enabling shuffle permutes the Continue playing block once with
+  `QueueOps.shuffleContinue`; manual entries stay in front, radio stays at the
+  tail, and `shuffleBaseOrder` restores the source order on unshuffle. Next is a
+  forward step through that order; it never draws a fresh random index.
 - Queue snapshots and restore. Saves are bounded and written by `appScope` so a
-  process death does not lose the queue.
+  process death does not lose the queue. The v3 snapshot carries origins,
+  `sourceLabel`, the played history, and the shuffle base order.
 - Gapless prefetch and crossfade commands. The service performs the player swap;
   the coordinator decides when to prepare and start it.
 - The listening session used by `StatsRecorder` (`explicit` vs radio origin).

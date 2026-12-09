@@ -73,7 +73,12 @@ Checklist:
 2. Cold start; Home is never empty and "Pilihan untukmu" is filled.
 3. Switch all three tabs and open a collection section; back returns correctly.
 4. Play a song, pause, resume, previous, next; open the queue panel and confirm
-   radio entries append.
+   it opens at **Now playing** with **History** above, **Continue playing**
+   below, and radio entries under **Autoplay**. With shuffle on, Next twice,
+   Previous twice, Next again must retrace the same songs; skipping must not
+   shrink the queue. Repeat the panel check with **Add to queue** to see
+   **Next in queue**, then force-stop and reopen to confirm the queue, history,
+   and shuffle order restore.
 5. Open the player: cover, title, artist, and gradient crossfade on a track
    change. Load lyrics; karaoke follows.
 6. Favorite a song and add it to a playlist; the add-to-playlist sheet lists

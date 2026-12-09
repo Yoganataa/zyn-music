@@ -16,7 +16,7 @@ Anonymous playback, no ads, no analytics, and personalization that stays on the 
 
 | Queue (Up Next) | Lyrics |
 | :---: | :---: |
-| <img src="docs/screenshots/queue.webp" alt="Up Next with the now-playing song, the grown radio queue, and reorder and remove controls" width="320"> | <img src="docs/screenshots/lyrics.webp" alt="Synchronized lyrics with the active karaoke line highlighted" width="320"> |
+| <img src="docs/screenshots/queue.webp" alt="Queue panel opened at Now playing, with History above, Next in queue, and Continue playing below" width="320"> | <img src="docs/screenshots/lyrics.webp" alt="Synchronized lyrics with the active karaoke line highlighted" width="320"> |
 
 | Setup | Settings |
 | :---: | :---: |
