@@ -666,10 +666,8 @@ class MainViewModel(application: Application) : AndroidViewModel(application) {
                 ensureActive()
                 val initial = ArtistSuggestions.fromGenreArtists(
                     genreArtists = genreArtists,
-                    perGenre = artistShare(ids.size),
-                    limit = ARTIST_SUGGESTION_LIMIT
+                    seen = suggestedArtistNames
                 )
-                initial.forEach { suggestedArtistNames += it.name.lowercase() }
                 _genreArtistSuggestions.value = initial
                 _canLoadMoreArtists.value = genreArtistPages.any { it.continuation != null }
             } finally {
@@ -689,31 +687,33 @@ class MainViewModel(application: Application) : AndroidViewModel(application) {
         artistPagingJob = viewModelScope.launch {
             _isLoadingMoreArtists.value = true
             try {
-                val additions = mutableListOf<ArtistSuggestion>()
+                val additionsByGenre = mutableListOf<List<ArtistSuggestion>>()
                 for (page in genreArtistPages) {
-                    val token = page.continuation ?: continue
+                    val token = page.continuation
+                    if (token == null) {
+                        additionsByGenre.add(emptyList())
+                        continue
+                    }
                     try {
                         val next = innerTube.searchArtists(page.query, token)
                         page.continuation = next.continuation
-                        additions += next.artists
+                        additionsByGenre.add(next.artists)
                     } catch (e: CancellationException) {
                         throw e
                     } catch (e: Exception) {
                         Log.d("Zyn", "Artist page failed: ${page.query}", e)
+                        additionsByGenre.add(emptyList())
                     }
                 }
                 ensureActive()
-                val merged = _genreArtistSuggestions.value.toMutableList()
-                for (artist in additions) {
-                    if (merged.size >= MAX_ARTIST_SUGGESTIONS) break
-                    val key = artist.name.trim().lowercase()
-                    if (key.isEmpty() || !suggestedArtistNames.add(key)) continue
-                    merged += artist.copy(name = artist.name.trim())
+                val additions = ArtistSuggestions.fromGenreArtists(
+                    genreArtists = additionsByGenre,
+                    seen = suggestedArtistNames
+                )
+                if (additions.isNotEmpty()) {
+                    _genreArtistSuggestions.value = _genreArtistSuggestions.value + additions
                 }
-                _genreArtistSuggestions.value = merged
-                _canLoadMoreArtists.value =
-                    merged.size < MAX_ARTIST_SUGGESTIONS &&
-                    genreArtistPages.any { it.continuation != null }
+                _canLoadMoreArtists.value = genreArtistPages.any { it.continuation != null }
             } finally {
                 if (isActive) _isLoadingMoreArtists.value = false
             }
@@ -765,17 +765,6 @@ class MainViewModel(application: Application) : AndroidViewModel(application) {
         playback.updateState { it.copy(favoriteGenres = cleaned) }
         _showGenrePicker.value = false
         refreshTaste()
-    }
-
-    /**
-     * Splits the suggestion budget across the selected genres. One genre can
-     * fill the whole list; two or three share it so the first cannot crowd out
-     * the rest.
-     */
-    private fun artistShare(genreCount: Int): Int = when (genreCount) {
-        1 -> ARTIST_SUGGESTION_LIMIT
-        2 -> ARTIST_SUGGESTION_LIMIT / 2
-        else -> ARTISTS_PER_GENRE
     }
 
     private fun cleanArtists(artists: List<String>): List<String> = artists
@@ -1451,13 +1440,6 @@ class MainViewModel(application: Application) : AndroidViewModel(application) {
 
         /** Number of new plays before recommendations are recomputed. */
         const val PERSONAL_REFRESH_PLAYS = 3
-
-        /** Artists taken from each selected genre for the setup artist list. */
-        const val ARTISTS_PER_GENRE = 8
-        const val ARTIST_SUGGESTION_LIMIT = 20
-
-        /** Hard stop for the paged artist picker. */
-        const val MAX_ARTIST_SUGGESTIONS = 100
 
         /** Favorite artist limit from setup. */
         const val MAX_FAVORITE_ARTISTS = 5

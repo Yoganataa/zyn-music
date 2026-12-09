@@ -15,35 +15,31 @@ data class ArtistSuggestion(
  * Builds the artist list shown during setup from per-genre artist search
  * results.
  *
- * Order follows the selected genres, then the search results, so one genre
- * cannot crowd out the others. Names are trimmed and deduplicated without
- * regard to case; blank names are skipped.
+ * Results are merged in rounds: the first artist of each genre, then the
+ * second, and so on, so every selected genre is visible from the top. Names
+ * are trimmed and deduplicated without regard to case; blank names are
+ * skipped. The list is never truncated here; the picker keeps paging until
+ * YouTube Music runs out of matches.
  */
 object ArtistSuggestions {
 
     /**
      * @param genreArtists Search hits for each selected genre, in selection order.
-     * @param perGenre Maximum number of artists taken from one genre.
-     * @param limit Overall suggestion limit.
+     * @param seen Lowercase names already shown; new names are added to it.
      */
     fun fromGenreArtists(
         genreArtists: List<List<ArtistSuggestion>>,
-        perGenre: Int,
-        limit: Int
+        seen: MutableSet<String> = HashSet()
     ): List<ArtistSuggestion> {
-        if (perGenre <= 0 || limit <= 0) return emptyList()
         val result = ArrayList<ArtistSuggestion>()
-        val seen = HashSet<String>()
-        for (artists in genreArtists) {
-            var taken = 0
-            for (artist in artists) {
+        val longest = genreArtists.maxOfOrNull { it.size } ?: 0
+        for (index in 0 until longest) {
+            for (artists in genreArtists) {
+                val artist = artists.getOrNull(index) ?: continue
                 val name = artist.name.trim()
                 if (name.isEmpty() || !seen.add(name.lowercase())) continue
                 result += artist.copy(name = name)
-                taken += 1
-                if (taken >= perGenre || result.size >= limit) break
             }
-            if (result.size >= limit) break
         }
         return result
     }

@@ -69,7 +69,9 @@ Checklist:
    quality, and seed count, with details behind a disclosure, and cannot be left
    without Continue. Genres are tinted pills with a discovery row; artists show
    photos or initials. Both optional steps can be skipped without blocking
-   playback, and both pickers reopen from Settings.
+   playback, and both pickers reopen from Settings. With several genres picked,
+   the artist list shows every genre's first page (not a fixed 20), and
+   scrolling to the end loads more when YouTube has another page.
 2. Cold start; Home is never empty and "Pilihan untukmu" is filled.
 3. Switch all three tabs and open a collection section; back returns correctly.
 4. Play a song, pause, resume, previous, next; open the queue panel and confirm

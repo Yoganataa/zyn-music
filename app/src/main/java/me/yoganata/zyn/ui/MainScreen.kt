@@ -1003,6 +1003,5 @@ private fun artistSuggestions(
         .filter { it.isNotEmpty() }
     return fromData
         .distinctBy { it.lowercase() }
-        .take(32)
         .map { ArtistSuggestion(it) }
 }

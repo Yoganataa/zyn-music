@@ -5,6 +5,15 @@ All notable changes to Zyn are recorded in this file.
 The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/),
 and versions follow [Semantic Versioning](https://semver.org/).
 
+## [Unreleased]
+
+### Fixed
+
+- Artist suggestions no longer drop the rest of a genre's first page or stop at
+  100 results. Every selected genre contributes its full first page, and
+  scrolling keeps loading until YouTube Music has no more matches, so artists
+  that were missing from setup now appear.
+
 ## [0.1.2]
 
 ### Added

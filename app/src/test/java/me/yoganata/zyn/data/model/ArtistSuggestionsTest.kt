@@ -9,46 +9,47 @@ class ArtistSuggestionsTest {
         ArtistSuggestion(name = name, imageUrl = image)
 
     @Test
-    fun `artists follow genre order and drop duplicates`() {
+    fun `merges genres in rounds and drops duplicates`() {
         val result = ArtistSuggestions.fromGenreArtists(
             genreArtists = listOf(
                 listOf(artist("A", "first"), artist("B"), artist("a", "second")),
                 listOf(artist("C"), artist("B"))
-            ),
-            perGenre = 3,
-            limit = 10
+            )
         )
 
-        assertEquals(listOf("A", "B", "C"), result.map { it.name })
+        assertEquals(listOf("A", "C", "B"), result.map { it.name })
         assertEquals("first", result.first().imageUrl)
     }
 
     @Test
-    fun `one genre cannot take more than its share`() {
+    fun `keeps every artist from every genre`() {
         val result = ArtistSuggestions.fromGenreArtists(
             genreArtists = listOf(
-                listOf(artist("A"), artist("B"), artist("C")),
-                listOf(artist("D"))
-            ),
-            perGenre = 2,
-            limit = 10
+                listOf(artist("A1"), artist("A2"), artist("A3")),
+                listOf(artist("B1"), artist("B2"), artist("B3")),
+                listOf(artist("C1"), artist("C2"), artist("C3"))
+            )
         )
 
-        assertEquals(listOf("A", "B", "D"), result.map { it.name })
+        assertEquals(
+            listOf("A1", "B1", "C1", "A2", "B2", "C2", "A3", "B3", "C3"),
+            result.map { it.name }
+        )
     }
 
     @Test
-    fun `overall limit is respected`() {
+    fun `names already seen are skipped when appending a page`() {
+        val seen = mutableSetOf("a")
         val result = ArtistSuggestions.fromGenreArtists(
             genreArtists = listOf(
                 listOf(artist("A"), artist("B")),
                 listOf(artist("C"), artist("D"))
             ),
-            perGenre = 2,
-            limit = 3
+            seen = seen
         )
 
-        assertEquals(listOf("A", "B", "C"), result.map { it.name })
+        assertEquals(listOf("C", "B", "D"), result.map { it.name })
+        assertEquals(setOf("a", "b", "c", "d"), seen)
     }
 
     @Test
@@ -56,9 +57,7 @@ class ArtistSuggestionsTest {
         val result = ArtistSuggestions.fromGenreArtists(
             genreArtists = listOf(
                 listOf(artist("  "), artist(" Dua ", "image"), artist("Dua"))
-            ),
-            perGenre = 4,
-            limit = 10
+            )
         )
 
         assertEquals(listOf("Dua"), result.map { it.name })
@@ -66,16 +65,14 @@ class ArtistSuggestionsTest {
     }
 
     @Test
-    fun `non-positive limits return nothing`() {
-        val artists = listOf(listOf(artist("A")))
-
+    fun `empty input returns nothing`() {
         assertEquals(
             emptyList<ArtistSuggestion>(),
-            ArtistSuggestions.fromGenreArtists(artists, 0, 10)
+            ArtistSuggestions.fromGenreArtists(emptyList())
         )
         assertEquals(
             emptyList<ArtistSuggestion>(),
-            ArtistSuggestions.fromGenreArtists(artists, 2, 0)
+            ArtistSuggestions.fromGenreArtists(listOf(emptyList()))
         )
     }
 }

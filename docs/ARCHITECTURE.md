@@ -110,10 +110,11 @@ the handoff. Do not move playback into the ViewModel or the UI.
 - Local Quick Picks come from `SongStatsDao.topSince` over the last 30 days, so
   the first Home row needs no network and is not empty on a new install.
 - `GenreCatalog` maps 13 stable ids to localized search queries; it contains no
-  artists or songs. The setup and Settings artist pickers page a separate artist
-  search for the same genres, 20 suggestions per request up to 100, so each row
-  can show the artist's profile image; feed/history/favorites are used only when
-  no genre is selected.
+  artists or songs. The setup and Settings artist pickers run a separate artist
+  search for each genre, merge the pages round-robin, and keep paging while
+  YouTube returns a continuation (no fixed cap), so every genre contributes and
+  later artists are not dropped; each row can show the artist's profile image,
+  and feed/history/favorites are used only when no genre is selected.
 - Explore uses YouTube's `FEmusic_moods_and_genres` grid and the regional
   `FEmusic_charts` playlist instead of a trending search.
 

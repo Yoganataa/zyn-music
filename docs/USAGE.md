@@ -20,7 +20,8 @@ on Indonesian devices, and you can switch at any time in Settings.
      the level row opens a short sheet.
    - **Artists.** Optional. Pick up to five. Suggestions follow the genres you
      picked and show profile photos, with initials when a photo is missing.
-     Type a name to add any other artist, or skip.
+     Every genre contributes its full first page and the list keeps loading as
+     you scroll. Type a name to add any other artist, or skip.
 
 Both pickers can be reopened later from Settings.
 
