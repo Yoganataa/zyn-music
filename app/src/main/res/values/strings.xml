@@ -65,23 +65,17 @@
     <string name="quality_low_short">Hemat</string>
     <string name="quality_normal_short">Normal</string>
     <string name="quality_high_short">Tinggi</string>
-    <string name="settings_source_label">Sumber Musik</string>
-    <string name="settings_source_value">YouTube Music (Tanpa Login)</string>
-    <string name="settings_buffer_label">Buffer Audio</string>
     <string name="settings_buffer_value">15s – 30s</string>
-    <string name="settings_version_label">Versi</string>
-    <string name="settings_version_value">Zyn %1$s</string>
     <string name="settings_maintainer_title">Pengembang</string>
-    <string name="settings_maintainer_value">Yoganata · @%1$s</string>
+    <string name="settings_maintainer_value">@%1$s</string>
     <string name="settings_repo_title">Repositori</string>
-    <string name="settings_repo_value">github.com/%1$s</string>
     <string name="settings_donation_title">Donasi</string>
     <string name="settings_donation_value">payment.yoganata.me</string>
     <string name="settings_donation_url">https://payment.yoganata.me</string>
     <string name="settings_credits_title">Kredit</string>
     <string name="settings_credits_value">Pustaka dan layanan</string>
     <string name="settings_license_title">Lisensi</string>
-    <string name="settings_license_value">GNU GPL v3.0</string>
+    <string name="settings_license_value">GPL v3.0</string>
 
     <!-- Status messages -->
     <string name="error_search">Gagal mencari lagu</string>
@@ -171,7 +165,9 @@
     <string name="player_move_up">Naikkan</string>
 
     <!-- New settings -->
+    <string name="settings_section_quick">Pengaturan cepat</string>
     <string name="settings_section_playback">Pemutaran</string>
+    <string name="settings_section_display">Tampilan</string>
     <string name="settings_lite_title">Mode ringan</string>
     <string name="settings_lite_subtitle">Otomatis di HP RAM kecil</string>
     <string name="settings_animations_title">Animasi</string>
@@ -233,21 +229,23 @@
     <string name="onboarding_clear_search">Hapus pencarian</string>
 
     <!-- Personalization and appearance settings -->
-    <string name="settings_section_appearance">Tampilan &amp; bahasa</string>
     <string name="settings_dynamic_color_title">Warna dinamis</string>
     <string name="settings_dynamic_color_subtitle">Ikuti warna wallpaper</string>
     <string name="settings_dynamic_color_unavailable">Butuh Android 12+</string>
     <string name="settings_karaoke_title">Karaoke</string>
     <string name="settings_karaoke_subtitle">Lirik menyala per baris</string>
     <string name="settings_karaoke_lite_subtitle">Sorot per baris tanpa animasi</string>
-    <string name="settings_update_title">Perbarui aplikasi</string>
-    <string name="settings_update_subtitle">Rilis terbaru dari GitHub</string>
-    <string name="settings_update_action">Periksa</string>
-    <string name="settings_update_action_long">Periksa pembaruan</string>
+    <string name="settings_update_action_short">Perbarui</string>
     <string name="settings_about_version">Versi %1$s</string>
-    <string name="settings_about_tagline">Tanpa iklan · tanpa login</string>
-    <string name="settings_about_buffer">Buffer audio %1$s</string>
+    <string name="settings_about_ads">Tanpa iklan</string>
+    <string name="settings_about_login">Tanpa login</string>
+    <string name="settings_about_source">Sumber</string>
+    <string name="settings_about_buffer_label">Buffer audio</string>
+    <string name="settings_about_device_label">Perangkat · %1$s</string>
+    <string name="settings_about_device_value">%1$.1f GB · %2$d inti</string>
     <string name="settings_source_short">YouTube Music</string>
+    <string name="settings_value_none">Tidak ada</string>
+    <string name="settings_value_selected">%1$d dipilih</string>
     <string name="update_checking_title">Memeriksa pembaruan</string>
     <string name="update_checking_message">Menghubungi GitHub…</string>
     <string name="update_up_to_date_title">Sudah terbaru</string>
@@ -283,9 +281,6 @@
     <string name="discovery_balanced_desc">Campuran lagu yang kamu kenal dan yang baru.</string>
     <string name="discovery_discover_desc">Lebih banyak lagu baru di luar kebiasaanmu.</string>
     <string name="settings_artists_title">Artis favorit</string>
-    <string name="settings_artists_subtitle">%1$d artis dipilih</string>
-    <string name="settings_artists_empty">Belum ada artis dipilih</string>
-    <string name="settings_artists_action">Atur</string>
     <string name="settings_hidden_title">Artis disembunyikan</string>
     <string name="settings_hidden_empty">Belum ada artis disembunyikan</string>
     <string name="settings_clear_personal">Hapus personalisasi</string>
@@ -344,10 +339,6 @@
     <string name="genre_edm">EDM</string>
     <string name="genre_acoustic">Akustik</string>
     <string name="genre_lofi">Lo-fi</string>
-    <string name="settings_device_title">Perangkat terdeteksi</string>
     <string name="settings_genres_title">Genre favorit</string>
-    <string name="settings_genres_subtitle">%1$d genre dipilih</string>
-    <string name="settings_genres_empty">Belum ada genre dipilih</string>
-    <string name="settings_genres_action">Atur</string>
 
 </resources>

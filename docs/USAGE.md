@@ -41,7 +41,7 @@ Open the player and choose **Lyrics**. Zyn looks the song up on LRCLIB:
 - synchronized lyrics highlight the active line and scroll themselves; tap a
   line to seek;
 - plain lyrics appear when the song has no timing data;
-- karaoke can be turned off in **Settings → Playback**.
+- karaoke can be turned off in **Settings → Quick settings**.
 
 Lyrics need a network connection. An offline download does not include lyrics.
 
@@ -66,18 +66,22 @@ Playback of downloaded songs does not need a network connection.
 
 ## Settings
 
-- **Playback** sets the track transition, audio quality, and karaoke.
-- **Appearance & language** holds Lite mode, animations, dynamic color, cover
-  quality, and the Indonesian/English switch. A fresh install follows the device
-  language. Lite mode lowers cover decode size, shortens motion, and uses a
-  solid karaoke highlight; animations can be turned off independently.
+Settings opens with **Quick settings**: Lite mode, animations, karaoke, and
+dynamic color as tappable cards; tap anywhere on a card to toggle it. A fresh
+install follows the device language. Lite mode lowers cover decode size,
+shortens motion, and uses a solid karaoke highlight; animations can be turned
+off independently.
+
+- **Playback** sets the track transition and audio quality.
+- **Display** sets the cover image quality and the Indonesian/English switch.
+  Both rows show the active value and open a small choice dialog.
 - **Storage** shows the image cache and clears it.
 - **Personalization** sets local personalization, the discovery level, favorite
   artists and genres, hidden artists, and clears listening stats plus hidden
   songs/artists. Favorites and playlists stay.
-- **About** checks GitHub for updates, shows the detected device, the YouTube
-  Music source, buffer, and version, and opens the maintainer, repository,
-  donation, credits, and license pages. Donations go to
+- **About** checks GitHub for updates and shows the music source, audio buffer,
+  and device class. The maintainer, repository, donation, credits, and license
+  pages open from **Links**. Donations go to
   [payment.yoganata.me](https://payment.yoganata.me). Only the `github` build
   includes the updater.
 

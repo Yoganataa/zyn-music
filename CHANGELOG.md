@@ -12,10 +12,14 @@ and versions follow [Semantic Versioning](https://semver.org/).
 - Settings option rows share the width when every label fits, subtitles are
   shorter in both languages, and section spacing is tighter, so the cards no
   longer leave a dead area beside the pills.
-- Settings ends with an identity card instead of a run of lookalike rows: the
-  app icon, name, version, one update button, and the technical facts as quiet
-  centred captions. The maintainer, repository, donation, credits, and licence
-  links move to their own lighter Links group.
+- Settings follows the new grouped layout: quick-toggle cards lead, Playback and
+  Display show the active value with a chevron and open a compact choice dialog,
+  Personalization ends with a centred clear action, About is an identity card
+  with one update button and three fact columns, and the links have their own
+  lighter list.
+- At 320 dp with the largest font the quick cards become full-width rows, the
+  choice value moves under its subtitle, and the about facts stack, so no label
+  is squeezed or clipped.
 
 ### Fixed
 

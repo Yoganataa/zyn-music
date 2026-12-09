@@ -79,11 +79,12 @@ Checklist:
 7. Start an offline download; wait for "Selesai", then check the row and
    `filesDir/offline`.
 8. Search, open a result, and return.
-9. Settings: Playback, Appearance & language, Storage, Personalization, and
-   About are grouped as five sections; the detected device row sits under About;
-   tapping anywhere on a switch row toggles it, language switches, cover quality
-   changes, and the cache clears. The maintainer, repository, donation, credits,
-   and license rows open the browser.
+9. Settings: Quick settings, Playback, Display, Storage, Personalization, About,
+   and Links are grouped as seven sections. Tapping anywhere on a quick card or
+   switch row toggles it. Track transition, audio quality, album cover, and
+   language rows show the current value and open a choice dialog; language
+   applies after the activity recreates. The cache clears, the hidden-artists
+   row opens its list, and the link rows open the browser.
 10. Update check: the "Periksa" button reports the current state; a silent check
     writes `last_update_check` and never downloads.
 11. Floating dock: the navigation row and the optional mini player section share

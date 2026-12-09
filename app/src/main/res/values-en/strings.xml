@@ -65,23 +65,17 @@
     <string name="quality_low_short">Low</string>
     <string name="quality_normal_short">Normal</string>
     <string name="quality_high_short">High</string>
-    <string name="settings_source_label">Music Source</string>
-    <string name="settings_source_value">YouTube Music (No Login)</string>
-    <string name="settings_buffer_label">Audio Buffer</string>
     <string name="settings_buffer_value">15s – 30s</string>
-    <string name="settings_version_label">Version</string>
-    <string name="settings_version_value">Zyn %1$s</string>
     <string name="settings_maintainer_title">Maintainer</string>
-    <string name="settings_maintainer_value">Yoganata · @%1$s</string>
+    <string name="settings_maintainer_value">@%1$s</string>
     <string name="settings_repo_title">Repository</string>
-    <string name="settings_repo_value">github.com/%1$s</string>
     <string name="settings_donation_title">Donate</string>
     <string name="settings_donation_value">payment.yoganata.me</string>
     <string name="settings_donation_url">https://payment.yoganata.me</string>
     <string name="settings_credits_title">Credits</string>
     <string name="settings_credits_value">Libraries and services</string>
     <string name="settings_license_title">License</string>
-    <string name="settings_license_value">GNU GPL v3.0</string>
+    <string name="settings_license_value">GPL v3.0</string>
 
     <!-- Status messages -->
     <string name="error_search">Failed to search songs</string>
@@ -172,7 +166,9 @@
     <string name="player_move_up">Move up</string>
 
     <!-- New settings -->
+    <string name="settings_section_quick">Quick settings</string>
     <string name="settings_section_playback">Playback</string>
+    <string name="settings_section_display">Display</string>
     <string name="settings_lite_title">Lite mode</string>
     <string name="settings_lite_subtitle">Automatic on low-RAM phones</string>
     <string name="settings_animations_title">Animations</string>
@@ -233,21 +229,23 @@
     <string name="onboarding_clear_search">Clear search</string>
 
     <!-- Personalization and appearance settings -->
-    <string name="settings_section_appearance">Appearance &amp; language</string>
     <string name="settings_dynamic_color_title">Dynamic color</string>
     <string name="settings_dynamic_color_subtitle">Match your wallpaper</string>
     <string name="settings_dynamic_color_unavailable">Requires Android 12+</string>
     <string name="settings_karaoke_title">Karaoke</string>
     <string name="settings_karaoke_subtitle">Highlight the current line</string>
     <string name="settings_karaoke_lite_subtitle">Line highlight without animation</string>
-    <string name="settings_update_title">Update app</string>
-    <string name="settings_update_subtitle">Latest release from GitHub</string>
-    <string name="settings_update_action">Check</string>
-    <string name="settings_update_action_long">Check for updates</string>
+    <string name="settings_update_action_short">Update</string>
     <string name="settings_about_version">Version %1$s</string>
-    <string name="settings_about_tagline">No ads · no login</string>
-    <string name="settings_about_buffer">Audio buffer %1$s</string>
+    <string name="settings_about_ads">No ads</string>
+    <string name="settings_about_login">No login</string>
+    <string name="settings_about_source">Source</string>
+    <string name="settings_about_buffer_label">Audio buffer</string>
+    <string name="settings_about_device_label">Device · %1$s</string>
+    <string name="settings_about_device_value">%1$.1f GB · %2$d cores</string>
     <string name="settings_source_short">YouTube Music</string>
+    <string name="settings_value_none">None</string>
+    <string name="settings_value_selected">%1$d selected</string>
     <string name="update_checking_title">Checking for updates</string>
     <string name="update_checking_message">Contacting GitHub…</string>
     <string name="update_up_to_date_title">Up to date</string>
@@ -283,9 +281,6 @@
     <string name="discovery_balanced_desc">A mix of familiar and new songs.</string>
     <string name="discovery_discover_desc">More new songs beyond your usual.</string>
     <string name="settings_artists_title">Favorite artists</string>
-    <string name="settings_artists_subtitle">%1$d artists selected</string>
-    <string name="settings_artists_empty">No artists selected yet</string>
-    <string name="settings_artists_action">Edit</string>
     <string name="settings_hidden_title">Hidden artists</string>
     <string name="settings_hidden_empty">No hidden artists yet</string>
     <string name="settings_clear_personal">Clear personalization</string>
@@ -344,10 +339,6 @@
     <string name="genre_edm">EDM</string>
     <string name="genre_acoustic">Acoustic</string>
     <string name="genre_lofi">Lo-fi</string>
-    <string name="settings_device_title">Detected device</string>
     <string name="settings_genres_title">Favorite genres</string>
-    <string name="settings_genres_subtitle">%1$d genres selected</string>
-    <string name="settings_genres_empty">No genres selected yet</string>
-    <string name="settings_genres_action">Edit</string>
 
 </resources>
