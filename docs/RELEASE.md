@@ -86,8 +86,8 @@ is treated as "already up to date", so the app is quiet before the first release
    greater than the installed build.
 3. Install the asset on the Redmi 4A and check the in-app "Periksa" button.
 4. For a real update path, install the previous `versionCode`, publish the new
-   release, then confirm the silent check raises the badge and snackbar and that
-   the manual check offers the download. Installation still requires the user to
+   release, then confirm the silent check raises the header pill and that the
+   manual check offers the download. Installation still requires the user to
    confirm the system installer.
 5. `fdroid` builds must have `HAS_UPDATER = false`; they never check GitHub.
 6. Open the README on a phone and a desktop browser. Confirm the screenshots,

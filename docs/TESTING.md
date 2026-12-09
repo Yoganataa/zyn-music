@@ -65,28 +65,33 @@ adb -s <serial> install -r app/build/outputs/apk/github/debug/app-github-debug.a
 
 Checklist:
 
-1. First install: the device step shows the detected mode, class, cover
+1. First install: the device step shows a radar with the mode, class, cover
    quality, and seed count, with details behind a disclosure, and cannot be left
-   without Continue; the genre and artist steps can be skipped without blocking
-   playback. Reopen both pickers from Settings.
+   without Continue. Genres are tinted pills with a discovery row; artists show
+   photos or initials. Both optional steps can be skipped without blocking
+   playback, and both pickers reopen from Settings.
 2. Cold start; Home is never empty and "Pilihan untukmu" is filled.
 3. Switch all three tabs and open a collection section; back returns correctly.
 4. Play a song, pause, resume, previous, next; open the queue panel and confirm
    radio entries append.
 5. Open the player: cover, title, artist, and gradient crossfade on a track
    change. Load lyrics; karaoke follows.
-6. Favorite a song and add it to a playlist.
+6. Favorite a song and add it to a playlist; the add-to-playlist sheet lists
+   local playlists and **Create** opens the name dialog.
 7. Start an offline download; wait for "Selesai", then check the row and
    `filesDir/offline`.
 8. Search, open a result, and return.
 9. Settings: Quick settings, Playback, Display, Storage, Personalization, About,
    and Links are grouped as seven sections. Tapping anywhere on a quick card or
    switch row toggles it. Track transition, audio quality, album cover, and
-   language rows show the current value and open a choice dialog; language
+   language rows show the current value and open a bottom sheet; language
    applies after the activity recreates. The cache clears, the hidden-artists
-   row opens its list, and the link rows open the browser.
-10. Update check: the "Periksa" button reports the current state; a silent check
-    writes `last_update_check` and never downloads.
+   row opens its sheet, and the link rows open the browser.
+10. Update check: the "Periksa" button opens the update sheet and reports the
+    current state; a silent check writes `last_update_check`, raises the header
+    pill, and never downloads. **Later** keeps the pill, **Ignore this version**
+    hides it, and dismissing the sheet during a download leaves the transfer
+    running.
 11. Floating dock: the navigation row and the optional mini player section share
     one surface with favorite/play/next controls. List content is visible behind
     the dock, and the last row can scroll clear above it. The Low tier uses a

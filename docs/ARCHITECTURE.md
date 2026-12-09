@@ -120,9 +120,9 @@ launch.
 
 ## Updates
 
-`UpdateController` owns the update dialog and the silent check. `UpdatePolicy`
-allows one automatic check per 24 hours. The silent path only raises the Settings
-badge and a snackbar; it never downloads or installs. The Settings "Periksa"
+`UpdateController` owns the update sheet and the silent check. `UpdatePolicy`
+allows one automatic check per 24 hours. The silent path only raises the header
+pill; it never downloads or installs. The Settings "Periksa"
 button is a manual check and always runs. The `github` flavor sets
 `HAS_UPDATER`; the `fdroid` flavor omits the feature.
 

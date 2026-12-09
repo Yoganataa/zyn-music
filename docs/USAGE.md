@@ -13,11 +13,14 @@ on Indonesian devices, and you can switch at any time in Settings.
 2. Open the file on the phone and allow the browser or file manager to install
    unknown apps. Android 7.0 or newer is required.
 3. The first launch has three steps:
-   - **Device check.** Zyn reads the hardware once to set the memory budget.
+   - **Device check.** Zyn reads the hardware once and shows a radar with the
+     mode, device class, cover quality, and recommendation seeds it picked.
      This step cannot be skipped.
-   - **Genres.** Optional. Pick up to three genres and a discovery level.
+   - **Genres.** Optional. Pick up to three tinted genres and a discovery level;
+     the level row opens a short sheet.
    - **Artists.** Optional. Pick up to five. Suggestions follow the genres you
-     picked; type a name to add any other artist, or skip.
+     picked and show profile photos, with initials when a photo is missing.
+     Type a name to add any other artist, or skip.
 
 Both pickers can be reopened later from Settings.
 
@@ -60,7 +63,8 @@ Playback of downloaded songs does not need a network connection.
 
 - Tap the heart on a row to add a favorite. Favorites are under
   **Collection → Favorites**.
-- Use the row menu to add a song to a local playlist. Playlists are under
+- Use the row menu to add a song to a local playlist. The destination list opens
+  in a bottom sheet, and **Create** opens the name dialog. Playlists are under
   **Collection → Playlists**.
 - **Collection → History** keeps the 50 most recent songs.
 
@@ -74,11 +78,11 @@ off independently.
 
 - **Playback** sets the track transition and audio quality.
 - **Display** sets the cover image quality and the Indonesian/English switch.
-  Both rows show the active value and open a small choice dialog.
+  Both rows show the active value and open a short bottom sheet.
 - **Storage** shows the image cache and clears it.
-- **Personalization** sets local personalization, the discovery level, favorite
-  artists and genres, hidden artists, and clears listening stats plus hidden
-  songs/artists. Favorites and playlists stay.
+- **Personalization** sets local personalization and the discovery level, picks
+  favorite artists and genres, lists hidden artists in a sheet, and clears
+  listening stats plus hidden songs/artists. Favorites and playlists stay.
 - **About** checks GitHub for updates and shows the music source, audio buffer,
   and device class. The maintainer, repository, donation, credits, and license
   pages open from **Links**. Donations go to
@@ -87,10 +91,17 @@ off independently.
 
 ## Updates
 
-The GitHub build checks for a new release at most once per day and shows a
-badge and a snackbar. It never downloads on its own. A manual check is always
-available in Settings. Before opening the installer, Zyn verifies the download's
-SHA-256, package name, version code, and signing certificate.
+The GitHub build checks for a new release at most once per day. When a newer
+version exists, a pill beside the header title shows the version, then the
+download percentage, then **Install**; tapping it opens a sheet with the release
+notes and the download action. Zyn never downloads on its own.
+
+**Later** closes the sheet and keeps the pill. **Ignore this version** hides that
+version until a newer one appears. Dismissing the sheet during a download does
+not stop it: the pill keeps reporting progress, and **Cancel** is the explicit
+stop. A manual check is always available in Settings. Before opening the
+installer, Zyn verifies the download's SHA-256, package name, version code, and
+signing certificate.
 
 The F-Droid build has no updater and does not request install permission.
 

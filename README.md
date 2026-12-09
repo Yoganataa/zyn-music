@@ -11,15 +11,15 @@ Anonymous playback, no ads, no analytics, and personalization that stays on the 
 
 | Home (Beranda) | Player |
 | :---: | :---: |
-| <img src="docs/screenshots/home.webp" alt="Home with mood chips, quick access cards, For you, and the playback dock" width="320"> | <img src="docs/screenshots/player.webp" alt="Full player with artwork, wave seek bar, and transport controls" width="320"> |
+| <img src="docs/screenshots/home.webp" alt="Home with mood chips, quick access cards, Quick picks, and the playback dock" width="320"> | <img src="docs/screenshots/player.webp" alt="Full player with artwork, wave seek bar, and transport controls" width="320"> |
 
 | Queue (Up Next) | Lyrics |
 | :---: | :---: |
-| <img src="docs/screenshots/queue.webp" alt="Up Next with the now-playing song, radio entries, and remove controls" width="320"> | <img src="docs/screenshots/lyrics.webp" alt="Synchronized lyrics with the active karaoke line highlighted" width="320"> |
+| <img src="docs/screenshots/queue.webp" alt="Up Next with the now-playing song, the grown radio queue, and reorder and remove controls" width="320"> | <img src="docs/screenshots/lyrics.webp" alt="Synchronized lyrics with the active karaoke line highlighted" width="320"> |
 
 | Setup | Settings |
 | :---: | :---: |
-| <img src="docs/screenshots/setup.webp" alt="First-run setup showing the detected device mode, class, cover quality, and recommendation seeds" width="320"> | <img src="docs/screenshots/settings.webp" alt="Settings grouped into Playback and Appearance, with track transition, audio quality, karaoke, lite mode, and animations" width="320"> |
+| <img src="docs/screenshots/setup.webp" alt="First-run setup showing a device radar with the pinned mode, class, cover quality, and recommendation seeds" width="320"> | <img src="docs/screenshots/settings.webp" alt="Settings with quick toggle cards and Playback and Display rows that open sheets" width="320"> |
 
 ## Why Zyn
 
@@ -47,8 +47,8 @@ Anonymous playback, no ads, no analytics, and personalization that stays on the 
 - **Personalization on-device.** Home mixes your recent plays, all-time top
   songs, and favorites into "For you", and keeps Quick Picks from the last 30
   days. Selected genres and favorite artists get their own rows and start a
-  fresh install. Setup is three short screens: a device check, optional genres,
-  and optional artists that follow those genres. Radio autoplay may rank
+  fresh install. Setup is three short steps: a device check, optional genres,
+  and optional artists, with photos, that follow those genres. Radio autoplay may rank
   candidates but never seeds the row. "Not interested" and "Don't recommend this
   artist" are undoable.
 - **Music from YouTube's catalog.** Home's YouTube row and chart shortcut,
@@ -61,9 +61,11 @@ Anonymous playback, no ads, no analytics, and personalization that stays on the 
   parity, a lavender accent, and cover gradients extracted without Palette or
   blur.
 - **Updates you control.** The GitHub build checks `version.json` at most once
-  per day and shows a badge; it never downloads on its own. Every APK is checked
-  against its SHA-256, package name, version, and signing certificate before the
-  Android installer opens. The `fdroid` flavor omits the updater.
+  per day and shows a pill beside the header title; it never downloads on its
+  own. The pill opens a sheet with the release notes and the download action.
+  Every APK is checked against its SHA-256, package name, version, and signing
+  certificate before the Android installer opens. The `fdroid` flavor omits the
+  updater.
 
 ## Requirements
 
