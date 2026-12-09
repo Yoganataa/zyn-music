@@ -1,6 +1,8 @@
 package me.yoganata.zyn.player
 
+import android.content.Context
 import android.content.Intent
+import android.content.res.Configuration
 import android.media.AudioManager
 import android.os.Bundle
 import android.os.SystemClock
@@ -27,6 +29,8 @@ import kotlinx.coroutines.SupervisorJob
 import kotlinx.coroutines.cancel
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.launch
+import me.yoganata.zyn.data.local.AppPreferences
+import java.util.Locale
 
 /**
  * Background audio playback service based on Media3 [MediaSessionService].
@@ -61,6 +65,16 @@ class PlaybackService : MediaSessionService() {
     private var crossfadeActive = false
     private var duckFactor = 1f
     private var pausedByFocus = false
+    private var notificationFavorite = false
+    private var notificationRepeat = RepeatOption.OFF
+
+    /** Keeps the notification labels in the language picked in Settings. */
+    override fun attachBaseContext(newBase: Context) {
+        val language = AppPreferences(newBase).appLanguage
+        val config = Configuration(newBase.resources.configuration)
+        config.setLocale(Locale.forLanguageTag(language.code))
+        super.attachBaseContext(newBase.createConfigurationContext(config))
+    }
 
     override fun onCreate() {
         super.onCreate()
@@ -77,6 +91,15 @@ class PlaybackService : MediaSessionService() {
         mediaSession = MediaSession.Builder(this, sessionPlayer)
             .setCallback(SessionCallback())
             .build()
+        applyNotificationButtons()
+    }
+
+    /** Rebuilds the notification buttons with the current favorite and repeat state. */
+    private fun applyNotificationButtons() {
+        mediaSession?.setMediaButtonPreferences(
+            PlaybackNotificationButtons.build(this, notificationFavorite, notificationRepeat)
+        )
+        triggerNotificationUpdate()
     }
 
     /**
@@ -311,6 +334,11 @@ class PlaybackService : MediaSessionService() {
                 .add(SessionCommand(ACTION_PREPARE_CROSSFADE, Bundle.EMPTY))
                 .add(SessionCommand(ACTION_START_CROSSFADE, Bundle.EMPTY))
                 .add(SessionCommand(ACTION_CANCEL_CROSSFADE, Bundle.EMPTY))
+                .add(SessionCommand(ACTION_PREVIOUS, Bundle.EMPTY))
+                .add(SessionCommand(ACTION_NEXT, Bundle.EMPTY))
+                .add(SessionCommand(ACTION_TOGGLE_FAVORITE, Bundle.EMPTY))
+                .add(SessionCommand(ACTION_CYCLE_REPEAT, Bundle.EMPTY))
+                .add(SessionCommand(ACTION_UPDATE_NOTIFICATION, Bundle.EMPTY))
                 .build()
             val result = MediaSession.ConnectionResult.AcceptedResultBuilder(session, controller)
                 .setAvailableSessionCommands(commands)
@@ -333,6 +361,22 @@ class PlaybackService : MediaSessionService() {
                     args.getLong(EXTRA_DURATION_MS, DEFAULT_CROSSFADE_MS)
                 )
                 ACTION_CANCEL_CROSSFADE -> cancelCrossfade()
+                ACTION_PREVIOUS -> PlaybackCommandBus.send(PlaybackCommandBus.Command.PREVIOUS)
+                ACTION_NEXT -> PlaybackCommandBus.send(PlaybackCommandBus.Command.NEXT)
+                ACTION_TOGGLE_FAVORITE ->
+                    PlaybackCommandBus.send(PlaybackCommandBus.Command.TOGGLE_FAVORITE)
+                ACTION_CYCLE_REPEAT ->
+                    PlaybackCommandBus.send(PlaybackCommandBus.Command.CYCLE_REPEAT)
+                ACTION_UPDATE_NOTIFICATION -> {
+                    notificationFavorite = args.getBoolean(
+                        EXTRA_NOTIFICATION_FAVORITE,
+                        notificationFavorite
+                    )
+                    notificationRepeat = RepeatOption.entries.getOrElse(
+                        args.getInt(EXTRA_NOTIFICATION_REPEAT, notificationRepeat.ordinal)
+                    ) { RepeatOption.OFF }
+                    applyNotificationButtons()
+                }
             }
             return Futures.immediateFuture(SessionResult(SessionResult.RESULT_SUCCESS))
         }
@@ -370,6 +414,16 @@ class PlaybackService : MediaSessionService() {
 
         /** Drops a prepared or running crossfade. */
         const val ACTION_CANCEL_CROSSFADE = "me.yoganata.zyn.CROSSFADE_CANCEL"
+
+        /** Notification transport and state actions. */
+        const val ACTION_PREVIOUS = "me.yoganata.zyn.NOTIFICATION_PREVIOUS"
+        const val ACTION_NEXT = "me.yoganata.zyn.NOTIFICATION_NEXT"
+        const val ACTION_TOGGLE_FAVORITE = "me.yoganata.zyn.NOTIFICATION_FAVORITE"
+        const val ACTION_CYCLE_REPEAT = "me.yoganata.zyn.NOTIFICATION_REPEAT"
+        const val ACTION_UPDATE_NOTIFICATION = "me.yoganata.zyn.NOTIFICATION_STATE"
+
+        const val EXTRA_NOTIFICATION_FAVORITE = "notification_favorite"
+        const val EXTRA_NOTIFICATION_REPEAT = "notification_repeat"
 
         const val EXTRA_MEDIA_ITEM = "media_item"
         const val EXTRA_DURATION_MS = "duration_ms"

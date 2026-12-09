@@ -105,6 +105,11 @@
     <string name="content_previous">Sebelumnya</string>
     <string name="content_play_pause">Putar/Jeda</string>
     <string name="content_next">Berikutnya</string>
+    <string name="notification_favorite_add">Tambah ke favorit</string>
+    <string name="notification_favorite_remove">Hapus dari favorit</string>
+    <string name="notification_repeat_off">Ulangi: mati</string>
+    <string name="notification_repeat_all">Ulangi semua</string>
+    <string name="notification_repeat_one">Ulangi satu</string>
     <string name="content_repeat">Ulangi</string>
 
     <!-- Home -->

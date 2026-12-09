@@ -7,6 +7,12 @@ and versions follow [Semantic Versioning](https://semver.org/).
 
 ## [Unreleased]
 
+### Added
+
+- The media notification has previous, play/pause, next, favorite, and repeat
+  buttons. The heart and repeat icons follow the app state, the labels follow
+  the app language, and expanding the notification shows all five.
+
 ### Changed
 
 - Settings option rows share the width when every label fits, subtitles are

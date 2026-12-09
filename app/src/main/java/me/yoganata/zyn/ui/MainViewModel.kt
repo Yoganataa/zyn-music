@@ -16,6 +16,7 @@ import kotlinx.coroutines.flow.SharingStarted
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asStateFlow
 import kotlinx.coroutines.flow.collect
+import kotlinx.coroutines.flow.combine
 import kotlinx.coroutines.flow.distinctUntilChanged
 import kotlinx.coroutines.flow.map
 import kotlinx.coroutines.flow.stateIn
@@ -48,6 +49,7 @@ import me.yoganata.zyn.data.model.Song
 import me.yoganata.zyn.data.personalization.PersonalHomeCoordinator
 import me.yoganata.zyn.data.remote.ContentLocale
 import me.yoganata.zyn.data.update.UpdateInfo
+import me.yoganata.zyn.player.PlaybackCommandBus
 import me.yoganata.zyn.player.PlaybackService
 import me.yoganata.zyn.player.QueueOrigin
 import me.yoganata.zyn.player.QueueRemoval
@@ -308,6 +310,34 @@ class MainViewModel(application: Application) : AndroidViewModel(application) {
         viewModelScope.launch {
             delay(3_000)
             update.checkSilently()
+        }
+        // Notification buttons travel through the service; this queue owns the logic.
+        viewModelScope.launch {
+            PlaybackCommandBus.commands.collect { command ->
+                when (command) {
+                    PlaybackCommandBus.Command.NEXT -> playback.playNext()
+                    PlaybackCommandBus.Command.PREVIOUS -> playback.playPrevious()
+                    PlaybackCommandBus.Command.TOGGLE_FAVORITE -> {
+                        playback.state.value.currentSong?.let { toggleFavorite(it) }
+                    }
+                    PlaybackCommandBus.Command.CYCLE_REPEAT -> playback.cycleRepeatMode()
+                }
+            }
+        }
+        // Keep the notification heart and repeat icon in step with the app state.
+        viewModelScope.launch {
+            combine(
+                playback.state
+                    .map { it.currentSong?.videoId to it.repeatOption }
+                    .distinctUntilChanged(),
+                favoriteIds
+            ) { (videoId, repeat), ids ->
+                (videoId != null && videoId in ids) to repeat
+            }
+                .distinctUntilChanged()
+                .collect { (favorite, repeat) ->
+                    playback.publishNotificationState(favorite, repeat)
+                }
         }
         // Flush a deferred personalization refresh once audio pauses.
         viewModelScope.launch {

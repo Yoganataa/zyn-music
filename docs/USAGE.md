@@ -34,6 +34,8 @@ Both pickers can be reopened later from Settings.
   queued. **Play mix** and **Play all** replace the queue.
 - The player has shuffle, repeat, a sleep timer, and a queue panel with
   **Play next**, **Add to queue**, reorder, and remove with undo.
+- The media notification offers previous, play/pause, next, favorite, and repeat.
+  Expand it to see all five; they act on the same queue and state as the app.
 - Radio fills the queue with related songs. Starting a new song resets the
   radio chain from that song.
 

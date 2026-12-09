@@ -145,6 +145,8 @@ class PlaybackCoordinator(
     private var lastSavedIndex = -1
     private var lastSavedQueueSize = -1
     private var lastSavedPositionMs = -1L
+    private var notificationFavorite = false
+    private var notificationRepeat = RepeatOption.OFF
     private fun connectMediaController() {
         if (controllerFuture != null) return
         val token = SessionToken(app, ComponentName(app, PlaybackService::class.java))
@@ -156,6 +158,7 @@ class PlaybackCoordinator(
                     controller = mc
                     mc.addListener(playerListener)
                     syncPlayerState(mc)
+                    pushNotificationState()
                 }
             }
         }, MoreExecutors.directExecutor())
@@ -793,7 +796,6 @@ class PlaybackCoordinator(
         item: MediaItem? = null,
         durationMs: Long = 0L
     ): Boolean {
-        val mc = controller ?: return false
         val args = Bundle()
         if (item != null) {
             // The session runs in the same app process, so the playable URI may
@@ -806,6 +808,12 @@ class PlaybackCoordinator(
         if (durationMs > 0L) {
             args.putLong(PlaybackService.EXTRA_DURATION_MS, durationMs)
         }
+        return sendSessionCommand(action, args)
+    }
+
+    /** Sends a session command and logs failures without disturbing playback. */
+    private fun sendSessionCommand(action: String, args: Bundle = Bundle.EMPTY): Boolean {
+        val mc = controller ?: return false
         val future = try {
             mc.sendCustomCommand(SessionCommand(action, Bundle.EMPTY), args)
         } catch (_: Exception) {
@@ -814,11 +822,31 @@ class PlaybackCoordinator(
         future.addListener({
             if (future.isDone && !future.isCancelled) {
                 runCatching { future.get() }.onFailure {
-                    Log.w("Zyn", "Crossfade command failed: $action", it)
+                    Log.w("Zyn", "Session command failed: $action", it)
                 }
             }
         }, MoreExecutors.directExecutor())
         return true
+    }
+
+    /**
+     * Tells the service which heart and repeat icon the notification should
+     * show. Values are kept so a controller that connects later still gets the
+     * current state.
+     */
+    fun publishNotificationState(favorite: Boolean, repeat: RepeatOption) {
+        notificationFavorite = favorite
+        notificationRepeat = repeat
+        pushNotificationState()
+    }
+
+    @OptIn(UnstableApi::class)
+    private fun pushNotificationState() {
+        val args = Bundle().apply {
+            putBoolean(PlaybackService.EXTRA_NOTIFICATION_FAVORITE, notificationFavorite)
+            putInt(PlaybackService.EXTRA_NOTIFICATION_REPEAT, notificationRepeat.ordinal)
+        }
+        sendSessionCommand(PlaybackService.ACTION_UPDATE_NOTIFICATION, args)
     }
 
     /** Removes a queued next item and cancels its prefetch. */

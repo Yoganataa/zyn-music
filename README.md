@@ -40,7 +40,8 @@ Anonymous playback, no ads, no analytics, and personalization that stays on the 
   changes have no silence. A 6-second crossfade with a second player, a short
   fade, and a direct switch are also available.
 - **A queue that survives.** Play next, add to queue, shuffle, repeat, a sleep
-  timer, and a JSON snapshot that restores the queue after process death. Radio
+  timer, notification controls (previous, next, favorite, repeat), and a JSON
+  snapshot that restores the queue after process death. Radio
   fills Up Next up to 60 songs and resets when you start a new song.
 - **Lyrics and karaoke.** Synchronized LRCLIB lyrics highlight the active line,
   scroll themselves, and seek when tapped. Lite mode keeps karaoke with a solid
