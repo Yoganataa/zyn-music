@@ -303,6 +303,7 @@
     <string name="setup_continue">Continue</string>
     <string name="setup_start">Start</string>
     <string name="setup_artists_loading">Finding artists for your genres…</string>
+    <string name="artist_search_loading">Searching YouTube Music…</string>
     <string name="setup_device_title">Zyn is tuned to this device</string>
     <string name="setup_device_subtitle">Image quality, motion, and recommendation seeds are set to keep Zyn light here.</string>
     <string name="setup_device_model">Device</string>

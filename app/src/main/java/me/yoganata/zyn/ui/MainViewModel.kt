@@ -117,6 +117,7 @@ class MainViewModel(application: Application) : AndroidViewModel(application) {
     private val offlineManager = app.offlineManager
     private val statsRecorder = app.statsRecorder
     private val personalHome = PersonalHomeCoordinator(app, prefs, innerTube, deviceProfile)
+    private val artistSearch = ArtistSearch(innerTube, viewModelScope) { app.hasNetwork() }
 
     private val _homeSongs = MutableStateFlow<List<Song>>(emptyList())
     val homeSongs: StateFlow<List<Song>> = _homeSongs.asStateFlow()
@@ -212,6 +213,9 @@ class MainViewModel(application: Application) : AndroidViewModel(application) {
 
     private val _canLoadMoreArtists = MutableStateFlow(false)
     val canLoadMoreArtists: StateFlow<Boolean> = _canLoadMoreArtists.asStateFlow()
+
+    val artistSearchResults: StateFlow<List<ArtistSuggestion>> = artistSearch.results
+    val isSearchingArtist: StateFlow<Boolean> = artistSearch.isSearching
 
     private data class GenreArtistPage(
         val query: String,
@@ -610,6 +614,16 @@ class MainViewModel(application: Application) : AndroidViewModel(application) {
     /** Closes the artist picker without saving. */
     fun closeArtistPicker() {
         _showArtistPicker.value = false
+        artistSearch.clear()
+    }
+
+    /**
+     * Searches YouTube Music for an artist outside the loaded genre list, so
+     * the picker's field can find any name instead of only filtering the
+     * suggestions already on screen. Typing again cancels the previous call.
+     */
+    fun searchArtists(query: String) {
+        artistSearch.search(query)
     }
 
     /** Opens the optional genre picker from Settings. */
@@ -633,6 +647,7 @@ class MainViewModel(application: Application) : AndroidViewModel(application) {
     fun suggestArtists(genres: List<String>) {
         genreArtistSuggestionsJob?.cancel()
         artistPagingJob?.cancel()
+        artistSearch.clear()
         _genreArtistSuggestions.value = emptyList()
         genreArtistPages.clear()
         suggestedArtistNames.clear()
@@ -775,6 +790,7 @@ class MainViewModel(application: Application) : AndroidViewModel(application) {
         genreArtistSuggestionsJob?.cancel()
         _genreArtistSuggestions.value = emptyList()
         _isLoadingGenreArtists.value = false
+        artistSearch.clear()
         refreshAfterArtistChange(cleanedArtists)
     }
 
@@ -784,6 +800,7 @@ class MainViewModel(application: Application) : AndroidViewModel(application) {
         prefs.favoriteArtists = cleaned
         playback.updateState { it.copy(favoriteArtists = cleaned) }
         _showArtistPicker.value = false
+        artistSearch.clear()
         refreshAfterArtistChange(cleaned)
     }
 

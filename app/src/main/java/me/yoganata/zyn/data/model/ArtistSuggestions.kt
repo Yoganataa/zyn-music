@@ -41,6 +41,35 @@ object ArtistSuggestions {
     }
 
     /**
+     * Merges the local genre suggestions with a live artist search for
+     * [query]. Local matches stay first so a row that already has a profile
+     * image keeps it; names are deduplicated without regard to case. A blank
+     * query returns [suggestions] unchanged.
+     */
+    fun mergeSearch(
+        suggestions: List<ArtistSuggestion>,
+        searchResults: List<ArtistSuggestion>,
+        query: String
+    ): List<ArtistSuggestion> {
+        val trimmed = query.trim()
+        if (trimmed.isEmpty()) return suggestions
+        val seen = HashSet<String>()
+        val result = ArrayList<ArtistSuggestion>()
+        for (artist in suggestions) {
+            val name = artist.name.trim()
+            if (!name.contains(trimmed, ignoreCase = true)) continue
+            if (!seen.add(name.lowercase())) continue
+            result += artist.copy(name = name)
+        }
+        for (artist in searchResults) {
+            val name = artist.name.trim()
+            if (name.isEmpty() || !seen.add(name.lowercase())) continue
+            result += artist.copy(name = name)
+        }
+        return result
+    }
+
+    /**
      * @param genreArtists Search hits for each selected genre, in selection order.
      * @param seen Lowercase names already shown; new names are added to it.
      */

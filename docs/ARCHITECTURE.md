@@ -117,6 +117,8 @@ the handoff. Do not move playback into the ViewModel or the UI.
   after one page, the picker then adds the lead artists from each genre's song
   search; artist rows can show a profile image, song-derived rows use the
   monogram, and feed/history/favorites are used only when no genre is selected.
+  The picker's field also runs a debounced live YouTube Music artist search for
+  names outside the genre list, so the local list is never the only source.
 - Explore uses YouTube's `FEmusic_moods_and_genres` grid and the regional
   `FEmusic_charts` playlist instead of a trending search.
 

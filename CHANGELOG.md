@@ -20,6 +20,10 @@ and versions follow [Semantic Versioning](https://semver.org/).
   100 results. Every selected genre contributes its full first page, and
   scrolling keeps loading until YouTube Music has no more matches, so artists
   that were missing from setup now appear.
+- The artist picker's search field now searches YouTube Music live, so an artist
+  outside the genre suggestions (for example NCT) can be found instead of only
+  filtering the loaded list. The sheet also keeps its actions above the
+  keyboard while typing.
 
 ## [0.1.2]
 

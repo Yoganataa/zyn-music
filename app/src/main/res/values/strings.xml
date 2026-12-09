@@ -303,6 +303,7 @@
     <string name="setup_continue">Lanjut</string>
     <string name="setup_start">Mulai</string>
     <string name="setup_artists_loading">Mencari artis dari genre pilihan…</string>
+    <string name="artist_search_loading">Mencari di YouTube Music…</string>
     <string name="setup_device_title">Zyn sudah menyesuaikan perangkatmu</string>
     <string name="setup_device_subtitle">Kualitas gambar, animasi, dan jumlah rekomendasi diatur agar Zyn tetap ringan di sini.</string>
     <string name="setup_device_model">Perangkat</string>

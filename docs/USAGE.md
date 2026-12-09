@@ -94,7 +94,9 @@ off independently.
 - **Storage** shows the image cache and clears it.
 - **Personalization** sets local personalization and the discovery level, picks
   favorite artists and genres, lists hidden artists in a sheet, and clears
-  listening stats plus hidden songs/artists. Favorites and playlists stay.
+  listening stats plus hidden songs/artists. Favorites and playlists stay. The
+  artist picker's search field searches YouTube Music, so an artist outside the
+  genre suggestions can still be found and added.
 - **About** checks GitHub for updates and shows the music source, audio buffer,
   and device class. The maintainer, repository, donation, credits, and license
   pages open from **Links**. Donations go to

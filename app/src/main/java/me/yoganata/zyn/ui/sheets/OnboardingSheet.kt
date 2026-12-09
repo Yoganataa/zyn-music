@@ -114,7 +114,10 @@ fun OnboardingSheet(
     canLoadMoreArtists: Boolean,
     onLoadMoreArtists: () -> Unit,
     onRequestArtistSuggestions: (genres: List<String>) -> Unit,
-    onFinish: (artists: List<String>, genres: List<String>, discovery: DiscoveryLevel) -> Unit
+    onFinish: (artists: List<String>, genres: List<String>, discovery: DiscoveryLevel) -> Unit,
+    artistSearchResults: List<ArtistSuggestion> = emptyList(),
+    isSearchingArtist: Boolean = false,
+    onSearchArtists: (String) -> Unit = {}
 ) {
     var step by rememberSaveable { mutableIntStateOf(STEP_DEVICE) }
     var discovery by rememberSaveable { mutableStateOf(initialDiscovery) }
@@ -249,6 +252,9 @@ fun OnboardingSheet(
                             isLoadingMore = isLoadingMoreArtists,
                             canLoadMore = canLoadMoreArtists,
                             onLoadMore = onLoadMoreArtists,
+                            searchResults = artistSearchResults,
+                            isSearching = isSearchingArtist,
+                            onSearch = onSearchArtists,
                             modifier = Modifier.fillMaxSize()
                         )
                     }
@@ -898,10 +904,14 @@ private fun ArtistStep(
     isLoadingMore: Boolean,
     canLoadMore: Boolean,
     onLoadMore: () -> Unit,
+    searchResults: List<ArtistSuggestion>,
+    isSearching: Boolean,
+    onSearch: (String) -> Unit,
     modifier: Modifier = Modifier
 ) {
-    val imagesByName = remember(suggestions) {
-        suggestions.associate { it.name.lowercase() to it.imageUrl }
+    val imagesByName = remember(suggestions, searchResults) {
+        searchResults.associate { it.name.lowercase() to it.imageUrl } +
+            suggestions.associate { it.name.lowercase() to it.imageUrl }
     }
     Column(modifier = modifier.fillMaxWidth()) {
         Text(
@@ -940,6 +950,9 @@ private fun ArtistStep(
         ArtistSelector(
             selected = selected,
             suggestions = suggestions,
+            searchResults = searchResults,
+            isSearchingArtist = isSearching,
+            onSearchArtists = onSearch,
             isLoading = isLoading,
             isLoadingMore = isLoadingMore,
             canLoadMore = canLoadMore,

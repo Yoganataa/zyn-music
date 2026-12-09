@@ -10,6 +10,7 @@
     <ID>LongMethod:OnboardingSheet.kt:@Composable fun OnboardingSheet</ID>
     <ID>LongMethod:PlayerScreen.kt:@Composable fun PlayerScreen</ID>
     <ID>LongMethod:SettingsSheet.kt:@Composable fun SettingsScreen</ID>
+    <ID>TooGenericExceptionCaught:ArtistSearch.kt:ArtistSearch$e: Exception</ID>
     <ID>TooGenericExceptionCaught:MainViewModel.kt:MainViewModel$e: Exception</ID>
     <ID>TooGenericExceptionCaught:PlaybackCoordinator.kt:PlaybackCoordinator$e: Exception</ID>
     <ID>TooGenericExceptionCaught:StatsRecorder.kt:StatsRecorder$e: Exception</ID>

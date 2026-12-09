@@ -174,6 +174,8 @@ fun MainScreen(viewModel: MainViewModel) {
     val isLoadingGenreArtists by viewModel.isLoadingGenreArtists.collectAsState()
     val isLoadingMoreArtists by viewModel.isLoadingMoreArtists.collectAsState()
     val canLoadMoreArtists by viewModel.canLoadMoreArtists.collectAsState()
+    val artistSearchResults by viewModel.artistSearchResults.collectAsState()
+    val isSearchingArtist by viewModel.isSearchingArtist.collectAsState()
     val hiddenArtists by viewModel.hiddenArtists.collectAsState()
     val hiddenUndo by viewModel.hiddenUndo.collectAsState()
     val updateState by viewModel.updateState.collectAsState()
@@ -552,7 +554,10 @@ fun MainScreen(viewModel: MainViewModel) {
                     canLoadMore = canLoadMoreArtists,
                     onLoadMore = viewModel::loadMoreArtists,
                     onDismiss = viewModel::closeArtistPicker,
-                    onSave = viewModel::saveFavoriteArtists
+                    onSave = viewModel::saveFavoriteArtists,
+                    searchResults = artistSearchResults,
+                    isSearchingArtist = isSearchingArtist,
+                    onSearchArtists = viewModel::searchArtists
                 )
             }
 
@@ -593,7 +598,10 @@ fun MainScreen(viewModel: MainViewModel) {
                     canLoadMoreArtists = canLoadMoreArtists,
                     onLoadMoreArtists = viewModel::loadMoreArtists,
                     onRequestArtistSuggestions = viewModel::suggestArtists,
-                    onFinish = viewModel::completeOnboarding
+                    onFinish = viewModel::completeOnboarding,
+                    artistSearchResults = artistSearchResults,
+                    isSearchingArtist = isSearchingArtist,
+                    onSearchArtists = viewModel::searchArtists
                 )
             }
 

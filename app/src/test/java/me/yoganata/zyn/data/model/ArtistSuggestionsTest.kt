@@ -105,4 +105,29 @@ class ArtistSuggestionsTest {
     fun `no songs returns nothing`() {
         assertEquals(emptyList<ArtistSuggestion>(), ArtistSuggestions.fromSongs(emptyList()))
     }
+
+    @Test
+    fun `live search adds names the genre list does not have`() {
+        val result = ArtistSuggestions.mergeSearch(
+            suggestions = listOf(artist("Noah"), artist("NCT DREAM")),
+            searchResults = listOf(
+                artist("NCT", "nct-image"),
+                artist("nct dream", "duplicate"),
+                artist("NCT 127")
+            ),
+            query = "NCT"
+        )
+
+        assertEquals(listOf("NCT DREAM", "NCT", "NCT 127"), result.map { it.name })
+        assertEquals("nct-image", result[1].imageUrl)
+    }
+
+    @Test
+    fun `blank query keeps the genre list`() {
+        val suggestions = listOf(artist("Noah"), artist("NCT"))
+        assertEquals(
+            suggestions,
+            ArtistSuggestions.mergeSearch(suggestions, listOf(artist("Other")), "   ")
+        )
+    }
 }

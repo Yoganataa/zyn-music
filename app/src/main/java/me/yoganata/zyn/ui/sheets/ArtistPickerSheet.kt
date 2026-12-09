@@ -62,6 +62,7 @@ import androidx.compose.ui.unit.dp
 import coil3.compose.AsyncImage
 import me.yoganata.zyn.R
 import me.yoganata.zyn.data.model.ArtistSuggestion
+import me.yoganata.zyn.data.model.ArtistSuggestions
 import me.yoganata.zyn.ui.components.LoadMoreFooter
 
 internal const val MAX_ARTISTS = 5
@@ -81,7 +82,10 @@ fun ArtistPickerSheet(
     canLoadMore: Boolean,
     onLoadMore: () -> Unit,
     onDismiss: () -> Unit,
-    onSave: (List<String>) -> Unit
+    onSave: (List<String>) -> Unit,
+    searchResults: List<ArtistSuggestion> = emptyList(),
+    isSearchingArtist: Boolean = false,
+    onSearchArtists: (String) -> Unit = {}
 ) {
     val selected = remember {
         mutableStateListOf<String>().apply {
@@ -141,6 +145,9 @@ fun ArtistPickerSheet(
             ArtistSelector(
                 selected = selected,
                 suggestions = suggestions,
+                searchResults = searchResults,
+                isSearchingArtist = isSearchingArtist,
+                onSearchArtists = onSearchArtists,
                 isLoading = isLoading,
                 isLoadingMore = isLoadingMore,
                 canLoadMore = canLoadMore,
@@ -187,6 +194,9 @@ fun ArtistPickerSheet(
 internal fun ArtistSelector(
     selected: SnapshotStateList<String>,
     suggestions: List<ArtistSuggestion>,
+    searchResults: List<ArtistSuggestion> = emptyList(),
+    isSearchingArtist: Boolean = false,
+    onSearchArtists: (String) -> Unit = {},
     isLoading: Boolean = false,
     isLoadingMore: Boolean = false,
     canLoadMore: Boolean = false,
@@ -198,24 +208,20 @@ internal fun ArtistSelector(
     var query by remember { mutableStateOf("") }
 
     val trimmedQuery = query.trim()
-    val filtered = remember(suggestions, trimmedQuery) {
-        if (trimmedQuery.isEmpty()) {
-            suggestions
-        } else {
-            suggestions.filter { it.name.contains(trimmedQuery, ignoreCase = true) }
-        }
+    val filtered = remember(suggestions, searchResults, trimmedQuery) {
+        ArtistSuggestions.mergeSearch(suggestions, searchResults, trimmedQuery)
     }
     val canAddTyped = trimmedQuery.isNotEmpty() &&
         selected.size < MAX_ARTISTS &&
         selected.none { it.equals(trimmedQuery, ignoreCase = true) } &&
-        suggestions.none { it.name.equals(trimmedQuery, ignoreCase = true) }
+        filtered.none { it.name.equals(trimmedQuery, ignoreCase = true) }
     val selectedExtras = selected
         .filter { name ->
             filtered.none { it.name.equals(name, ignoreCase = true) } &&
                 (trimmedQuery.isEmpty() || name.contains(trimmedQuery, ignoreCase = true))
         }
         .map { name ->
-            suggestions.firstOrNull { it.name.equals(name, ignoreCase = true) }
+            filtered.firstOrNull { it.name.equals(name, ignoreCase = true) }
                 ?: ArtistSuggestion(name)
         }
 
@@ -234,7 +240,10 @@ internal fun ArtistSelector(
         }
         ArtistSearchField(
             query = query,
-            onQueryChange = { query = it }
+            onQueryChange = {
+                query = it
+                onSearchArtists(it)
+            }
         )
         if (onboardingStyle) {
             Spacer(Modifier.height(12.dp))
@@ -246,11 +255,15 @@ internal fun ArtistSelector(
             trimmedQuery = trimmedQuery,
             canAddTyped = canAddTyped,
             isLoading = isLoading,
+            isSearching = isSearchingArtist,
             isLoadingMore = isLoadingMore,
             canLoadMore = canLoadMore,
             onLoadMore = onLoadMore,
             onToggle = { name -> toggleArtist(name) },
-            onClearQuery = { query = "" },
+            onClearQuery = {
+                query = ""
+                onSearchArtists("")
+            },
             onboardingStyle = onboardingStyle,
             modifier = Modifier
                 .weight(1f)
@@ -267,6 +280,7 @@ private fun ArtistSuggestionList(
     trimmedQuery: String,
     canAddTyped: Boolean,
     isLoading: Boolean,
+    isSearching: Boolean,
     isLoadingMore: Boolean,
     canLoadMore: Boolean,
     onLoadMore: (() -> Unit)?,
@@ -290,24 +304,12 @@ private fun ArtistSuggestionList(
     ) {
         if (isLoading) {
             item(key = "loading") {
-                Row(
-                    modifier = Modifier
-                        .fillMaxWidth()
-                        .padding(vertical = 12.dp),
-                    verticalAlignment = Alignment.CenterVertically
-                ) {
-                    CircularProgressIndicator(
-                        modifier = Modifier.size(18.dp),
-                        strokeWidth = 2.dp,
-                        color = MaterialTheme.colorScheme.primary
-                    )
-                    Spacer(Modifier.width(10.dp))
-                    Text(
-                        text = stringResource(R.string.setup_artists_loading),
-                        style = MaterialTheme.typography.bodyMedium,
-                        color = MaterialTheme.colorScheme.onSurfaceVariant
-                    )
-                }
+                ArtistLoadingRow(stringResource(R.string.setup_artists_loading))
+            }
+        }
+        if (isSearching && !isLoading) {
+            item(key = "searching") {
+                ArtistLoadingRow(stringResource(R.string.artist_search_loading))
             }
         }
         if (canAddTyped) {
@@ -370,6 +372,28 @@ private fun ArtistSuggestionList(
                 )
             }
         }
+    }
+}
+
+@Composable
+private fun ArtistLoadingRow(text: String) {
+    Row(
+        modifier = Modifier
+            .fillMaxWidth()
+            .padding(vertical = 12.dp),
+        verticalAlignment = Alignment.CenterVertically
+    ) {
+        CircularProgressIndicator(
+            modifier = Modifier.size(18.dp),
+            strokeWidth = 2.dp,
+            color = MaterialTheme.colorScheme.primary
+        )
+        Spacer(Modifier.width(10.dp))
+        Text(
+            text = text,
+            style = MaterialTheme.typography.bodyMedium,
+            color = MaterialTheme.colorScheme.onSurfaceVariant
+        )
     }
 }
 
