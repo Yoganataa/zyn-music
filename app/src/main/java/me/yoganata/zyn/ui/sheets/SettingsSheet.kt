@@ -20,6 +20,7 @@ import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.navigationBarsPadding
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
@@ -37,29 +38,22 @@ import androidx.compose.material.icons.automirrored.filled.OpenInNew
 import androidx.compose.material.icons.filled.AutoAwesome
 import androidx.compose.material.icons.filled.Category
 import androidx.compose.material.icons.filled.Close
-import androidx.compose.material.icons.filled.Cloud
-import androidx.compose.material.icons.filled.Code
 import androidx.compose.material.icons.filled.DeleteOutline
-import androidx.compose.material.icons.filled.Description
 import androidx.compose.material.icons.filled.Equalizer
-import androidx.compose.material.icons.filled.Favorite
 import androidx.compose.material.icons.filled.Image
-import androidx.compose.material.icons.filled.Info
 import androidx.compose.material.icons.filled.Language
 import androidx.compose.material.icons.filled.Lyrics
 import androidx.compose.material.icons.filled.Memory
 import androidx.compose.material.icons.filled.Palette
 import androidx.compose.material.icons.filled.Person
 import androidx.compose.material.icons.filled.PersonOff
-import androidx.compose.material.icons.filled.PhoneAndroid
-import androidx.compose.material.icons.filled.Policy
-import androidx.compose.material.icons.filled.Schedule
 import androidx.compose.material.icons.filled.Storage
 import androidx.compose.material.icons.filled.SwapHoriz
 import androidx.compose.material.icons.filled.SystemUpdate
 import androidx.compose.material.icons.filled.Tune
 import androidx.compose.material.icons.filled.Waves
 import androidx.compose.material3.AlertDialog
+import androidx.compose.material3.FilledTonalButton
 import androidx.compose.material3.HorizontalDivider
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
@@ -99,6 +93,7 @@ import me.yoganata.zyn.data.local.DeviceProfile
 import me.yoganata.zyn.data.local.TransitionMode
 import me.yoganata.zyn.data.model.DiscoveryLevel
 import me.yoganata.zyn.ui.PlayerUiState
+import me.yoganata.zyn.ui.components.BrandLogo
 import me.yoganata.zyn.ui.components.deviceProfileSummary
 import java.util.Locale
 
@@ -469,45 +464,84 @@ fun SettingsScreen(
                 }
 
                 SettingsSectionLabel(stringResource(R.string.settings_section_about))
-                SettingsGroup {
-                    if (BuildConfig.HAS_UPDATER) {
-                        ActionRow(
-                            icon = Icons.Default.SystemUpdate,
-                            title = stringResource(R.string.settings_update_title),
-                            subtitle = stringResource(R.string.settings_update_subtitle),
-                            actionLabel = stringResource(R.string.settings_update_action),
-                            enabled = true,
-                            onClick = onCheckUpdate
-                        )
-                    }
-                    ProfileRow(
-                        icon = Icons.Default.PhoneAndroid,
-                        title = stringResource(R.string.settings_device_title),
-                        subtitle = deviceProfileSummary(deviceProfile)
+                Column(
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .clip(RoundedCornerShape(22.dp))
+                        .background(MaterialTheme.colorScheme.surface)
+                        .padding(horizontal = 24.dp, vertical = 24.dp),
+                    horizontalAlignment = Alignment.CenterHorizontally
+                ) {
+                    BrandLogo(size = 64.dp)
+                    Spacer(Modifier.height(12.dp))
+                    Text(
+                        text = stringResource(R.string.app_name),
+                        style = MaterialTheme.typography.titleLarge
                     )
-                    ProfileRow(
-                        icon = Icons.Default.Cloud,
-                        title = stringResource(R.string.settings_source_label),
-                        subtitle = stringResource(R.string.settings_source_value)
-                    )
-                    ProfileRow(
-                        icon = Icons.Default.Schedule,
-                        title = stringResource(R.string.settings_buffer_label),
-                        subtitle = stringResource(R.string.settings_buffer_value)
-                    )
-                    ProfileRow(
-                        icon = Icons.Default.Info,
-                        title = stringResource(R.string.settings_version_label),
-                        subtitle = stringResource(
-                            R.string.settings_version_value,
+                    Spacer(Modifier.height(2.dp))
+                    Text(
+                        text = stringResource(
+                            R.string.settings_about_version,
                             BuildConfig.VERSION_NAME
-                        )
+                        ),
+                        style = MaterialTheme.typography.bodySmall,
+                        color = MaterialTheme.colorScheme.onSurfaceVariant,
+                        textAlign = TextAlign.Center
+                    )
+                    Text(
+                        text = stringResource(R.string.settings_about_tagline),
+                        style = MaterialTheme.typography.bodySmall,
+                        color = MaterialTheme.colorScheme.onSurfaceVariant,
+                        textAlign = TextAlign.Center
+                    )
+                    if (BuildConfig.HAS_UPDATER) {
+                        Spacer(Modifier.height(18.dp))
+                        FilledTonalButton(
+                            onClick = onCheckUpdate,
+                            modifier = Modifier
+                                .fillMaxWidth()
+                                .heightIn(min = 48.dp)
+                        ) {
+                            Icon(
+                                imageVector = Icons.Default.SystemUpdate,
+                                contentDescription = null,
+                                modifier = Modifier.size(18.dp)
+                            )
+                            Spacer(Modifier.width(8.dp))
+                            Text(stringResource(R.string.settings_update_action_long))
+                        }
+                    }
+                    Spacer(Modifier.height(18.dp))
+                    HorizontalDivider(
+                        color = MaterialTheme.colorScheme.outline.copy(alpha = 0.25f)
+                    )
+                    Spacer(Modifier.height(14.dp))
+                    Text(
+                        text = stringResource(R.string.settings_source_short),
+                        style = MaterialTheme.typography.bodySmall,
+                        color = MaterialTheme.colorScheme.onSurfaceVariant,
+                        textAlign = TextAlign.Center
+                    )
+                    Text(
+                        text = stringResource(
+                            R.string.settings_about_buffer,
+                            stringResource(R.string.settings_buffer_value)
+                        ),
+                        style = MaterialTheme.typography.bodySmall,
+                        color = MaterialTheme.colorScheme.onSurfaceVariant,
+                        textAlign = TextAlign.Center
+                    )
+                    Text(
+                        text = deviceProfileSummary(deviceProfile),
+                        style = MaterialTheme.typography.bodySmall,
+                        color = MaterialTheme.colorScheme.onSurfaceVariant,
+                        textAlign = TextAlign.Center
                     )
                 }
-                Spacer(Modifier.height(8.dp))
+
+                SettingsSectionLabel(stringResource(R.string.settings_section_links))
                 SettingsGroup {
                     LinkRow(
-                        icon = Icons.Default.Person,
                         title = stringResource(R.string.settings_maintainer_title),
                         subtitle = stringResource(
                             R.string.settings_maintainer_value,
@@ -516,25 +550,21 @@ fun SettingsScreen(
                         onClick = { openLink(maintainerUrl) }
                     )
                     LinkRow(
-                        icon = Icons.Default.Code,
                         title = stringResource(R.string.settings_repo_title),
                         subtitle = stringResource(R.string.settings_repo_value, repository),
                         onClick = { openLink(repositoryUrl) }
                     )
                     LinkRow(
-                        icon = Icons.Default.Favorite,
                         title = stringResource(R.string.settings_donation_title),
                         subtitle = stringResource(R.string.settings_donation_value),
                         onClick = { openLink(donationUrl) }
                     )
                     LinkRow(
-                        icon = Icons.Default.Description,
                         title = stringResource(R.string.settings_credits_title),
                         subtitle = stringResource(R.string.settings_credits_value),
                         onClick = { openLink(creditsUrl) }
                     )
                     LinkRow(
-                        icon = Icons.Default.Policy,
                         title = stringResource(R.string.settings_license_title),
                         subtitle = stringResource(R.string.settings_license_value),
                         onClick = { openLink(licenseUrl) }
@@ -876,34 +906,7 @@ private fun DestructiveRow(
 }
 
 @Composable
-private fun ProfileRow(
-    icon: ImageVector,
-    title: String,
-    subtitle: String
-) {
-    Row(
-        modifier = Modifier
-            .fillMaxWidth()
-            .background(MaterialTheme.colorScheme.surface)
-            .padding(horizontal = 16.dp, vertical = 10.dp),
-        verticalAlignment = Alignment.CenterVertically
-    ) {
-        SettingsIcon(icon)
-        Spacer(Modifier.width(12.dp))
-        Column(modifier = Modifier.weight(1f)) {
-            Text(title, style = MaterialTheme.typography.titleSmall)
-            Text(
-                subtitle,
-                style = MaterialTheme.typography.bodySmall,
-                color = MaterialTheme.colorScheme.onSurfaceVariant
-            )
-        }
-    }
-}
-
-@Composable
 private fun LinkRow(
-    icon: ImageVector,
     title: String,
     subtitle: String,
     onClick: () -> Unit
@@ -916,8 +919,6 @@ private fun LinkRow(
             .padding(start = 16.dp, top = 10.dp, bottom = 10.dp, end = 16.dp),
         verticalAlignment = Alignment.CenterVertically
     ) {
-        SettingsIcon(icon)
-        Spacer(Modifier.width(12.dp))
         Column(modifier = Modifier.weight(1f)) {
             Text(title, style = MaterialTheme.typography.titleSmall)
             Text(

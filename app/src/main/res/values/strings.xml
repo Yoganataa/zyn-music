@@ -186,6 +186,7 @@
     <string name="settings_cache_usage">%1$s / %2$s</string>
     <string name="settings_cache_clear">Bersihkan</string>
     <string name="settings_section_about">Tentang</string>
+    <string name="settings_section_links">Tautan</string>
     <string name="cover_low">Rendah</string>
     <string name="cover_medium">Sedang</string>
     <string name="cover_high">Tinggi</string>
@@ -242,6 +243,11 @@
     <string name="settings_update_title">Perbarui aplikasi</string>
     <string name="settings_update_subtitle">Rilis terbaru dari GitHub</string>
     <string name="settings_update_action">Periksa</string>
+    <string name="settings_update_action_long">Periksa pembaruan</string>
+    <string name="settings_about_version">Versi %1$s</string>
+    <string name="settings_about_tagline">Tanpa iklan · tanpa login</string>
+    <string name="settings_about_buffer">Buffer audio %1$s</string>
+    <string name="settings_source_short">YouTube Music</string>
     <string name="update_checking_title">Memeriksa pembaruan</string>
     <string name="update_checking_message">Menghubungi GitHub…</string>
     <string name="update_up_to_date_title">Sudah terbaru</string>

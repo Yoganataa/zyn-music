@@ -187,6 +187,7 @@
     <string name="settings_cache_usage">%1$s of %2$s</string>
     <string name="settings_cache_clear">Clear</string>
     <string name="settings_section_about">About</string>
+    <string name="settings_section_links">Links</string>
     <string name="cover_low">Low</string>
     <string name="cover_medium">Medium</string>
     <string name="cover_high">High</string>
@@ -242,6 +243,11 @@
     <string name="settings_update_title">Update app</string>
     <string name="settings_update_subtitle">Latest release from GitHub</string>
     <string name="settings_update_action">Check</string>
+    <string name="settings_update_action_long">Check for updates</string>
+    <string name="settings_about_version">Version %1$s</string>
+    <string name="settings_about_tagline">No ads · no login</string>
+    <string name="settings_about_buffer">Audio buffer %1$s</string>
+    <string name="settings_source_short">YouTube Music</string>
     <string name="update_checking_title">Checking for updates</string>
     <string name="update_checking_message">Contacting GitHub…</string>
     <string name="update_up_to_date_title">Up to date</string>
