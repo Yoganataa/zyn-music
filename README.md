@@ -6,6 +6,7 @@ Anonymous playback, no ads, no analytics, and personalization that stays on the 
 [![Android 7+](https://img.shields.io/badge/Android-7%2B-3DDC84?logo=android&logoColor=white)](https://developer.android.com/about/versions/nougat)
 [![License: GPL-3.0](https://img.shields.io/badge/License-GPL--3.0-blue)](LICENSE)
 [![Version 0.1.1](https://img.shields.io/badge/version-0.1.1-C9B8FF)](https://github.com/Yoganataa/zyn-music/releases/latest)
+[![Downloads](https://img.shields.io/github/downloads/Yoganataa/zyn-music/total?label=downloads&color=C9B8FF)](https://github.com/Yoganataa/zyn-music/releases)
 
 ## Screenshots
 
