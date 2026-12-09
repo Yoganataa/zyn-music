@@ -193,7 +193,6 @@ fun MainScreen(viewModel: MainViewModel) {
     var showSettings by remember { mutableStateOf(false) }
     var songForPlaylistDialog by remember { mutableStateOf<Song?>(null) }
     var showNewPlaylistDialog by remember { mutableStateOf(false) }
-    var updateBannerDismissed by rememberSaveable { mutableStateOf(false) }
 
     val snackbarHostState = remember { SnackbarHostState() }
     val relatedLabel = stringResource(R.string.player_tab_related)
@@ -204,10 +203,6 @@ fun MainScreen(viewModel: MainViewModel) {
             snackbarHostState.showSnackbar(text)
             viewModel.clearStatusMessage()
         }
-    }
-
-    LaunchedEffect(availableUpdate?.versionName) {
-        updateBannerDismissed = false
     }
 
     LaunchedEffect(selectedTab) {
@@ -320,12 +315,9 @@ fun MainScreen(viewModel: MainViewModel) {
                                         selectedPlaylistId = -1L
                                     },
                                     onAddToPlaylist = { songForPlaylistDialog = it },
-                                    hasUpdate = availableUpdate != null,
-                                    availableVersion = availableUpdate?.versionName,
+                                    updateVersion = availableUpdate?.versionName,
                                     updateState = updateState,
-                                    showUpdateBanner = !updateBannerDismissed,
-                                    onOpenUpdate = viewModel::showUpdateSheet,
-                                    onDismissUpdateBanner = { updateBannerDismissed = true }
+                                    onOpenUpdate = viewModel::showUpdateSheet
                                 )
                                 TAB_EXPLORE -> ExploreTab(
                                     viewModel = viewModel,
@@ -352,7 +344,9 @@ fun MainScreen(viewModel: MainViewModel) {
                                     onSelectGenre = viewModel::selectExploreGenre,
                                     onOpenSettings = { showSettings = true },
                                     onAddToPlaylist = { songForPlaylistDialog = it },
-                                    hasUpdate = availableUpdate != null
+                                    updateVersion = availableUpdate?.versionName,
+                                    updateState = updateState,
+                                    onOpenUpdate = viewModel::showUpdateSheet
                                 )
                                 else -> CollectionTab(
                                     viewModel = viewModel,
@@ -385,7 +379,9 @@ fun MainScreen(viewModel: MainViewModel) {
                                     onNewPlaylist = { showNewPlaylistDialog = true },
                                     onOpenSettings = { showSettings = true },
                                     onAddToPlaylist = { songForPlaylistDialog = it },
-                                    hasUpdate = availableUpdate != null
+                                    updateVersion = availableUpdate?.versionName,
+                                    updateState = updateState,
+                                    onOpenUpdate = viewModel::showUpdateSheet
                                 )
                             }
                         }
@@ -636,14 +632,8 @@ fun MainScreen(viewModel: MainViewModel) {
                     onInstall = viewModel::installUpdate,
                     onRetry = viewModel::retryUpdate,
                     onCancelDownload = viewModel::cancelUpdateDownload,
-                    onLater = {
-                        updateBannerDismissed = true
-                        viewModel.hideUpdateSheet()
-                    },
-                    onIgnoreVersion = {
-                        updateBannerDismissed = true
-                        viewModel.ignoreUpdateVersion()
-                    }
+                    onLater = viewModel::hideUpdateSheet,
+                    onIgnoreVersion = viewModel::ignoreUpdateVersion
                 )
             }
         }

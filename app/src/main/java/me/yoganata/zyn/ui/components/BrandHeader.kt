@@ -1,14 +1,10 @@
 package me.yoganata.zyn.ui.components
 
-import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Arrangement
-import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Row
-import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
-import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.outlined.Search
 import androidx.compose.material.icons.outlined.Settings
@@ -22,15 +18,18 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import me.yoganata.zyn.R
-import me.yoganata.zyn.ui.components.BrandLogo
+import me.yoganata.zyn.ui.UpdateUiState
 
 @Composable
 internal fun BrandHeader(
     onSettings: () -> Unit,
     onSearch: (() -> Unit)? = null,
-    hasUpdate: Boolean = false
+    updateVersion: String? = null,
+    updateState: UpdateUiState = UpdateUiState.Hidden,
+    onOpenUpdate: () -> Unit = {}
 ) {
     Row(
         modifier = Modifier
@@ -47,8 +46,17 @@ internal fun BrandHeader(
             Text(
                 text = stringResource(R.string.app_header_title),
                 style = MaterialTheme.typography.titleLarge,
-                fontWeight = FontWeight.ExtraBold
+                fontWeight = FontWeight.ExtraBold,
+                maxLines = 1,
+                overflow = TextOverflow.Ellipsis
             )
+            if (updateVersion != null) {
+                UpdatePill(
+                    state = updateState,
+                    versionName = updateVersion,
+                    onClick = onOpenUpdate
+                )
+            }
         }
         if (onSearch != null) {
             HeaderIcon(
@@ -60,8 +68,7 @@ internal fun BrandHeader(
         HeaderIcon(
             icon = Icons.Outlined.Settings,
             contentDescription = stringResource(R.string.content_settings),
-            onClick = onSettings,
-            badge = hasUpdate
+            onClick = onSettings
         )
     }
 }
@@ -70,28 +77,17 @@ internal fun BrandHeader(
 private fun HeaderIcon(
     icon: ImageVector,
     contentDescription: String,
-    onClick: () -> Unit,
-    badge: Boolean = false
+    onClick: () -> Unit
 ) {
     IconButton(
         onClick = onClick,
         modifier = Modifier.size(44.dp)
     ) {
-        Box(modifier = Modifier.size(21.dp)) {
-            Icon(
-                imageVector = icon,
-                contentDescription = contentDescription,
-                tint = MaterialTheme.colorScheme.onBackground,
-                modifier = Modifier.fillMaxSize()
-            )
-            if (badge) {
-                Box(
-                    modifier = Modifier
-                        .align(Alignment.TopEnd)
-                        .size(7.dp)
-                        .background(MaterialTheme.colorScheme.primary, CircleShape)
-                )
-            }
-        }
+        Icon(
+            imageVector = icon,
+            contentDescription = contentDescription,
+            tint = MaterialTheme.colorScheme.onBackground,
+            modifier = Modifier.size(21.dp)
+        )
     }
 }

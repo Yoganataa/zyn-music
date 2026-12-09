@@ -66,6 +66,7 @@ import me.yoganata.zyn.ui.components.SectionHeader
 import me.yoganata.zyn.ui.theme.LocalMotion
 import me.yoganata.zyn.ui.LocalBottomContentPadding
 import me.yoganata.zyn.ui.MainViewModel
+import me.yoganata.zyn.ui.UpdateUiState
 import me.yoganata.zyn.ui.SECTION_HUB
 import me.yoganata.zyn.ui.SECTION_PLAYLISTS
 import me.yoganata.zyn.ui.SECTION_FAVORITES
@@ -76,7 +77,9 @@ import me.yoganata.zyn.ui.components.BrandHeader
 @Composable
 internal fun CollectionTab(
     viewModel: MainViewModel,
-    hasUpdate: Boolean = false,
+    updateVersion: String? = null,
+    updateState: UpdateUiState = UpdateUiState.Hidden,
+    onOpenUpdate: () -> Unit = {},
     section: Int,
     selectedPlaylistId: Long,
     favorites: List<Song>,
@@ -109,7 +112,9 @@ internal fun CollectionTab(
                 onOpenPlaylist = onSelectPlaylist,
                 onNewPlaylist = onNewPlaylist,
                 onOpenSettings = onOpenSettings,
-                hasUpdate = hasUpdate
+                updateVersion = updateVersion,
+                updateState = updateState,
+                onOpenUpdate = onOpenUpdate
             )
             SECTION_PLAYLISTS -> {
                 val active = playlists.firstOrNull { it.playlist.playlistId == selectedPlaylistId }
@@ -241,6 +246,21 @@ private fun SectionTransition(
 }
 
 @Composable
+private fun CollectionHeader(
+    onOpenSettings: () -> Unit,
+    updateVersion: String?,
+    updateState: UpdateUiState,
+    onOpenUpdate: () -> Unit
+) {
+    BrandHeader(
+        onSettings = onOpenSettings,
+        updateVersion = updateVersion,
+        updateState = updateState,
+        onOpenUpdate = onOpenUpdate
+    )
+}
+
+@Composable
 private fun CollectionHub(
     playlists: List<PlaylistWithSongs>,
     favorites: List<Song>,
@@ -250,7 +270,9 @@ private fun CollectionHub(
     onOpenPlaylist: (Long) -> Unit,
     onNewPlaylist: () -> Unit,
     onOpenSettings: () -> Unit,
-    hasUpdate: Boolean = false
+    updateVersion: String? = null,
+    updateState: UpdateUiState = UpdateUiState.Hidden,
+    onOpenUpdate: () -> Unit = {}
 ) {
     val bottomPadding = LocalBottomContentPadding.current
     val playlistCountText = pluralStringResource(R.plurals.collection_playlist_count, playlists.size, playlists.size)
@@ -264,7 +286,7 @@ private fun CollectionHub(
         cacheWindow = LazyLayoutCacheWindow(ahead = 320.dp, behind = 120.dp)
     ) {
         item(key = "collection_header") {
-            BrandHeader(onSettings = onOpenSettings, hasUpdate = hasUpdate)
+            CollectionHeader(onOpenSettings, updateVersion, updateState, onOpenUpdate)
         }
         item(key = "collection_title") {
             Column(modifier = Modifier.padding(horizontal = 20.dp, vertical = 4.dp)) {

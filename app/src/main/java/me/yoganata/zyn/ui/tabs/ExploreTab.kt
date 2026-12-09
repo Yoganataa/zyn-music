@@ -41,6 +41,7 @@ import me.yoganata.zyn.data.model.HomeChip
 import me.yoganata.zyn.data.model.Song
 import me.yoganata.zyn.ui.LocalBottomContentPadding
 import me.yoganata.zyn.ui.MainViewModel
+import me.yoganata.zyn.ui.UpdateUiState
 import me.yoganata.zyn.ui.components.BrandHeader
 import me.yoganata.zyn.ui.components.FilterPill
 import me.yoganata.zyn.ui.components.InlineEmptyState
@@ -55,7 +56,9 @@ import me.yoganata.zyn.ui.theme.LocalMotion
 @Composable
 internal fun ExploreTab(
     viewModel: MainViewModel,
-    hasUpdate: Boolean = false,
+    updateVersion: String? = null,
+    updateState: UpdateUiState = UpdateUiState.Hidden,
+    onOpenUpdate: () -> Unit = {},
     songs: List<Song>,
     query: String,
     submittedQuery: String,
@@ -108,7 +111,12 @@ internal fun ExploreTab(
         cacheWindow = LazyLayoutCacheWindow(ahead = 320.dp, behind = 120.dp)
     ) {
         item(key = "explore_header") {
-            BrandHeader(onSettings = onOpenSettings, hasUpdate = hasUpdate)
+            BrandHeader(
+                onSettings = onOpenSettings,
+                updateVersion = updateVersion,
+                updateState = updateState,
+                onOpenUpdate = onOpenUpdate
+            )
         }
         item(key = "explore_title") {
             Text(

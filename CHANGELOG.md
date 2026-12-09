@@ -33,10 +33,11 @@ and versions follow [Semantic Versioning](https://semver.org/).
   confirmations and the create-playlist text input stay dialogs.
 - Setup shows artist photos instead of initials when the suggestion has one, and
   discovery is a compact row that opens a short sheet, matching Settings.
-- An available update is a compact Home banner that opens a release-notes sheet.
-  Dismissing the sheet keeps a running download alive, the banner shows its
-  progress, "Later" keeps the version, and "Ignore this version" hides it until
-  a newer one appears.
+- An available update is a compact pill beside the header wordmark on every
+  tab; it shows the version, the download percentage, or the install action and
+  opens the release-notes sheet. Dismissing the sheet keeps a running download
+  alive, "Later" keeps the pill, and "Ignore this version" hides it until a
+  newer one appears.
 
 ### Fixed
 
