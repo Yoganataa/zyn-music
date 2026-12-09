@@ -278,7 +278,7 @@
     <string name="discovery_balanced">Seimbang</string>
     <string name="discovery_discover">Jelajah</string>
     <string name="discovery_familiar_desc">Lebih banyak lagu yang sudah kamu kenal.</string>
-    <string name="discovery_balanced_desc">Campuran lagu yang kamu kenal dan yang baru.</string>
+    <string name="discovery_balanced_desc">Campuran favorit dan temuan baru.</string>
     <string name="discovery_discover_desc">Lebih banyak lagu baru di luar kebiasaanmu.</string>
     <string name="settings_artists_title">Artis favorit</string>
     <string name="settings_hidden_title">Artis disembunyikan</string>
@@ -295,7 +295,7 @@
     <string name="setup_start">Mulai</string>
     <string name="setup_artists_loading">Mencari artis dari genre pilihan…</string>
     <string name="setup_device_title">Zyn sudah menyesuaikan perangkatmu</string>
-    <string name="setup_device_subtitle">Kualitas gambar, animasi, dan jumlah rekomendasi dipilih agar Zyn tetap ringan di perangkat ini.</string>
+    <string name="setup_device_subtitle">Kualitas gambar, animasi, dan jumlah rekomendasi diatur agar Zyn tetap ringan di sini.</string>
     <string name="setup_device_model">Perangkat</string>
     <string name="setup_device_model_unknown">Android</string>
     <string name="setup_device_tier">Kelas perangkat</string>
@@ -309,11 +309,11 @@
     <string name="setup_device_cover">Kualitas sampul</string>
     <string name="setup_device_seeds">Sumber rekomendasi</string>
     <string name="setup_device_seeds_value">%1$d lagu</string>
-    <string name="setup_device_note">Mode ringan, animasi, dan kualitas sampul bisa diubah di Pengaturan.</string>
+    <string name="setup_device_note">Ubah kapan saja di Pengaturan.</string>
     <string name="setup_device_details">Detail perangkat</string>
     <string name="setup_device_mode_short">Mode</string>
     <string name="setup_device_class_short">Kelas</string>
-    <string name="setup_device_cover_short">Sampul</string>
+    <string name="setup_device_cover_short">Kualitas sampul</string>
     <string name="setup_device_mode_lite_value">Ringan</string>
     <string name="setup_device_mode_full_value">Penuh</string>
     <string name="device_tier_low">Dasar</string>

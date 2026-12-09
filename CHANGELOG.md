@@ -17,6 +17,13 @@ and versions follow [Semantic Versioning](https://semver.org/).
   Personalization ends with a centred clear action, About is an identity card
   with one update button and three fact columns, and the links have their own
   lighter list.
+- First-run setup follows the new design: the device check opens with a radar
+  graphic and metered preset cards, genres are tinted pills with a selection
+  dot count, discovery is a segmented control, and artists get five monogram
+  slots plus a grouped initials list.
+- Setup reflows below 340 dp or above 1.15 font scale: the device metrics become
+  full-width rows, the radar shrinks, and the discovery options wrap instead of
+  clipping a label.
 - At 320 dp with the largest font the quick cards become full-width rows, the
   choice value moves under its subtitle, and the about facts stack, so no label
   is squeezed or clipped.

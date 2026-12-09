@@ -32,6 +32,7 @@ import androidx.compose.material.icons.filled.Close
 import androidx.compose.material.icons.filled.Search
 import androidx.compose.material3.Button
 import androidx.compose.material3.CircularProgressIndicator
+import androidx.compose.material3.HorizontalDivider
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
 import androidx.compose.material3.LocalContentColor
@@ -51,6 +52,7 @@ import androidx.compose.runtime.snapshots.SnapshotStateList
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
+import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.layout.ContentScale
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.semantics.Role
@@ -189,6 +191,8 @@ internal fun ArtistSelector(
     isLoadingMore: Boolean = false,
     canLoadMore: Boolean = false,
     onLoadMore: (() -> Unit)? = null,
+    onboardingStyle: Boolean = false,
+    showSelectedRow: Boolean = true,
     modifier: Modifier = Modifier
 ) {
     var query by remember { mutableStateOf("") }
@@ -225,94 +229,145 @@ internal fun ArtistSelector(
     }
 
     Column(modifier = modifier) {
-        SelectedArtistRow(selected = selected)
+        if (showSelectedRow) {
+            SelectedArtistRow(selected = selected)
+        }
         ArtistSearchField(
             query = query,
             onQueryChange = { query = it }
         )
-
-        LazyColumn(
+        if (onboardingStyle) {
+            Spacer(Modifier.height(12.dp))
+        }
+        ArtistSuggestionList(
+            selected = selected,
+            filtered = filtered,
+            selectedExtras = selectedExtras,
+            trimmedQuery = trimmedQuery,
+            canAddTyped = canAddTyped,
+            isLoading = isLoading,
+            isLoadingMore = isLoadingMore,
+            canLoadMore = canLoadMore,
+            onLoadMore = onLoadMore,
+            onToggle = { name -> toggleArtist(name) },
+            onClearQuery = { query = "" },
+            onboardingStyle = onboardingStyle,
             modifier = Modifier
                 .weight(1f)
-                .fillMaxWidth(),
-            contentPadding = PaddingValues(vertical = 12.dp),
-            verticalArrangement = Arrangement.spacedBy(6.dp)
-        ) {
-            if (isLoading) {
-                item(key = "loading") {
-                    Row(
-                        modifier = Modifier
-                            .fillMaxWidth()
-                            .padding(vertical = 12.dp),
-                        verticalAlignment = Alignment.CenterVertically
-                    ) {
-                        CircularProgressIndicator(
-                            modifier = Modifier.size(18.dp),
-                            strokeWidth = 2.dp,
-                            color = MaterialTheme.colorScheme.primary
-                        )
-                        Spacer(Modifier.width(10.dp))
-                        Text(
-                            text = stringResource(R.string.setup_artists_loading),
-                            style = MaterialTheme.typography.bodyMedium,
-                            color = MaterialTheme.colorScheme.onSurfaceVariant
-                        )
-                    }
-                }
+                .fillMaxWidth()
+        )
+    }
+}
+
+@Composable
+private fun ArtistSuggestionList(
+    selected: SnapshotStateList<String>,
+    filtered: List<ArtistSuggestion>,
+    selectedExtras: List<ArtistSuggestion>,
+    trimmedQuery: String,
+    canAddTyped: Boolean,
+    isLoading: Boolean,
+    isLoadingMore: Boolean,
+    canLoadMore: Boolean,
+    onLoadMore: (() -> Unit)?,
+    onToggle: (String) -> Unit,
+    onClearQuery: () -> Unit,
+    onboardingStyle: Boolean,
+    modifier: Modifier = Modifier
+) {
+    LazyColumn(
+        modifier = modifier.then(
+            if (onboardingStyle) {
+                Modifier
+                    .clip(RoundedCornerShape(20.dp))
+                    .background(MaterialTheme.colorScheme.surface)
+            } else {
+                Modifier
             }
-            if (canAddTyped) {
-                item(key = "add_typed") {
-                    ArtistChoiceRow(
-                        name = trimmedQuery,
-                        imageUrl = "",
-                        selected = false,
-                        leadingAdd = true,
-                        onClick = {
-                            if (selected.size < MAX_ARTISTS) {
-                                selected.add(trimmedQuery)
-                                query = ""
-                            }
-                        }
+        ),
+        contentPadding = PaddingValues(vertical = if (onboardingStyle) 0.dp else 12.dp),
+        verticalArrangement = Arrangement.spacedBy(if (onboardingStyle) 0.dp else 6.dp)
+    ) {
+        if (isLoading) {
+            item(key = "loading") {
+                Row(
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .padding(vertical = 12.dp),
+                    verticalAlignment = Alignment.CenterVertically
+                ) {
+                    CircularProgressIndicator(
+                        modifier = Modifier.size(18.dp),
+                        strokeWidth = 2.dp,
+                        color = MaterialTheme.colorScheme.primary
                     )
-                }
-            }
-            items(
-                items = selectedExtras,
-                key = { "selected_${it.name.lowercase()}" }
-            ) { artist ->
-                ArtistChoiceRow(
-                    name = artist.name,
-                    imageUrl = artist.imageUrl,
-                    selected = true,
-                    onClick = { toggleArtist(artist.name) }
-                )
-            }
-            items(items = filtered, key = { it.name.lowercase() }) { artist ->
-                ArtistChoiceRow(
-                    name = artist.name,
-                    imageUrl = artist.imageUrl,
-                    selected = selected.any { it.equals(artist.name, ignoreCase = true) },
-                    onClick = { toggleArtist(artist.name) }
-                )
-            }
-            if (filtered.isEmpty() && !canAddTyped && !isLoading) {
-                item(key = "empty") {
+                    Spacer(Modifier.width(10.dp))
                     Text(
-                        text = stringResource(R.string.onboarding_empty),
+                        text = stringResource(R.string.setup_artists_loading),
                         style = MaterialTheme.typography.bodyMedium,
-                        color = MaterialTheme.colorScheme.onSurfaceVariant,
-                        modifier = Modifier.padding(vertical = 20.dp)
+                        color = MaterialTheme.colorScheme.onSurfaceVariant
                     )
                 }
             }
-            if (canLoadMore && onLoadMore != null) {
-                item(key = "load_more") {
-                    LoadMoreFooter(
-                        itemCount = filtered.size,
-                        isLoadingMore = isLoadingMore,
-                        onLoadMore = onLoadMore
+        }
+        if (canAddTyped) {
+            item(key = "add_typed") {
+                ArtistChoiceRow(
+                    name = trimmedQuery,
+                    imageUrl = "",
+                    selected = false,
+                    leadingAdd = true,
+                    onboardingStyle = onboardingStyle,
+                    onClick = {
+                        if (selected.size < MAX_ARTISTS) {
+                            selected.add(trimmedQuery)
+                            onClearQuery()
+                        }
+                    }
+                )
+            }
+        }
+        items(
+            items = selectedExtras,
+            key = { "selected_${it.name.lowercase()}" }
+        ) { artist ->
+            ArtistChoiceRow(
+                name = artist.name,
+                imageUrl = artist.imageUrl,
+                selected = true,
+                onboardingStyle = onboardingStyle,
+                onClick = { onToggle(artist.name) }
+            )
+        }
+        items(items = filtered, key = { it.name.lowercase() }) { artist ->
+            ArtistChoiceRow(
+                name = artist.name,
+                imageUrl = artist.imageUrl,
+                selected = selected.any { it.equals(artist.name, ignoreCase = true) },
+                onboardingStyle = onboardingStyle,
+                onClick = { onToggle(artist.name) }
+            )
+        }
+        if (filtered.isEmpty() && !canAddTyped && !isLoading) {
+            item(key = "empty") {
+                Text(
+                    text = stringResource(R.string.onboarding_empty),
+                    style = MaterialTheme.typography.bodyMedium,
+                    color = MaterialTheme.colorScheme.onSurfaceVariant,
+                    modifier = Modifier.padding(
+                        horizontal = if (onboardingStyle) 14.dp else 0.dp,
+                        vertical = 20.dp
                     )
-                }
+                )
+            }
+        }
+        if (canLoadMore && onLoadMore != null) {
+            item(key = "load_more") {
+                LoadMoreFooter(
+                    itemCount = filtered.size,
+                    isLoadingMore = isLoadingMore,
+                    onLoadMore = onLoadMore
+                )
             }
         }
     }
@@ -385,6 +440,35 @@ private fun artistInitial(name: String): String {
     return first.uppercase()
 }
 
+/** Two-letter monogram: "JENNIE" -> JE, "BTS" -> BT, "KPop Demon Hunters" -> KD. */
+internal fun artistInitials(name: String): String {
+    val words = name.trim()
+        .split(Regex("\\s+"))
+        .filter { word -> word.any { it.isLetterOrDigit() } }
+    if (words.isEmpty()) return "?"
+    if (words.size >= 2) {
+        return words.take(2)
+            .mapNotNull { word -> word.firstOrNull { it.isLetterOrDigit() } }
+            .joinToString(separator = "")
+            .uppercase()
+    }
+    return words[0].filter { it.isLetterOrDigit() }.take(2).uppercase().ifEmpty { "?" }
+}
+
+/** Stable muted avatar colour so an artist keeps the same tint between screens. */
+internal fun artistAvatarColor(name: String): Color {
+    val palette = listOf(
+        0xFF6B3A44,
+        0xFF4C4030,
+        0xFF2F5145,
+        0xFF3B3B66,
+        0xFF5A3155,
+        0xFF3E4A2E
+    )
+    val index = (name.hashCode() and Int.MAX_VALUE) % palette.size
+    return Color(palette[index])
+}
+
 @Composable
 private fun SelectedArtistChip(
     name: String,
@@ -423,113 +507,164 @@ private fun ArtistChoiceRow(
     imageUrl: String,
     selected: Boolean,
     leadingAdd: Boolean = false,
+    onboardingStyle: Boolean = false,
     onClick: () -> Unit
 ) {
-    Row(
+    Column(
         modifier = Modifier
             .fillMaxWidth()
-            .clip(RoundedCornerShape(16.dp))
+            .then(
+                if (onboardingStyle) {
+                    Modifier.background(MaterialTheme.colorScheme.surface)
+                } else {
+                    Modifier
+                        .clip(RoundedCornerShape(16.dp))
+                        .background(
+                            if (selected) {
+                                MaterialTheme.colorScheme.primaryContainer
+                            } else {
+                                MaterialTheme.colorScheme.surface
+                            }
+                        )
+                }
+            )
+    ) {
+        Row(
+            modifier = Modifier
+                .fillMaxWidth()
+                .then(
+                    if (leadingAdd) {
+                        Modifier.clickable(onClick = onClick)
+                    } else {
+                        Modifier.toggleable(
+                            value = selected,
+                            role = Role.Checkbox,
+                            onValueChange = { onClick() }
+                        )
+                    }
+                )
+                .padding(
+                    horizontal = if (onboardingStyle) 14.dp else 12.dp,
+                    vertical = if (onboardingStyle) 12.dp else 10.dp
+                ),
+            verticalAlignment = Alignment.CenterVertically
+        ) {
+            ArtistAvatar(
+                name = name,
+                imageUrl = imageUrl,
+                selected = selected,
+                leadingAdd = leadingAdd,
+                onboardingStyle = onboardingStyle
+            )
+            Spacer(Modifier.width(12.dp))
+            Text(
+                text = if (leadingAdd) {
+                    stringResource(R.string.onboarding_add_artist, name)
+                } else {
+                    name
+                },
+                style = MaterialTheme.typography.bodyLarge,
+                fontWeight = if (!onboardingStyle && selected) {
+                    FontWeight.SemiBold
+                } else {
+                    FontWeight.Normal
+                },
+                maxLines = 1,
+                overflow = TextOverflow.Ellipsis,
+                modifier = Modifier.weight(1f)
+            )
+            if (!leadingAdd) {
+                Spacer(Modifier.width(8.dp))
+                ArtistAction(selected = selected, onboardingStyle = onboardingStyle)
+            }
+        }
+        if (onboardingStyle) {
+            HorizontalDivider(
+                thickness = 1.dp,
+                color = MaterialTheme.colorScheme.outline.copy(alpha = 0.18f)
+            )
+        }
+    }
+}
+
+@Composable
+private fun ArtistAvatar(
+    name: String,
+    imageUrl: String,
+    selected: Boolean,
+    leadingAdd: Boolean,
+    onboardingStyle: Boolean
+) {
+    Box(
+        modifier = Modifier
+            .size(if (onboardingStyle) 44.dp else 36.dp)
+            .clip(CircleShape)
+            .background(
+                when {
+                    leadingAdd -> MaterialTheme.colorScheme.surfaceVariant
+                    onboardingStyle -> artistAvatarColor(name)
+                    selected -> MaterialTheme.colorScheme.primary
+                    else -> MaterialTheme.colorScheme.surfaceVariant
+                }
+            ),
+        contentAlignment = Alignment.Center
+    ) {
+        if (leadingAdd) {
+            Icon(
+                Icons.Default.Add,
+                contentDescription = null,
+                tint = MaterialTheme.colorScheme.onSurfaceVariant,
+                modifier = Modifier.size(18.dp)
+            )
+            return@Box
+        }
+        Text(
+            text = if (onboardingStyle) artistInitials(name) else artistInitial(name),
+            style = MaterialTheme.typography.titleSmall,
+            fontWeight = FontWeight.Bold,
+            color = if (onboardingStyle) {
+                MaterialTheme.colorScheme.onSurface
+            } else if (selected) {
+                MaterialTheme.colorScheme.onPrimary
+            } else {
+                MaterialTheme.colorScheme.primary
+            }
+        )
+        if (!onboardingStyle && imageUrl.isNotBlank()) {
+            AsyncImage(
+                model = imageUrl,
+                contentDescription = null,
+                contentScale = ContentScale.Crop,
+                modifier = Modifier.fillMaxSize()
+            )
+        }
+    }
+}
+
+@Composable
+private fun ArtistAction(selected: Boolean, onboardingStyle: Boolean) {
+    Box(
+        modifier = Modifier
+            .size(if (onboardingStyle) 40.dp else 24.dp)
+            .clip(CircleShape)
             .background(
                 if (selected) {
-                    MaterialTheme.colorScheme.primaryContainer
+                    MaterialTheme.colorScheme.primary
                 } else {
-                    MaterialTheme.colorScheme.surface
+                    MaterialTheme.colorScheme.surfaceVariant
                 }
-            )
-            .then(
-                if (leadingAdd) {
-                    Modifier.clickable(onClick = onClick)
-                } else {
-                    Modifier.toggleable(
-                        value = selected,
-                        role = Role.Checkbox,
-                        onValueChange = { onClick() }
-                    )
-                }
-            )
-            .padding(horizontal = 12.dp, vertical = 10.dp),
-        verticalAlignment = Alignment.CenterVertically
+            ),
+        contentAlignment = Alignment.Center
     ) {
-        Box(
-            modifier = Modifier
-                .size(36.dp)
-                .clip(CircleShape)
-                .background(
-                    if (selected) {
-                        MaterialTheme.colorScheme.primary
-                    } else {
-                        MaterialTheme.colorScheme.surfaceVariant
-                    }
-                ),
-            contentAlignment = Alignment.Center
-        ) {
-            if (leadingAdd) {
-                Icon(
-                    Icons.Default.Add,
-                    contentDescription = null,
-                    tint = MaterialTheme.colorScheme.onSurfaceVariant,
-                    modifier = Modifier.size(18.dp)
-                )
+        Icon(
+            imageVector = if (selected) Icons.Default.Check else Icons.Default.Add,
+            contentDescription = null,
+            tint = if (selected) {
+                MaterialTheme.colorScheme.onPrimary
             } else {
-                Text(
-                    text = artistInitial(name),
-                    style = MaterialTheme.typography.titleSmall,
-                    fontWeight = FontWeight.Bold,
-                    color = if (selected) {
-                        MaterialTheme.colorScheme.onPrimary
-                    } else {
-                        MaterialTheme.colorScheme.primary
-                    }
-                )
-                if (imageUrl.isNotBlank()) {
-                    AsyncImage(
-                        model = imageUrl,
-                        contentDescription = null,
-                        contentScale = ContentScale.Crop,
-                        modifier = Modifier.fillMaxSize()
-                    )
-                }
-            }
-        }
-        Spacer(Modifier.width(12.dp))
-        Text(
-            text = if (leadingAdd) {
-                stringResource(R.string.onboarding_add_artist, name)
-            } else {
-                name
+                MaterialTheme.colorScheme.onSurfaceVariant
             },
-            style = MaterialTheme.typography.bodyLarge,
-            fontWeight = if (selected) FontWeight.SemiBold else FontWeight.Normal,
-            maxLines = 1,
-            overflow = TextOverflow.Ellipsis,
-            modifier = Modifier.weight(1f)
+            modifier = Modifier.size(if (onboardingStyle) 20.dp else 14.dp)
         )
-        if (!leadingAdd) {
-            Spacer(Modifier.width(8.dp))
-            Box(
-                modifier = Modifier
-                    .size(24.dp)
-                    .clip(CircleShape)
-                    .background(
-                        if (selected) {
-                            MaterialTheme.colorScheme.primary
-                        } else {
-                            MaterialTheme.colorScheme.surfaceVariant
-                        }
-                    ),
-                contentAlignment = Alignment.Center
-            ) {
-                Icon(
-                    imageVector = if (selected) Icons.Default.Check else Icons.Default.Add,
-                    contentDescription = null,
-                    tint = if (selected) {
-                        MaterialTheme.colorScheme.onPrimary
-                    } else {
-                        MaterialTheme.colorScheme.onSurfaceVariant
-                    },
-                    modifier = Modifier.size(14.dp)
-                )
-            }
-        }
     }
 }
