@@ -25,6 +25,8 @@ and versions follow [Semantic Versioning](https://semver.org/).
 - Settings rows stay readable at 320 dp with the largest font: the cache and row
   actions move below the copy instead of squeezing the title, and the about
   values align to their first line.
+- Settings switches, row actions, and link icons keep the same 16 dp edge as
+  the leading icons instead of sitting 8–12 dp from the card edge.
 
 ## [0.1.1]
 

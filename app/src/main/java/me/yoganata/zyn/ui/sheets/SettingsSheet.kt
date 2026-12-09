@@ -649,7 +649,7 @@ private fun SwitchRow(
                 role = Role.Switch,
                 onValueChange = onCheckedChange
             )
-            .padding(start = 16.dp, top = 10.dp, bottom = 10.dp, end = 8.dp),
+            .padding(start = 16.dp, top = 10.dp, bottom = 10.dp, end = 16.dp),
         verticalAlignment = Alignment.CenterVertically
     ) {
         SettingsIcon(icon, enabled = enabled)
@@ -797,7 +797,7 @@ private fun ActionRow(
             .fillMaxWidth()
             .background(MaterialTheme.colorScheme.surface)
             .clickable(enabled = enabled, onClick = onClick)
-            .padding(start = 16.dp, top = 10.dp, bottom = 10.dp, end = 12.dp),
+            .padding(start = 16.dp, top = 10.dp, bottom = 10.dp, end = 16.dp),
         verticalAlignment = Alignment.CenterVertically
     ) {
         SettingsIcon(icon, enabled = enabled)
@@ -920,7 +920,7 @@ private fun LinkRow(
             .fillMaxWidth()
             .background(MaterialTheme.colorScheme.surface)
             .clickable(onClick = onClick)
-            .padding(start = 16.dp, top = 10.dp, bottom = 10.dp, end = 12.dp),
+            .padding(start = 16.dp, top = 10.dp, bottom = 10.dp, end = 16.dp),
         verticalAlignment = Alignment.CenterVertically
     ) {
         SettingsIcon(icon)
