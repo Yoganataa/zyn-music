@@ -64,6 +64,7 @@ One module, one activity, no DI, repository, or navigation layer. Keep small cha
 | --- | --- |
 | Screen, layout, tab | `MainScreen`, `ui/tabs/*`, or `ui/sheets/*`; shared pieces in `ui/components/`; state in `MainViewModel` |
 | Queue, shuffle, repeat, play-next | `QueueNavigator` / `QueueOps` first; wire in `PlaybackCoordinator` |
+| Landing page | `website/index.html`, `website/main.js`, `website/styles.css`; design and deploy rules in `docs/WEB.md` |
 | API, parsing, lyrics | `InnerTubeParser` / `LrcParser` first; transport in `InnerTubeClient` |
 | Persistence, cache | Room entity + DAO + `AppDatabase` migration; cache class |
 | Setting or preference | `AppPreferences`; add ID/EN strings and a UI control |

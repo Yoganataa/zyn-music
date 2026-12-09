@@ -3,24 +3,26 @@
 **A lightweight YouTube Music player for Android 7–10 phones with 2–3 GB of RAM.**
 Anonymous playback, no ads, no analytics, and personalization that stays on the device.
 
+[![CI](https://github.com/Yoganataa/zyn-music/actions/workflows/ci.yml/badge.svg)](https://github.com/Yoganataa/zyn-music/actions/workflows/ci.yml)
 [![Android 7+](https://img.shields.io/badge/Android-7%2B-3DDC84?logo=android&logoColor=white)](https://developer.android.com/about/versions/nougat)
 [![License: GPL-3.0](https://img.shields.io/badge/License-GPL--3.0-blue)](LICENSE)
 [![Version 0.1.1](https://img.shields.io/badge/version-0.1.1-C9B8FF)](https://github.com/Yoganataa/zyn-music/releases/latest)
 [![Downloads](https://img.shields.io/github/downloads/Yoganataa/zyn-music/total?label=downloads&color=C9B8FF)](https://github.com/Yoganataa/zyn-music/releases)
+[![Website](https://img.shields.io/badge/website-yoganataa.github.io-C9B8FF)](https://yoganataa.github.io/zyn-music/)
 
 ## Screenshots
 
 | Home (Beranda) | Player |
 | :---: | :---: |
-| <img src="docs/screenshots/home.webp" alt="Home with mood chips, quick access cards, Quick picks, and the playback dock" width="320"> | <img src="docs/screenshots/player.webp" alt="Full player with artwork, wave seek bar, and transport controls" width="320"> |
+| <img src="website/screenshots/home.webp" alt="Home with mood chips, quick access cards, Quick picks, and the playback dock" width="320"> | <img src="website/screenshots/player.webp" alt="Full player with artwork, wave seek bar, and transport controls" width="320"> |
 
 | Queue (Up Next) | Lyrics |
 | :---: | :---: |
-| <img src="docs/screenshots/queue.webp" alt="Queue panel opened at Now playing, with History above, Next in queue, and Continue playing below" width="320"> | <img src="docs/screenshots/lyrics.webp" alt="Synchronized lyrics with the active karaoke line highlighted" width="320"> |
+| <img src="website/screenshots/queue.webp" alt="Queue panel opened at Now playing, with History above, Next in queue, and Continue playing below" width="320"> | <img src="website/screenshots/lyrics.webp" alt="Synchronized lyrics with the active karaoke line highlighted" width="320"> |
 
 | Setup | Settings |
 | :---: | :---: |
-| <img src="docs/screenshots/setup.webp" alt="First-run setup showing a device radar with the pinned mode, class, cover quality, and recommendation seeds" width="320"> | <img src="docs/screenshots/settings.webp" alt="Settings with quick toggle cards and Playback and Display rows that open sheets" width="320"> |
+| <img src="website/screenshots/setup.webp" alt="First-run setup showing a device radar with the pinned mode, class, cover quality, and recommendation seeds" width="320"> | <img src="website/screenshots/settings.webp" alt="Settings with quick toggle cards and Playback and Display rows that open sheets" width="320"> |
 
 ## Why Zyn
 

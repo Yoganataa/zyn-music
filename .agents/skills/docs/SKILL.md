@@ -33,7 +33,7 @@ description: Use when writing or editing Zyn documentation, README, CHANGELOG, C
 - When a convention changes, update `AGENTS.md` in the same commit.
 - When a command, path, threshold, or measured number changes, update the doc
   that owns it and the skill that repeats it.
-- Screenshots live in `docs/screenshots/` and are referenced with relative paths
+- Screenshots live in `website/screenshots/` and are referenced with relative paths
   from the README. They are WebP, 720×1280, and taken in the English UI on the
   target device.
 - Remove stale claims. A doc that says "no animated cover" after adding one is a
