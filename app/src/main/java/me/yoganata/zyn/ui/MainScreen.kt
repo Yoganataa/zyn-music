@@ -144,7 +144,14 @@ fun MainScreen(viewModel: MainViewModel) {
     val chipSongs by viewModel.chipSongs.collectAsState()
     val isLoadingChip by viewModel.isLoadingChip.collectAsState()
     val exploreSongs by viewModel.exploreSongs.collectAsState()
+    val explorePlaylists by viewModel.explorePlaylists.collectAsState()
+    val exploreFilter by viewModel.exploreFilter.collectAsState()
+    val isLoadingMoreSearch by viewModel.isLoadingMoreSearch.collectAsState()
+    val canLoadMoreSearch by viewModel.canLoadMoreSearch.collectAsState()
+    val remotePlaylist by viewModel.remotePlaylist.collectAsState()
+    val isPreparingPlaylist by viewModel.isPreparingPlaylist.collectAsState()
     val isLoading by viewModel.isLoading.collectAsState()
+    val isSearching by viewModel.isSearching.collectAsState()
     val chartTitle by viewModel.chartTitle.collectAsState()
     val chartSongs by viewModel.chartSongs.collectAsState()
     val isLoadingChart by viewModel.isLoadingChart.collectAsState()
@@ -326,9 +333,15 @@ fun MainScreen(viewModel: MainViewModel) {
                                 TAB_EXPLORE -> ExploreTab(
                                     viewModel = viewModel,
                                     songs = exploreSongs,
+                                    searchPlaylists = explorePlaylists,
                                     query = exploreQuery,
                                     submittedQuery = submittedQuery,
-                                    isLoading = isLoading,
+                                    isLoading = isSearching,
+                                    isLoadingMoreSearch = isLoadingMoreSearch,
+                                    canLoadMoreSearch = canLoadMoreSearch,
+                                    searchFilter = exploreFilter,
+                                    remotePlaylist = remotePlaylist,
+                                    isPreparingPlaylist = isPreparingPlaylist,
                                     chartTitle = chartTitle,
                                     chartSongs = chartSongs,
                                     isLoadingChart = isLoadingChart,
@@ -345,6 +358,12 @@ fun MainScreen(viewModel: MainViewModel) {
                                         submittedQuery = query.trim()
                                         viewModel.search(query)
                                     },
+                                    onSearchFilterChange = viewModel::setSearchFilter,
+                                    onLoadMoreSearch = viewModel::loadMoreSearch,
+                                    onOpenRemotePlaylist = viewModel::openRemotePlaylist,
+                                    onCloseRemotePlaylist = viewModel::closeRemotePlaylist,
+                                    onLoadMoreRemotePlaylist = viewModel::loadMoreRemotePlaylist,
+                                    onPlayRemotePlaylist = viewModel::playRemotePlaylist,
                                     onSelectGenre = viewModel::selectExploreGenre,
                                     onOpenSettings = { showSettings = true },
                                     onAddToPlaylist = { songForPlaylistDialog = it },
@@ -405,6 +424,7 @@ fun MainScreen(viewModel: MainViewModel) {
                         shadowDp = viewModel.deviceProfile.navShadowDp,
                         onSelectTab = { tab ->
                             collectionFromHome = false
+                            if (tab != TAB_EXPLORE) viewModel.closeRemotePlaylist()
                             selectedTab = tab
                         },
                         motion = motion,
@@ -420,8 +440,9 @@ fun MainScreen(viewModel: MainViewModel) {
                     .padding(bottom = contentBottomPadding)
             )
 
-            BackHandler(enabled = selectedTab != TAB_HOME) {
+            BackHandler(enabled = selectedTab != TAB_HOME || remotePlaylist != null) {
                 when {
+                    remotePlaylist != null -> viewModel.closeRemotePlaylist()
                     selectedTab != TAB_COLLECTION -> selectedTab = TAB_HOME
                     selectedPlaylistId != -1L -> selectedPlaylistId = -1L
                     collectionSection != SECTION_HUB -> {

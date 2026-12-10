@@ -141,7 +141,15 @@
 
     <!-- Explore and Collection -->
     <string name="explore_results_title">Hasil untuk \"%1$s\"</string>
-    <string name="empty_search_no_result">Tidak ada lagu ditemukan</string>
+    <string name="empty_search_no_result">Tidak ada hasil ditemukan</string>
+    <string name="search_filter_all">Semua</string>
+    <string name="search_filter_songs">Lagu</string>
+    <string name="search_filter_playlists">Playlist</string>
+    <string name="search_playlist_loading">Memuat playlist…</string>
+    <string name="search_playlist_failed">Gagal memuat playlist</string>
+    <string name="search_playlist_empty">Playlist ini tidak punya lagu</string>
+    <string name="search_playlist_preparing">Menyiapkan semua lagu…</string>
+    <string name="search_retry">Coba lagi</string>
     <string name="collection_subtitle">Musik tersimpan di perangkatmu</string>
     <plurals name="collection_playlist_count">
         <item quantity="one">%1$d playlist</item>

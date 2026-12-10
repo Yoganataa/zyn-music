@@ -7,15 +7,40 @@ and versions follow [Semantic Versioning](https://semver.org/).
 
 ## [Unreleased]
 
+### Added
+
+- Explore search has Semua, Lagu, and Playlist chips. Playlist results open the
+  full YouTube Music playlist, and songs and playlists keep loading through
+  YouTube's continuation token instead of stopping at the first page.
+- The sleep timer is a sheet with 1/5/10/15/25/30/45/60-minute presets, an
+  end-of-song option, and a clear off action. The player header shows the
+  remaining time or the end-of-song mode.
+- The player shows a check instead of the plus when the current song is in a
+  local playlist, and the add-to-playlist sheet marks playlists that already
+  contain it.
+- A playlist header has Play and Shuffle actions, and playlist rows show a
+  chevron with delete moved to the row menu.
+
 ### Changed
 
+- Tapping a song starts its list from that song and replaces the queue; tapping
+  the song that is already playing toggles play/pause. Add to queue and Play
+  next remain the actions that keep the current queue.
+- Play starts a playlist or collection in source order and turns shuffle off.
+  Shuffle builds a new shuffled queue with a random first song.
 - The artist picker also adds the lead artists from each genre's song search,
   because YouTube's artist filter often ends after one page. Thin genres such
   as Indonesian Pop now show more of their artists; rows without a profile
   image use the existing monogram.
+- The player cover loads YouTube's 544 px artwork instead of upscaling the
+  list thumbnail.
 
 ### Fixed
 
+- Playlist search uses the community-playlist filter, so results match the
+  query instead of returning unrelated editorial mixes.
+- Remote playlist pages show each song's duration from the list's fixed
+  column, and a failed next page keeps the songs that already loaded.
 - Artist suggestions no longer drop the rest of a genre's first page or stop at
   100 results. Every selected genre contributes its full first page, and
   scrolling keeps loading until YouTube Music has no more matches, so artists

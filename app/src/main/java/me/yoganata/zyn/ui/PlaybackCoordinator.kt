@@ -312,9 +312,9 @@ class PlaybackCoordinator(
         return mc.currentPosition.coerceAtLeast(0L)
     }
     /**
-     * Plays [song] from a list. If the queue is not empty, the new song is added
-     * to the end of the queue (it does not reset the queue); an existing song is
-     * skipped to. The "Play" button uses [playAll] to replace the queue.
+     * Replaces the queue with [list], starting at [song]. Tapping the song that
+     * is already playing toggles play/pause instead. "Add to queue" is the only
+     * action that keeps the current queue.
      */
     fun playSongFromList(
         song: Song,

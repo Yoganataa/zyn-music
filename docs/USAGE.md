@@ -31,13 +31,22 @@ Both pickers can be reopened later from Settings.
   recently played songs, and rows built on the device. **Explore** shows
   YouTube's mood and genre grid plus the regional chart, and searches the
   catalog. **Collection** holds favorites, playlists, offline songs, and history.
-- Tapping a song appends it to the queue, or jumps to it if it is already
-  queued. **Play mix** and **Play all** replace the queue.
+- Tapping a song starts its list from that song: the queue is replaced and the
+  tapped track plays. Tapping the song that is already playing toggles
+  play/pause. Use **Add to queue** when you want to keep the current queue.
+- Explore search has **Semua**, **Lagu**, and **Playlist** chips. Playlist
+  cards open the full playlist, and both result lists keep loading as you
+  scroll, so long playlists are not cut off at the first page.
+- **Putar** starts a playlist or collection in source order and turns shuffle
+  off. **Acak** builds a new shuffled queue with a random first song.
 - The player has shuffle, repeat, a sleep timer, and a queue panel with
   **Play next**, **Add to queue**, reorder, and remove with undo. The panel has
   five sections: **History**, **Now playing**, **Next in queue**,
   **Continue playing**, and **Autoplay**. It opens at Now playing; scroll up to
   see the songs that already played.
+- The sleep timer opens a sheet with 1, 5, 10, 15, 25, 30, 45, and 60-minute
+  presets, **Akhir lagu ini**, and **Matikan**. The header shows the remaining
+  minutes or the end-of-song mode.
 - **Play next** and **Add to queue** both land in **Next in queue**. The rest of
   the source list stays under **Continue playing**, and radio songs sit under
   **Autoplay**.
@@ -76,8 +85,10 @@ Playback of downloaded songs does not need a network connection.
 - Tap the heart on a row to add a favorite. Favorites are under
   **Collection → Favorites**.
 - Use the row menu to add a song to a local playlist. The destination list opens
-  in a bottom sheet, and **Create** opens the name dialog. Playlists are under
-  **Collection → Playlists**.
+  in a bottom sheet; playlists that already contain the song show a check and
+  cannot be picked twice, and **Create** opens the name dialog. Playlists are
+  under **Collection → Playlists**. A playlist row opens on tap; its overflow
+  menu has **Hapus playlist**.
 - **Collection → History** keeps the 50 most recent songs.
 
 ## Settings

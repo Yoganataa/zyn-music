@@ -26,7 +26,7 @@ import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.unit.dp
 import me.yoganata.zyn.R
 
-/** Presets from Mochy's sleep timer; one minute exists mainly for device checks. */
+/** Common sleep-timer presets; one minute exists mainly for device checks. */
 private val SLEEP_PRESETS = listOf(1, 5, 10, 15, 25, 30, 45, 60)
 
 /**

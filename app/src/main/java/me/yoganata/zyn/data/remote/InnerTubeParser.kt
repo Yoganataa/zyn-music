@@ -2,6 +2,7 @@ package me.yoganata.zyn.data.remote
 
 import me.yoganata.zyn.data.model.ArtistSuggestion
 import me.yoganata.zyn.data.model.HomeChip
+import me.yoganata.zyn.data.model.PlaylistSummary
 import me.yoganata.zyn.data.model.Song
 import me.yoganata.zyn.util.Formatters
 import org.json.JSONArray
@@ -87,6 +88,72 @@ object InnerTubeParser {
         return ArtistSuggestion(
             name = name,
             imageUrl = pickThumbnailUrl(thumbs)
+        )
+    }
+
+    /**
+     * Walks a playlist-filtered `search` response. Only rows that carry a `VL`
+     * browse id are kept, so a stray song or artist card cannot leak into the
+     * playlist section.
+     */
+    fun parsePlaylistSummariesFromJsonTree(
+        node: Any?,
+        out: MutableList<PlaylistSummary> = mutableListOf()
+    ): List<PlaylistSummary> {
+        when (node) {
+            is JSONObject -> {
+                if (node.has("musicResponsiveListItemRenderer")) {
+                    parsePlaylistSummary(node.getJSONObject("musicResponsiveListItemRenderer"))
+                        ?.let { out.add(it) }
+                } else {
+                    val keys = node.keys()
+                    while (keys.hasNext()) {
+                        parsePlaylistSummariesFromJsonTree(node.opt(keys.next()), out)
+                    }
+                }
+            }
+            is JSONArray -> {
+                for (i in 0 until node.length()) {
+                    parsePlaylistSummariesFromJsonTree(node.opt(i), out)
+                }
+            }
+        }
+        return out
+    }
+
+    private fun parsePlaylistSummary(item: JSONObject): PlaylistSummary? {
+        val browseId = item.optJSONObject("navigationEndpoint")
+            ?.optJSONObject("browseEndpoint")
+            ?.optString("browseId")
+            .orEmpty()
+        if (!browseId.startsWith("VL")) return null
+        val flexCols = item.optJSONArray("flexColumns") ?: return null
+        val title = extractRunsText(flexCols.optJSONObject(0))?.trim().orEmpty()
+        if (title.isEmpty()) return null
+        val subtitleRuns = flexCols.optJSONObject(1)
+            ?.optJSONObject("musicResponsiveListItemFlexColumnRenderer")
+            ?.optJSONObject("text")
+            ?.optJSONArray("runs")
+        val subtitle = buildString {
+            if (subtitleRuns != null) {
+                for (i in 0 until subtitleRuns.length()) {
+                    append(subtitleRuns.optJSONObject(i)?.optString("text").orEmpty())
+                }
+            }
+        }.trim()
+        val author = subtitleRuns?.optJSONObject(0)?.optString("text")
+            ?.takeIf { it.isNotBlank() }
+            ?: "YouTube Music"
+        val thumbs = item.optJSONObject("thumbnail")
+            ?.optJSONObject("musicThumbnailRenderer")
+            ?.optJSONObject("thumbnail")
+            ?.optJSONArray("thumbnails")
+        return PlaylistSummary(
+            browseId = browseId,
+            title = title,
+            author = author,
+            subtitle = subtitle,
+            thumbnailUrl = pickThumbnailUrl(thumbs)
         )
     }
 
@@ -301,6 +368,36 @@ object InnerTubeParser {
     }
 
     /**
+     * Reads a playlist page's song continuation. The first response keeps it
+     * inside `musicPlaylistShelfRenderer`; later responses append items from
+     * `appendContinuationItemsAction`. A short playlist can still expose a
+     * section-level continuation for recommendations, which is not more songs,
+     * so only these two containers are searched.
+     */
+    fun parsePlaylistContinuationToken(node: Any?): String? {
+        when (node) {
+            is JSONObject -> {
+                node.optJSONObject("musicPlaylistShelfRenderer")?.let { shelf ->
+                    parseContinuationToken(shelf)?.let { return it }
+                }
+                node.optJSONObject("appendContinuationItemsAction")?.let { appended ->
+                    parseContinuationToken(appended)?.let { return it }
+                }
+                val keys = node.keys()
+                while (keys.hasNext()) {
+                    parsePlaylistContinuationToken(node.opt(keys.next()))?.let { return it }
+                }
+            }
+            is JSONArray -> {
+                for (i in 0 until node.length()) {
+                    parsePlaylistContinuationToken(node.opt(i))?.let { return it }
+                }
+            }
+        }
+        return null
+    }
+
+    /**
      * Reads the next radio page token (`nextRadioContinuationData`) from the
      * `next` response, both for the first page and continuation pages.
      */
@@ -447,6 +544,20 @@ object InnerTubeParser {
                 if (txt.contains(":")) {
                     durationSec = Formatters.parseDurationSeconds(txt)
                 }
+            }
+        }
+        if (durationSec == 0L) {
+            // Playlist shelves carry the duration in the fixed column as "3.31".
+            val fixedLength = item.optJSONArray("fixedColumns")
+                ?.optJSONObject(0)
+                ?.optJSONObject("musicResponsiveListItemFixedColumnRenderer")
+                ?.optJSONObject("text")
+                ?.optJSONArray("runs")
+                ?.optJSONObject(0)
+                ?.optString("text")
+                .orEmpty()
+            if (fixedLength.isNotBlank()) {
+                durationSec = Formatters.parseDurationSeconds(fixedLength.replace('.', ':'))
             }
         }
 

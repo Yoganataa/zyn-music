@@ -15,30 +15,20 @@ import androidx.compose.foundation.lazy.LazyRow
 import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.lazy.layout.LazyLayoutCacheWindow
 import androidx.compose.foundation.lazy.rememberLazyListState
-import androidx.compose.foundation.shape.RoundedCornerShape
-import androidx.compose.foundation.text.KeyboardActions
-import androidx.compose.foundation.text.KeyboardOptions
-import androidx.compose.material.icons.Icons
-import androidx.compose.material.icons.filled.Close
-import androidx.compose.material.icons.outlined.Search
-import androidx.compose.material3.Icon
-import androidx.compose.material3.IconButton
 import androidx.compose.material3.LinearProgressIndicator
 import androidx.compose.material3.MaterialTheme
-import androidx.compose.material3.OutlinedTextField
-import androidx.compose.material3.OutlinedTextFieldDefaults
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.remember
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.Color
-import androidx.compose.ui.platform.LocalSoftwareKeyboardController
 import androidx.compose.ui.res.stringResource
-import androidx.compose.ui.text.input.ImeAction
 import androidx.compose.ui.unit.dp
 import me.yoganata.zyn.R
 import me.yoganata.zyn.data.model.HomeChip
+import me.yoganata.zyn.data.model.PlaylistSummary
 import me.yoganata.zyn.data.model.Song
+import me.yoganata.zyn.ui.ExploreSearch
 import me.yoganata.zyn.ui.LocalBottomContentPadding
 import me.yoganata.zyn.ui.MainViewModel
 import me.yoganata.zyn.ui.UpdateUiState
@@ -60,9 +50,15 @@ internal fun ExploreTab(
     updateState: UpdateUiState = UpdateUiState.Hidden,
     onOpenUpdate: () -> Unit = {},
     songs: List<Song>,
+    searchPlaylists: List<PlaylistSummary>,
     query: String,
     submittedQuery: String,
     isLoading: Boolean,
+    isLoadingMoreSearch: Boolean,
+    canLoadMoreSearch: Boolean,
+    searchFilter: ExploreSearch.Filter,
+    remotePlaylist: ExploreSearch.RemotePlaylistState?,
+    isPreparingPlaylist: Boolean,
     chartTitle: String?,
     chartSongs: List<Song>,
     isLoadingChart: Boolean,
@@ -76,33 +72,61 @@ internal fun ExploreTab(
     downloadProgress: Map<String, Float>,
     onQueryChange: (String) -> Unit,
     onSearch: (String) -> Unit,
+    onSearchFilterChange: (ExploreSearch.Filter) -> Unit,
+    onLoadMoreSearch: () -> Unit,
+    onOpenRemotePlaylist: (PlaylistSummary) -> Unit,
+    onCloseRemotePlaylist: () -> Unit,
+    onLoadMoreRemotePlaylist: () -> Unit,
+    onPlayRemotePlaylist: (Boolean) -> Unit,
     onSelectGenre: (HomeChip) -> Unit,
     onOpenSettings: () -> Unit,
     onAddToPlaylist: (Song) -> Unit
 ) {
+    if (submittedQuery.isNotBlank()) {
+        ExploreSearchTab(
+            viewModel = viewModel,
+            query = query,
+            submittedQuery = submittedQuery,
+            songs = songs,
+            playlists = searchPlaylists,
+            filter = searchFilter,
+            isLoading = isLoading,
+            isLoadingMore = isLoadingMoreSearch,
+            canLoadMore = canLoadMoreSearch,
+            remotePlaylist = remotePlaylist,
+            isPreparingPlaylist = isPreparingPlaylist,
+            currentSongId = currentSongId,
+            favoriteIds = favoriteIds,
+            offlineIds = offlineIds,
+            downloadProgress = downloadProgress,
+            updateVersion = updateVersion,
+            updateState = updateState,
+            onOpenUpdate = onOpenUpdate,
+            onQueryChange = onQueryChange,
+            onSearch = onSearch,
+            onFilterChange = onSearchFilterChange,
+            onLoadMore = onLoadMoreSearch,
+            onOpenPlaylist = onOpenRemotePlaylist,
+            onClosePlaylist = onCloseRemotePlaylist,
+            onLoadMorePlaylist = onLoadMoreRemotePlaylist,
+            onPlayPlaylist = onPlayRemotePlaylist,
+            onOpenSettings = onOpenSettings,
+            onAddToPlaylist = onAddToPlaylist
+        )
+        return
+    }
+
     val listState = rememberLazyListState()
     val motion = LocalMotion.current
     val bottomPadding = LocalBottomContentPadding.current
-    val keyboardController = LocalSoftwareKeyboardController.current
-    val isDefault = submittedQuery.isBlank()
-    val sourceLabel = when {
-        !isDefault -> stringResource(R.string.explore_results_title, submittedQuery)
-        selectedGenre != null -> selectedGenre.label
-        else -> chartTitle ?: stringResource(R.string.home_quick_pop)
-    }
-    val visibleSongs = remember(songs, chartSongs, genreSongs, selectedGenre, isDefault) {
-        val source = when {
-            !isDefault -> songs
-            selectedGenre != null -> genreSongs
-            else -> chartSongs
-        }
+    val sourceLabel = selectedGenre?.label
+        ?: chartTitle
+        ?: stringResource(R.string.home_quick_pop)
+    val visibleSongs = remember(chartSongs, genreSongs, selectedGenre) {
+        val source = if (selectedGenre != null) genreSongs else chartSongs
         source.distinctBy { it.videoId }
     }
-    val listLoading = when {
-        !isDefault -> isLoading
-        selectedGenre != null -> isLoadingGenreSongs
-        else -> isLoadingChart
-    }
+    val listLoading = if (selectedGenre != null) isLoadingGenreSongs else isLoadingChart
 
     LazyColumn(
         state = listState,
@@ -126,46 +150,13 @@ internal fun ExploreTab(
             )
         }
         item(key = "explore_search") {
-            OutlinedTextField(
-                value = query,
-                onValueChange = onQueryChange,
-                placeholder = { Text(stringResource(R.string.search_placeholder)) },
-                singleLine = true,
-                leadingIcon = {
-                    Icon(Icons.Outlined.Search, contentDescription = null)
-                },
-                trailingIcon = {
-                    if (query.isNotEmpty()) {
-                        IconButton(onClick = {
-                            onQueryChange("")
-                            onSearch("")
-                        }) {
-                            Icon(
-                                Icons.Default.Close,
-                                contentDescription = stringResource(R.string.content_clear_search)
-                            )
-                        }
-                    }
-                },
-                keyboardOptions = KeyboardOptions(imeAction = ImeAction.Search),
-                keyboardActions = KeyboardActions(onSearch = {
-                    keyboardController?.hide()
-                    onSearch(query)
-                }),
-                shape = RoundedCornerShape(16.dp),
-                colors = OutlinedTextFieldDefaults.colors(
-                    focusedContainerColor = MaterialTheme.colorScheme.surface,
-                    unfocusedContainerColor = MaterialTheme.colorScheme.surface,
-                    focusedBorderColor = MaterialTheme.colorScheme.primary,
-                    unfocusedBorderColor = MaterialTheme.colorScheme.outline,
-                    cursorColor = MaterialTheme.colorScheme.primary
-                ),
-                modifier = Modifier
-                    .fillMaxWidth()
-                    .padding(horizontal = 20.dp, vertical = 10.dp)
+            ExploreSearchField(
+                query = query,
+                onQueryChange = onQueryChange,
+                onSearch = onSearch
             )
         }
-        if (isDefault && genres.isNotEmpty()) {
+        if (genres.isNotEmpty()) {
             item(key = "explore_genres") {
                 LazyRow(
                     contentPadding = PaddingValues(horizontal = 20.dp, vertical = 6.dp),
@@ -208,13 +199,7 @@ internal fun ExploreTab(
         }
         if (visibleSongs.isEmpty() && !listLoading) {
             item(key = "explore_empty") {
-                InlineEmptyState(
-                    if (!isDefault) {
-                        stringResource(R.string.empty_search_no_result)
-                    } else {
-                        stringResource(R.string.home_empty_picks)
-                    }
-                )
+                InlineEmptyState(stringResource(R.string.home_empty_picks))
             }
         } else {
             items(items = visibleSongs, key = { it.videoId }) { song ->

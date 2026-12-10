@@ -13,6 +13,7 @@ MusicApplication (lazy singletons)
   └── MainActivity
         └── MainScreen (shell + tabs)
               └── MainViewModel (screen, Home, Explore)
+                    ├── ExploreSearch (query, results, remote playlist)
                     ├── PersonalHomeCoordinator (rows, seeds, taste caches)
                     └── PlaybackCoordinator (player + queue)
                           ├── MediaController → PlaybackService (two ExoPlayers)
@@ -36,7 +37,8 @@ clear above it. Tab bodies live in `ui/tabs/`; shared cards and rows live in
 | State | Owner | Notes |
 | --- | --- | --- |
 | Screen, selected tab, section | `MainScreen` | Compose `rememberSaveable`, no ViewModel round trip |
-| Home feed, chips, search, Explore, personal rows | `MainViewModel` | Network + cache work, hidden feedback; row assembly in `PersonalHomeCoordinator` |
+| Home feed, chips, Explore chart, personal rows | `MainViewModel` | Network + cache work, hidden feedback; row assembly in `PersonalHomeCoordinator` |
+| Explore search, filter, continuations, remote playlist | `ExploreSearch` | Delegated by `MainViewModel`; keeps the ViewModel under the file budget |
 | Playback, queue, radio, transitions, stats session | `PlaybackCoordinator` | Single writer for `PlayerUiState` |
 | Settings fields in `PlayerUiState` | `MainViewModel` | Written through `PlaybackCoordinator.updateState` |
 | Favorites, history, playlists, offline metadata | Room | Observed as `StateFlow` from DAOs |
@@ -56,7 +58,10 @@ fields.
 - MediaController binding and the player listener, including the 350 ms delayed
   bind that keeps ExoPlayer creation off the first frame.
 - Transport and queue commands (`playSongFromList`, `playAll`, play next, seek,
-  shuffle, repeat, sleep timer).
+  shuffle, repeat, sleep timer). Tapping a song replaces the queue with its
+  list, starting at that song; tapping the current song toggles play/pause.
+  `playAll` starts the list in source order and clears shuffle, while
+  `playAllShuffled` builds a new random order.
 - Radio growth and reset. Radio entries are `QueueOrigin.RADIO`; starting a new
   explicit song trims stale radio entries after it, while auto-advance, skips,
   and queue taps keep the chain.
@@ -121,6 +126,11 @@ the handoff. Do not move playback into the ViewModel or the UI.
   names outside the genre list, so the local list is never the only source.
 - Explore uses YouTube's `FEmusic_moods_and_genres` grid and the regional
   `FEmusic_charts` playlist instead of a trending search.
+- Explore search keeps two result kinds. Songs use the song filter and playlist
+  results use the community-playlist params, because the featured params only
+  return editorial lists. Both follow YouTube's continuation token with no
+  fixed cap; the "Semua" chip shows one page of each. A playlist row loads its
+  browse page, and Play or Shuffle pulls the remaining pages before starting.
 
 ## Device budgets
 
@@ -170,7 +180,8 @@ adding an abstraction speculatively.
 | --- | --- |
 | Screen, layout, tab | `MainScreen`, `ui/tabs/*`, `ui/sheets/*`, `ui/components/*` |
 | Playback, queue, radio, transitions | `PlaybackCoordinator`, then pure rules in `QueueNavigator`/`QueueOps` |
-| Home feed, search, Explore, personalization | `MainViewModel`, `PersonalHomeCoordinator`, `HomeFeedCache`, `RecommendationEngine` |
+| Home feed, Explore chart, personalization | `MainViewModel`, `PersonalHomeCoordinator`, `HomeFeedCache`, `RecommendationEngine` |
+| Explore search, playlist browsing | `ExploreSearch`, `ExploreSearchTab`, `InnerTubeClient` search/browse pages |
 | API, parsing, lyrics | `InnerTubeParser` or `LrcParser` first; transport in `InnerTubeClient` |
 | Persistence | Entity + DAO + `AppDatabase` migration; mapper in `SongEntities.kt` |
 | Settings | `AppPreferences`, ID/EN strings, and a control in `SettingsSheet` |

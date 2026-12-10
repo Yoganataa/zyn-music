@@ -713,7 +713,7 @@ private fun DetailHeader(
 }
 
 @Composable
-private fun DetailActionRow(
+internal fun DetailActionRow(
     playEnabled: Boolean,
     onPlayAll: () -> Unit,
     onShuffleAll: () -> Unit,

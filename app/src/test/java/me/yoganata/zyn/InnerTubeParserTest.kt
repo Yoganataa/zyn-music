@@ -111,6 +111,204 @@ class InnerTubeParserTest {
     }
 
     @Test
+    fun parseSongsFromJsonTree_readsDurationFromFixedColumn() {
+        val sampleJson = JSONObject(
+            """
+            {
+              "musicPlaylistShelfRenderer": {
+                "contents": [
+                  {
+                    "musicResponsiveListItemRenderer": {
+                      "playlistItemData": { "videoId": "abc123" },
+                      "flexColumns": [
+                        {
+                          "musicResponsiveListItemFlexColumnRenderer": {
+                            "text": { "runs": [ { "text": "Teh Hijau" } ] }
+                          }
+                        },
+                        {
+                          "musicResponsiveListItemFlexColumnRenderer": {
+                            "text": { "runs": [ { "text": "Tulus" } ] }
+                          }
+                        }
+                      ],
+                      "fixedColumns": [
+                        {
+                          "musicResponsiveListItemFixedColumnRenderer": {
+                            "text": { "runs": [ { "text": "3.31" } ] }
+                          }
+                        }
+                      ]
+                    }
+                  }
+                ]
+              }
+            }
+            """
+        )
+
+        val songs = InnerTubeParser.parseSongsFromJsonTree(sampleJson)
+        assertEquals(1, songs.size)
+        assertEquals("Tulus", songs[0].artist)
+        assertEquals(211L, songs[0].durationSec)
+    }
+
+    @Test
+    fun parsePlaylistSummariesFromJsonTree_extractsCommunityPlaylist() {
+        val sampleJson = JSONObject(
+            """
+            {
+              "musicShelfRenderer": {
+                "contents": [
+                  {
+                    "musicResponsiveListItemRenderer": {
+                      "flexColumns": [
+                        {
+                          "musicResponsiveListItemFlexColumnRenderer": {
+                            "text": { "runs": [ { "text": "playlist galau 2026" } ] }
+                          }
+                        },
+                        {
+                          "musicResponsiveListItemFlexColumnRenderer": {
+                            "text": {
+                              "runs": [
+                                { "text": "yaaa" },
+                                { "text": " • " },
+                                { "text": "55 rb x ditonton" }
+                              ]
+                            }
+                          }
+                        }
+                      ],
+                      "thumbnail": {
+                        "musicThumbnailRenderer": {
+                          "thumbnail": {
+                            "thumbnails": [
+                              { "url": "https://example.com/p=w60-h60" },
+                              { "url": "https://example.com/p=w120-h120" },
+                              { "url": "https://example.com/p=w226-h226" }
+                            ]
+                          }
+                        }
+                      },
+                      "navigationEndpoint": {
+                        "browseEndpoint": {
+                          "browseId": "VLPLY-maNaDE0RmnipPrl9f4JDp9lrxeCnxL",
+                          "browseEndpointContextSupportedConfigs": {
+                            "browseEndpointContextMusicConfig": {
+                              "pageType": "MUSIC_PAGE_TYPE_PLAYLIST"
+                            }
+                          }
+                        }
+                      }
+                    }
+                  }
+                ]
+              }
+            }
+            """
+        )
+
+        val playlists = InnerTubeParser.parsePlaylistSummariesFromJsonTree(sampleJson)
+        assertEquals(1, playlists.size)
+        assertEquals("VLPLY-maNaDE0RmnipPrl9f4JDp9lrxeCnxL", playlists[0].browseId)
+        assertEquals("playlist galau 2026", playlists[0].title)
+        assertEquals("yaaa", playlists[0].author)
+        assertEquals("yaaa • 55 rb x ditonton", playlists[0].subtitle)
+        assertEquals("https://example.com/p=w120-h120", playlists[0].thumbnailUrl)
+    }
+
+    @Test
+    fun parsePlaylistSummariesFromJsonTree_skipsRowsWithoutPlaylistId() {
+        val sampleJson = JSONObject(
+            """
+            {
+              "musicResponsiveListItemRenderer": {
+                "flexColumns": [
+                  {
+                    "musicResponsiveListItemFlexColumnRenderer": {
+                      "text": { "runs": [ { "text": "Sebuah lagu" } ] }
+                    }
+                  }
+                ],
+                "navigationEndpoint": {
+                  "browseEndpoint": { "browseId": "UCsomeartist" }
+                }
+              }
+            }
+            """
+        )
+
+        assertEquals(0, InnerTubeParser.parsePlaylistSummariesFromJsonTree(sampleJson).size)
+    }
+
+    @Test
+    fun parsePlaylistContinuationToken_readsShelfAndAppendPages() {
+        val firstPage = JSONObject(
+            """
+            {
+              "contents": {
+                "sectionListRenderer": {
+                  "continuations": [ { "nextContinuationData": { "continuation": "SECTION_TOKEN" } } ],
+                  "contents": [
+                    {
+                      "musicPlaylistShelfRenderer": {
+                        "contents": [
+                          {
+                            "continuationItemRenderer": {
+                              "continuationEndpoint": {
+                                "continuationCommand": { "token": "SHELF_TOKEN" }
+                              }
+                            }
+                          }
+                        ]
+                      }
+                    }
+                  ]
+                }
+              }
+            }
+            """
+        )
+        val nextPage = JSONObject(
+            """
+            {
+              "onResponseReceivedActions": [
+                {
+                  "appendContinuationItemsAction": {
+                    "continuationItems": [
+                      {
+                        "continuationItemRenderer": {
+                          "continuationEndpoint": {
+                            "continuationCommand": { "token": "APPEND_TOKEN" }
+                          }
+                        }
+                      }
+                    ]
+                  }
+                }
+              ]
+            }
+            """
+        )
+        val shortPlaylist = JSONObject(
+            """
+            {
+              "contents": {
+                "sectionListRenderer": {
+                  "continuations": [ { "nextContinuationData": { "continuation": "SECTION_TOKEN" } } ]
+                }
+              }
+            }
+            """
+        )
+
+        assertEquals("SHELF_TOKEN", InnerTubeParser.parsePlaylistContinuationToken(firstPage))
+        assertEquals("APPEND_TOKEN", InnerTubeParser.parsePlaylistContinuationToken(nextPage))
+        assertNull(InnerTubeParser.parsePlaylistContinuationToken(shortPlaylist))
+    }
+
+    @Test
     fun parsePlaylistPanelSongs_extractsRadioItems() {
         val sampleJson = JSONObject(
             """

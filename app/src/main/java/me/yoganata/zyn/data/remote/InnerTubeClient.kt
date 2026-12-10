@@ -5,6 +5,7 @@ import kotlinx.coroutines.withContext
 import me.yoganata.zyn.data.model.ArtistSuggestion
 import me.yoganata.zyn.data.model.HomeChip
 import me.yoganata.zyn.data.model.Lyrics
+import me.yoganata.zyn.data.model.PlaylistSummary
 import me.yoganata.zyn.data.model.Song
 import me.yoganata.zyn.util.LrcParser
 import okhttp3.MediaType.Companion.toMediaType
@@ -32,6 +33,24 @@ data class HomeFeed(
 /** One page of the YouTube Music artist search. */
 data class ArtistPage(
     val artists: List<ArtistSuggestion>,
+    val continuation: String?
+)
+
+/** One page of a song search. */
+data class SongSearchPage(
+    val songs: List<Song>,
+    val continuation: String?
+)
+
+/** One page of a playlist search. */
+data class PlaylistSearchPage(
+    val playlists: List<PlaylistSummary>,
+    val continuation: String?
+)
+
+/** One page of songs inside a YouTube Music playlist. */
+data class PlaylistSongsPage(
+    val songs: List<Song>,
     val continuation: String?
 )
 
@@ -146,15 +165,81 @@ class InnerTubeClient(
     /**
      * Searches YouTube Music with the [query] keyword.
      */
-    suspend fun searchSongs(query: String): List<Song> = withContext(Dispatchers.IO) {
-        if (query.isBlank()) return@withContext emptyList()
+    suspend fun searchSongs(query: String): List<Song> = searchSongPage(query).songs
+
+    /** One page of song results, following YouTube's own continuation token. */
+    suspend fun searchSongPage(
+        query: String,
+        continuation: String? = null
+    ): SongSearchPage = withContext(Dispatchers.IO) {
+        if (query.isBlank() && continuation == null) {
+            return@withContext SongSearchPage(emptyList(), null)
+        }
         val body = JSONObject().apply {
             put("context", webRemixContext())
-            put("query", query)
-            put("params", SONG_FILTER_PARAMS)
+            if (continuation != null) {
+                put("continuation", continuation)
+            } else {
+                put("query", query)
+                put("params", SONG_FILTER_PARAMS)
+            }
         }
-        InnerTubeParser.parseSongsFromJsonTree(postInnerTube(SEARCH_URL, body))
-            .distinctBy { it.videoId }
+        val responseJson = postInnerTube(SEARCH_URL, body)
+        SongSearchPage(
+            songs = InnerTubeParser.parseSongsFromJsonTree(responseJson)
+                .distinctBy { it.videoId },
+            continuation = InnerTubeParser.parseContinuationToken(responseJson)
+        )
+    }
+
+    /**
+     * Searches community playlists. This is the filter that returns playlists
+     * whose titles match the query; the featured filter only returns editorial
+     * mixes such as "Rock Klasik Malaysia".
+     */
+    suspend fun searchPlaylistPage(
+        query: String,
+        continuation: String? = null
+    ): PlaylistSearchPage = withContext(Dispatchers.IO) {
+        if (query.isBlank() && continuation == null) {
+            return@withContext PlaylistSearchPage(emptyList(), null)
+        }
+        val body = JSONObject().apply {
+            put("context", webRemixContext())
+            if (continuation != null) {
+                put("continuation", continuation)
+            } else {
+                put("query", query)
+                put("params", PLAYLIST_FILTER_PARAMS)
+            }
+        }
+        val responseJson = postInnerTube(SEARCH_URL, body)
+        PlaylistSearchPage(
+            playlists = InnerTubeParser.parsePlaylistSummariesFromJsonTree(responseJson)
+                .distinctBy { it.browseId },
+            continuation = InnerTubeParser.parseContinuationToken(responseJson)
+        )
+    }
+
+    /** Loads one page of songs from a YouTube Music playlist browse id. */
+    suspend fun fetchPlaylistSongsPage(
+        browseId: String,
+        continuation: String? = null
+    ): PlaylistSongsPage = withContext(Dispatchers.IO) {
+        val body = JSONObject().apply {
+            put("context", webRemixContext())
+            if (continuation != null) {
+                put("continuation", continuation)
+            } else {
+                put("browseId", browseId)
+            }
+        }
+        val responseJson = postInnerTube(HOME_BROWSE_URL, body)
+        PlaylistSongsPage(
+            songs = InnerTubeParser.parseSongsFromJsonTree(responseJson)
+                .distinctBy { it.videoId },
+            continuation = InnerTubeParser.parsePlaylistContinuationToken(responseJson)
+        )
     }
 
     /**
@@ -365,6 +450,7 @@ class InnerTubeClient(
         private const val EXPLORE_BROWSE_ID = "FEmusic_moods_and_genres"
         private const val SONG_FILTER_PARAMS = "EgWKAQIIAWoKEAMQBBAJEAoQBQ%3D%3D"
         private const val ARTIST_FILTER_PARAMS = "EgWKAQIgAWoKEAMQBBAJEAoQBQ%3D%3D"
+        private const val PLAYLIST_FILTER_PARAMS = "EgeKAQQoAEABagoQAxAEEAoQCRAF"
         private const val DEFAULT_USER_AGENT =
             "Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 Chrome/128.0.0.0 Safari/537.36"
         private const val VISIONOS_USER_AGENT =

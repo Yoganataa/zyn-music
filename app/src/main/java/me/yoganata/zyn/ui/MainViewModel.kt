@@ -45,6 +45,7 @@ import me.yoganata.zyn.data.model.GenreCatalog
 import me.yoganata.zyn.data.model.HomeChip
 import me.yoganata.zyn.data.model.HomeChipMapper
 import me.yoganata.zyn.data.model.PersonalRow
+import me.yoganata.zyn.data.model.PlaylistSummary
 import me.yoganata.zyn.data.model.Song
 import me.yoganata.zyn.data.personalization.PersonalHomeCoordinator
 import me.yoganata.zyn.data.remote.ContentLocale
@@ -119,6 +120,21 @@ class MainViewModel(application: Application) : AndroidViewModel(application) {
     private val statsRecorder = app.statsRecorder
     private val personalHome = PersonalHomeCoordinator(app, prefs, innerTube, deviceProfile)
     private val artistSearch = ArtistSearch(innerTube, viewModelScope) { app.hasNetwork() }
+    private val exploreSearch = ExploreSearch(
+        innerTube = innerTube,
+        scope = viewModelScope,
+        hasNetwork = { app.hasNetwork() },
+        onStatus = { _statusMessage.value = it }
+    )
+    private val exploreGenreState = ExploreGenres(
+        innerTube = innerTube,
+        scope = viewModelScope,
+        hasNetwork = { app.hasNetwork() },
+        onStatus = { _statusMessage.value = it }
+    )
+
+    private val _isLoading = MutableStateFlow(false)
+    val isLoading: StateFlow<Boolean> = _isLoading.asStateFlow()
 
     private val _homeSongs = MutableStateFlow<List<Song>>(emptyList())
     val homeSongs: StateFlow<List<Song>> = _homeSongs.asStateFlow()
@@ -144,34 +160,22 @@ class MainViewModel(application: Application) : AndroidViewModel(application) {
     private val _isLoadingChart = MutableStateFlow(false)
     val isLoadingChart: StateFlow<Boolean> = _isLoadingChart.asStateFlow()
 
-    private val _exploreGenres = MutableStateFlow<List<HomeChip>>(emptyList())
-    val exploreGenres: StateFlow<List<HomeChip>> = _exploreGenres.asStateFlow()
-
-    private val _selectedExploreGenre = MutableStateFlow<HomeChip?>(null)
-    val selectedExploreGenre: StateFlow<HomeChip?> = _selectedExploreGenre.asStateFlow()
-
-    private val _exploreGenreSongs = MutableStateFlow<List<Song>>(emptyList())
-    val exploreGenreSongs: StateFlow<List<Song>> = _exploreGenreSongs.asStateFlow()
-
-    private val _isLoadingExploreGenres = MutableStateFlow(false)
-
-    private val _isLoadingExploreGenreSongs = MutableStateFlow(false)
-    val isLoadingExploreGenreSongs: StateFlow<Boolean> = _isLoadingExploreGenreSongs.asStateFlow()
+    val exploreGenres: StateFlow<List<HomeChip>> = exploreGenreState.genres
+    val selectedExploreGenre: StateFlow<HomeChip?> = exploreGenreState.selected
+    val exploreGenreSongs: StateFlow<List<Song>> = exploreGenreState.songs
+    val isLoadingExploreGenreSongs: StateFlow<Boolean> = exploreGenreState.isLoadingSongs
 
     private var chartLoadedAt = 0L
     private var chartJob: Job? = null
-    private var exploreGenresJob: Job? = null
-    private var exploreGenreJob: Job? = null
-    private val exploreGenreCache = object : LinkedHashMap<String, List<Song>>(8, 0.75f, true) {
-        override fun removeEldestEntry(eldest: MutableMap.MutableEntry<String, List<Song>>?): Boolean =
-            size > CHIP_CACHE_MAX
-    }
 
-    private val _searchResults = MutableStateFlow<List<Song>>(emptyList())
-    val exploreSongs: StateFlow<List<Song>> = _searchResults.asStateFlow()
-
-    private val _isLoading = MutableStateFlow(false)
-    val isLoading: StateFlow<Boolean> = _isLoading.asStateFlow()
+    val exploreSongs: StateFlow<List<Song>> = exploreSearch.songs
+    val explorePlaylists: StateFlow<List<PlaylistSummary>> = exploreSearch.playlists
+    val exploreFilter: StateFlow<ExploreSearch.Filter> = exploreSearch.filter
+    val isSearching: StateFlow<Boolean> = exploreSearch.isLoading
+    val isLoadingMoreSearch: StateFlow<Boolean> = exploreSearch.isLoadingMore
+    val canLoadMoreSearch: StateFlow<Boolean> = exploreSearch.canLoadMore
+    val remotePlaylist: StateFlow<ExploreSearch.RemotePlaylistState?> = exploreSearch.remotePlaylist
+    val isPreparingPlaylist: StateFlow<Boolean> = exploreSearch.isPreparingPlaylist
 
     // In-memory chip feed cache; only the last chip feed is persisted.
     private val chipCache = object : LinkedHashMap<String, List<Song>>(8, 0.75f, true) {
@@ -373,9 +377,6 @@ class MainViewModel(application: Application) : AndroidViewModel(application) {
                     _homeChips.value = cached.chips
                     _selectedChip.value = cached.chips.firstOrNull { it.id == cached.selectedChipId }
                     _chipSongs.value = cached.chipSongs
-                    if (_searchResults.value.isEmpty()) {
-                        _searchResults.value = cached.songs
-                    }
                     hasFreshCache = cached.isFresh(HOME_CACHE_TTL_MS) &&
                         cached.contentLocale == ContentLocale.cacheKey(prefs.appLanguage.code) &&
                         cached.songs.isNotEmpty() &&
@@ -386,9 +387,6 @@ class MainViewModel(application: Application) : AndroidViewModel(application) {
                 val feed = innerTube.fetchHome()
                 if (feed.songs.isNotEmpty()) {
                     _homeSongs.value = feed.songs
-                    if (_searchResults.value.isEmpty()) {
-                        _searchResults.value = feed.songs
-                    }
                 }
                 if (feed.chips.isNotEmpty()) {
                     _homeChips.value = HomeChipMapper.forDisplay(feed.chips)
@@ -971,53 +969,50 @@ class MainViewModel(application: Application) : AndroidViewModel(application) {
         }
     }
 
-    /** Searches songs through InnerTube; a blank query returns to Explore's default view. */
+    /** Searches through InnerTube; a blank query returns to Explore's default view. */
     fun search(query: String) {
-        if (query.isBlank()) {
-            _searchResults.value = emptyList()
-            loadExplore()
-            return
-        }
-        if (!app.hasNetwork()) {
-            _statusMessage.value = UiMessage(R.string.error_offline)
-            return
-        }
+        exploreSearch.search(query)
+        if (query.isBlank()) loadExplore()
+    }
+
+    fun setSearchFilter(filter: ExploreSearch.Filter) = exploreSearch.setFilter(filter)
+
+    fun loadMoreSearch() = exploreSearch.loadMore()
+
+    fun openRemotePlaylist(summary: PlaylistSummary) = exploreSearch.openPlaylist(summary)
+
+    fun closeRemotePlaylist() = exploreSearch.closePlaylist()
+
+    fun loadMoreRemotePlaylist() = exploreSearch.loadMorePlaylist()
+
+    /**
+     * Loads the rest of the open playlist before starting it, so Play and
+     * Shuffle do not silently stop at the first search page.
+     */
+    fun playRemotePlaylist(shuffled: Boolean) {
+        if (exploreSearch.isPreparingPlaylist.value) return
+        val summary = exploreSearch.remotePlaylist.value?.summary ?: return
         viewModelScope.launch {
-            _isLoading.value = true
+            exploreSearch.setPreparingPlaylist(true)
             try {
-                _searchResults.value = innerTube.searchSongs(query)
-            } catch (e: Exception) {
-                Log.w("Zyn", "Search failed", e)
-                _statusMessage.value = UiMessage(R.string.error_search)
+                val songs = exploreSearch.completePlaylistSongs()
+                if (songs.isEmpty()) return@launch
+                if (exploreSearch.remotePlaylist.value?.summary != summary) return@launch
+                if (shuffled) {
+                    playback.playAllShuffled(songs, summary.title)
+                } else {
+                    playback.playAll(songs, summary.title)
+                }
             } finally {
-                _isLoading.value = false
+                exploreSearch.setPreparingPlaylist(false)
             }
         }
     }
 
     /** Loads Explore's YouTube genre grid and the regional chart when needed. */
     fun loadExplore() {
-        loadExploreGenres()
+        exploreGenreState.load()
         loadChart()
-    }
-
-    private fun loadExploreGenres() {
-        if (_exploreGenres.value.isNotEmpty() || _isLoadingExploreGenres.value) return
-        if (!app.hasNetwork()) return
-        exploreGenresJob?.cancel()
-        exploreGenresJob = viewModelScope.launch {
-            _isLoadingExploreGenres.value = true
-            try {
-                val genres = innerTube.fetchExploreGenres()
-                if (genres.isNotEmpty()) _exploreGenres.value = genres
-            } catch (e: CancellationException) {
-                throw e
-            } catch (e: Exception) {
-                Log.w("Zyn", "Failed to load Explore genres", e)
-            } finally {
-                _isLoadingExploreGenres.value = false
-            }
-        }
     }
 
     /** Loads or reuses the regional chart playlist. */
@@ -1071,55 +1066,7 @@ class MainViewModel(application: Application) : AndroidViewModel(application) {
     }
 
     /** Selects a YouTube mood/genre in Explore and loads its song feed. */
-    fun selectExploreGenre(chip: HomeChip) {
-        if (_selectedExploreGenre.value?.id == chip.id) {
-            _selectedExploreGenre.value = null
-            _exploreGenreSongs.value = emptyList()
-            exploreGenreJob?.cancel()
-            _isLoadingExploreGenreSongs.value = false
-            return
-        }
-        _selectedExploreGenre.value = chip
-        _exploreGenreSongs.value = emptyList()
-        _isLoadingExploreGenreSongs.value = false
-        val cached = exploreGenreCache[chip.id]
-        if (cached != null) {
-            _exploreGenreSongs.value = cached
-            return
-        }
-        exploreGenreJob?.cancel()
-        if (!app.hasNetwork()) {
-            _statusMessage.value = UiMessage(R.string.error_offline)
-            return
-        }
-        exploreGenreJob = viewModelScope.launch {
-            _isLoadingExploreGenreSongs.value = true
-            try {
-                val songs = innerTube.fetchHomeChipFeed(chip)
-                    .distinctBy { it.videoId }
-                    .take(CHIP_FEED_LIMIT)
-                if (songs.isNotEmpty()) {
-                    exploreGenreCache[chip.id] = songs
-                    if (_selectedExploreGenre.value?.id == chip.id) {
-                        _exploreGenreSongs.value = songs
-                    }
-                } else if (_selectedExploreGenre.value?.id == chip.id) {
-                    _statusMessage.value = UiMessage(R.string.error_search)
-                }
-            } catch (e: CancellationException) {
-                throw e
-            } catch (e: Exception) {
-                Log.w("Zyn", "Failed to load Explore genre ${chip.label}", e)
-                if (_selectedExploreGenre.value?.id == chip.id) {
-                    _statusMessage.value = UiMessage(R.string.error_search)
-                }
-            } finally {
-                if (_selectedExploreGenre.value?.id == chip.id) {
-                    _isLoadingExploreGenreSongs.value = false
-                }
-            }
-        }
-    }
+    fun selectExploreGenre(chip: HomeChip) = exploreGenreState.select(chip)
 
     /**
      * Changes the display language, drops content cached in the old language,
@@ -1136,15 +1083,12 @@ class MainViewModel(application: Application) : AndroidViewModel(application) {
         _homeChips.value = emptyList()
         _selectedChip.value = null
         _chipSongs.value = emptyList()
-        _searchResults.value = emptyList()
+        exploreSearch.clear()
         _personalRows.value = emptyList()
         _chartTitle.value = null
         _chartSongs.value = emptyList()
         chartLoadedAt = 0L
-        _exploreGenres.value = emptyList()
-        _selectedExploreGenre.value = null
-        _exploreGenreSongs.value = emptyList()
-        exploreGenreCache.clear()
+        exploreGenreState.clear()
         playback.updateState { it.copy(appLanguage = language) }
         loadHomeQuickPicks()
         loadPersonalHome(force = true)
