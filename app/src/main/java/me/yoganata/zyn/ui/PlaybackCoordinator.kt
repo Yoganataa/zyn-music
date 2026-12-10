@@ -366,8 +366,12 @@ class PlaybackCoordinator(
     ) {
         if (list.isEmpty()) return
         if (!shuffle && sourceKey != null && _state.value.sourceKey == sourceKey) {
-            togglePlayPause()
-            return
+            // A finished queue has nothing to toggle; let the list restart below.
+            val mc = controller
+            if (mc == null || mc.playbackState != Player.STATE_ENDED) {
+                togglePlayPause()
+                return
+            }
         }
         resetRadioChain()
         val queue = if (shuffle) QueueOps.shuffledOrder(list) else list
