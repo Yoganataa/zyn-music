@@ -1,5 +1,7 @@
 package me.yoganata.zyn.data.remote
 
+import android.util.Log
+import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.withContext
 import me.yoganata.zyn.data.model.ArtistSuggestion
@@ -13,7 +15,9 @@ import okhttp3.MediaType.Companion.toMediaType
 import okhttp3.OkHttpClient
 import okhttp3.Request
 import okhttp3.RequestBody.Companion.toRequestBody
+import org.json.JSONException
 import org.json.JSONObject
+import java.io.IOException
 import java.net.URLEncoder
 import java.util.concurrent.TimeUnit
 
@@ -65,6 +69,25 @@ data class PlaylistSongsPage(
 data class ChartFeed(
     val title: String,
     val songs: List<Song>
+)
+
+/**
+ * A full artist browse page: header facts, the top-songs shelf, and the album,
+ * single, and similar-artist carousels. Section titles are localized, so the
+ * parser classifies cards by their own metadata instead.
+ */
+data class ArtistBrowsePage(
+    val browseId: String,
+    val name: String,
+    val subtitle: String,
+    val thumbnailUrl: String,
+    val description: String,
+    val topSongs: List<Song>,
+    val albums: List<CollectionSummary>,
+    val singles: List<CollectionSummary>,
+    val similarArtists: List<CollectionSummary>,
+    val songsBrowseId: String?,
+    val songsParams: String?
 )
 
 /**
@@ -298,6 +321,54 @@ class InnerTubeClient(
             continuation = InnerTubeParser.parsePlaylistContinuationToken(responseJson)
         )
     }
+
+    /**
+     * Loads a full artist page. The page's top-songs shelf only shows five
+     * rows; when YouTube offers a "show all" browse target, its full list is
+     * fetched so Play and Shuffle start the complete top songs.
+     */
+    suspend fun fetchArtistBrowsePage(browseId: String): ArtistBrowsePage? =
+        withContext(Dispatchers.IO) {
+            val body = JSONObject().apply {
+                put("context", webRemixContext())
+                put("browseId", browseId)
+            }
+            val page = InnerTubeParser.parseArtistBrowsePage(
+                postInnerTube(HOME_BROWSE_URL, body),
+                browseId
+            ) ?: return@withContext null
+            val songsBrowseId = page.songsBrowseId ?: return@withContext page
+            val allSongs = try {
+                fetchArtistSongsPage(songsBrowseId, page.songsParams)
+            } catch (e: CancellationException) {
+                throw e
+            } catch (e: IOException) {
+                // The header and shelves are still useful when the full top
+                // songs page fails; keep the five songs from the shelf.
+                Log.w("Zyn", "Artist top songs page failed", e)
+                emptyList()
+            } catch (e: JSONException) {
+                Log.w("Zyn", "Artist top songs page did not parse", e)
+                emptyList()
+            }
+            if (allSongs.isEmpty()) {
+                page
+            } else {
+                page.copy(topSongs = allSongs)
+            }
+        }
+
+    /** Loads every top song of an artist from the shelf's "show all" target. */
+    suspend fun fetchArtistSongsPage(browseId: String, params: String?): List<Song> =
+        withContext(Dispatchers.IO) {
+            val body = JSONObject().apply {
+                put("context", webRemixContext())
+                put("browseId", browseId)
+                if (params != null) put("params", params)
+            }
+            InnerTubeParser.parseSongsFromJsonTree(postInnerTube(HOME_BROWSE_URL, body))
+                .distinctBy { it.videoId }
+        }
 
     /**
      * Searches YouTube Music for artists matching [query], returning names and

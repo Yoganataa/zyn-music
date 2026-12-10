@@ -96,12 +96,14 @@ the handoff. Do not move playback into the ViewModel or the UI.
 
 ## Data and remote
 
-- Room is version 4 with migrations `1→2`, `2→3`, and `3→4`. Song metadata is
-  duplicated across entities by design; `SongEntities.kt` owns the
+- Room is version 5 with migrations `1→2`, `2→3`, `3→4`, and `4→5`. Song
+  metadata is duplicated across entities by design; `SongEntities.kt` owns the
   `Song → entity` mappers. New entity fields need a version bump and a
   migration, never destructive fallback on an existing install. Playlist
   membership rows carry a `position` column: read them through
   `PlaylistWithSongs.orderedSongs()`, because Room does not order a `@Relation`.
+  Saved albums and followed artists live in `library_albums` and
+  `library_artists`; those rows keep the metadata the Collection grid needs.
 - `InnerTubeClient` is the remote boundary: WEB_REMIX for browse/search, VISIONOS
   for playback, LRCLIB for lyrics. `InnerTubeParser` is pure and unit-tested.
   Playback must not use ANDROID_VR; it returns `LOGIN_REQUIRED`.
@@ -135,12 +137,16 @@ the handoff. Do not move playback into the ViewModel or the UI.
 - Explore search keeps seven result kinds: songs, videos, albums, artists,
   community playlists, and featured editorial playlists, next to "Semua". Songs
   and playlists use YouTube's search filters, albums open by browse id, and
-  artists run a song search for the name. Every kind follows the continuation
-  token with no fixed cap; the "Semua" chip shows one page of each. A playlist
-  row loads its browse page, and Play or Shuffle pulls the remaining pages
-  before starting. Results are parsed by `parseCollectionsFromJsonTree`, which
-  rejects browse ids of the wrong kind so an album never lands in the artist
-  section.
+  artists open their `UC` browse page. `parseArtistBrowsePage` reads the header,
+  the top-songs shelf, the album, single, and similar-artist carousels, and the
+  description; `fetchArtistBrowsePage` follows the shelf's "show all" target so
+  Play and Shuffle get every top song. The remote detail keeps a back stack, so
+  an album opened from an artist returns to that artist. Every result kind
+  follows the continuation token with no fixed cap; the "Semua" chip shows one
+  page of each. A playlist row loads its browse page, and Play or Shuffle pulls
+  the remaining pages before starting. Results are parsed by
+  `parseCollectionsFromJsonTree`, which rejects browse ids of the wrong kind so
+  an album never lands in the artist section.
 
 ## Device budgets
 

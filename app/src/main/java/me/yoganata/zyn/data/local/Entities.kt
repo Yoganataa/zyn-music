@@ -112,6 +112,26 @@ data class OfflineSongEntity(
     val savedAt: Long = System.currentTimeMillis()
 )
 
+/** An album saved to the library. The cover and title stay offline-visible. */
+@Entity(tableName = "library_albums")
+data class LibraryAlbumEntity(
+    @PrimaryKey val browseId: String,
+    val title: String,
+    val artist: String,
+    val thumbnailUrl: String,
+    val addedAt: Long = System.currentTimeMillis()
+)
+
+/** An artist followed in the library, with the square profile image. */
+@Entity(tableName = "library_artists")
+data class LibraryArtistEntity(
+    @PrimaryKey val browseId: String,
+    val name: String,
+    val subtitle: String,
+    val thumbnailUrl: String,
+    val addedAt: Long = System.currentTimeMillis()
+)
+
 /** A playlist together with its full song list. */
 @Immutable
 data class PlaylistWithSongs(
@@ -295,4 +315,26 @@ interface OfflineDao {
 
     @Query("DELETE FROM offline_songs WHERE videoId = :videoId")
     suspend fun delete(videoId: String)
+}
+
+/** DAO for albums and artists saved to the library. */
+@Dao
+interface LibraryDao {
+    @Query("SELECT * FROM library_albums ORDER BY addedAt DESC")
+    fun observeAlbums(): Flow<List<LibraryAlbumEntity>>
+
+    @Query("SELECT * FROM library_artists ORDER BY addedAt DESC")
+    fun observeArtists(): Flow<List<LibraryArtistEntity>>
+
+    @Insert(onConflict = OnConflictStrategy.REPLACE)
+    suspend fun saveAlbum(entity: LibraryAlbumEntity)
+
+    @Query("DELETE FROM library_albums WHERE browseId = :browseId")
+    suspend fun removeAlbum(browseId: String)
+
+    @Insert(onConflict = OnConflictStrategy.REPLACE)
+    suspend fun saveArtist(entity: LibraryArtistEntity)
+
+    @Query("DELETE FROM library_artists WHERE browseId = :browseId")
+    suspend fun removeArtist(browseId: String)
 }

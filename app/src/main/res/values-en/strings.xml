@@ -203,6 +203,29 @@
     <string name="collection_resume">Resume</string>
     <string name="collection_shuffle">Shuffle</string>
     <string name="collection_no_playlists">No local playlists yet</string>
+    <string name="tab_albums">Albums</string>
+    <string name="tab_artists">Artists</string>
+    <string name="library_save_album">Save album</string>
+    <string name="library_remove_album">Remove album from library</string>
+    <string name="library_save_artist">Follow artist</string>
+    <string name="library_remove_artist">Unfollow artist</string>
+    <string name="library_empty_albums">No saved albums yet</string>
+    <string name="library_empty_artists">No followed artists yet</string>
+    <string name="artist_show_all">Show all</string>
+    <string name="artist_show_less">Show less</string>
+    <string name="artist_top_songs">Top songs</string>
+    <string name="artist_albums">Albums</string>
+    <string name="artist_singles">Singles &amp; EPs</string>
+    <string name="artist_similar">Similar artists</string>
+    <string name="artist_about">About</string>
+    <plurals name="library_album_count">
+        <item quantity="one">%1$d album</item>
+        <item quantity="other">%1$d albums</item>
+    </plurals>
+    <plurals name="library_artist_count">
+        <item quantity="one">%1$d artist</item>
+        <item quantity="other">%1$d artists</item>
+    </plurals>
 
     <!-- Full player -->
     <string name="player_playing_from">Playing from</string>

@@ -2,6 +2,7 @@ package me.yoganata.zyn
 
 import me.yoganata.zyn.data.model.CollectionSummary
 import me.yoganata.zyn.data.remote.InnerTubeParser
+import org.json.JSONArray
 import org.json.JSONObject
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertNull
@@ -507,7 +508,208 @@ class InnerTubeParserTest {
     }
 
     @Test
+    fun parseArtistBrowsePage_readsHeaderSongsAndShelves() {
+        val page = InnerTubeParser.parseArtistBrowsePage(artistBrowseFixture(), "UCartist")
+
+        requireNotNull(page)
+        assertEquals("UCartist", page.browseId)
+        assertEquals("Yovie Widianto", page.name)
+        assertEquals("13.5M monthly audience", page.subtitle)
+        assertEquals("https://example.com/artist.jpg", page.thumbnailUrl)
+        assertEquals("Pianis dan penulis lagu Indonesia.", page.description)
+        assertEquals(listOf("song1", "song2"), page.topSongs.map { it.videoId })
+        assertEquals(211L, page.topSongs[0].durationSec)
+        assertEquals("VLOLAK5uy_test", page.songsBrowseId)
+        assertEquals("ggMCCAI%3D", page.songsParams)
+        assertEquals(listOf("MPREb_album"), page.albums.map { it.browseId })
+        assertEquals(listOf("MPREb_single"), page.singles.map { it.browseId })
+        assertEquals(listOf("UCsimilar"), page.similarArtists.map { it.browseId })
+    }
+
+    @Test
+    fun parseArtistBrowsePage_withoutSectionsKeepsHeader() {
+        val sampleJson = JSONObject(
+            """
+            {
+              "header": {
+                "musicImmersiveHeaderRenderer": {
+                  "title": { "runs": [ { "text": "Tulus" } ] }
+                }
+              }
+            }
+            """
+        )
+
+        val page = InnerTubeParser.parseArtistBrowsePage(sampleJson, "UCtulus")
+        requireNotNull(page)
+        assertEquals("Tulus", page.name)
+        assertEquals(0, page.topSongs.size)
+        assertEquals(0, page.albums.size)
+        assertEquals(0, page.similarArtists.size)
+        assertNull(page.songsBrowseId)
+    }
+
+    @Test
     fun selectPreferredAudioUrl_returnsNullWhenMissing() {
         assertNull(InnerTubeParser.selectPreferredAudioUrl(JSONObject("{}")))
     }
+
+    private fun artistBrowseFixture(): JSONObject {
+        val topSongs = JSONObject().put(
+            "musicShelfRenderer",
+            JSONObject()
+                .put(
+                    "contents",
+                    JSONArray(
+                        listOf(
+                            songRow("song1", "Kasih Putih", "3:31"),
+                            songRow("song2", "Adu Rayu", "3:50")
+                        )
+                    )
+                )
+                .put(
+                    "bottomEndpoint",
+                    JSONObject().put(
+                        "browseEndpoint",
+                        JSONObject()
+                            .put("browseId", "VLOLAK5uy_test")
+                            .put("params", "ggMCCAI%3D")
+                    )
+                )
+        )
+        val description = JSONObject().put(
+            "musicDescriptionShelfRenderer",
+            JSONObject().put("description", runsNode("Pianis dan penulis lagu Indonesia."))
+        )
+        val sections = JSONArray(
+            listOf(
+                topSongs,
+                carousel(
+                    twoRow(
+                        "MPREb_album",
+                        "A Portrait Of Yovie",
+                        "2022",
+                        "MUSIC_PAGE_TYPE_ALBUM"
+                    )
+                ),
+                carousel(
+                    twoRow(
+                        "MPREb_single",
+                        "Relung Hati",
+                        "Single • 2026",
+                        "MUSIC_PAGE_TYPE_ALBUM"
+                    )
+                ),
+                carousel(
+                    twoRow(
+                        "UCsimilar",
+                        "Yovie & Nuno",
+                        "14.8M monthly audience",
+                        "MUSIC_PAGE_TYPE_ARTIST"
+                    )
+                ),
+                description
+            )
+        )
+        val tab = JSONObject().put(
+            "tabRenderer",
+            JSONObject().put(
+                "content",
+                JSONObject().put(
+                    "sectionListRenderer",
+                    JSONObject().put("contents", sections)
+                )
+            )
+        )
+        val header = JSONObject().put(
+            "musicImmersiveHeaderRenderer",
+            JSONObject()
+                .put("title", runsNode("Yovie Widianto"))
+                .put(
+                    "thumbnail",
+                    JSONObject().put(
+                        "musicThumbnailRenderer",
+                        JSONObject().put(
+                            "thumbnail",
+                            JSONObject().put(
+                                "thumbnails",
+                                JSONArray(
+                                    listOf(
+                                        JSONObject().put("url", "https://example.com/artist.jpg")
+                                    )
+                                )
+                            )
+                        )
+                    )
+                )
+                .put("monthlyListenerCount", runsNode("13.5M monthly audience"))
+        )
+        return JSONObject()
+            .put("header", header)
+            .put(
+                "contents",
+                JSONObject().put(
+                    "singleColumnBrowseResultsRenderer",
+                    JSONObject().put("tabs", JSONArray(listOf(tab)))
+                )
+            )
+    }
+
+    private fun songRow(videoId: String, title: String, duration: String): JSONObject {
+        fun column(text: JSONObject): JSONObject = JSONObject().put(
+            "musicResponsiveListItemFlexColumnRenderer",
+            JSONObject().put("text", text)
+        )
+        return JSONObject().put(
+            "musicResponsiveListItemRenderer",
+            JSONObject()
+                .put("playlistItemData", JSONObject().put("videoId", videoId))
+                .put(
+                    "flexColumns",
+                    JSONArray(
+                        listOf(
+                            column(runsNode(title)),
+                            column(runsNode("Yovie Widianto", " • ", duration))
+                        )
+                    )
+                )
+        )
+    }
+
+    private fun carousel(item: JSONObject): JSONObject = JSONObject().put(
+        "musicCarouselShelfRenderer",
+        JSONObject().put(
+            "contents",
+            JSONArray(listOf(JSONObject().put("musicTwoRowItemRenderer", item)))
+        )
+    )
+
+    private fun twoRow(
+        browseId: String,
+        title: String,
+        subtitle: String,
+        pageType: String
+    ): JSONObject = JSONObject()
+        .put("title", runsNode(title))
+        .put("subtitle", runsNode(subtitle))
+        .put(
+            "navigationEndpoint",
+            JSONObject().put(
+                "browseEndpoint",
+                JSONObject()
+                    .put("browseId", browseId)
+                    .put(
+                        "browseEndpointContextSupportedConfigs",
+                        JSONObject().put(
+                            "browseEndpointContextMusicConfig",
+                            JSONObject().put("pageType", pageType)
+                        )
+                    )
+            )
+        )
+
+    private fun runsNode(vararg parts: String): JSONObject = JSONObject().put(
+        "runs",
+        JSONArray(parts.map { JSONObject().put("text", it) })
+    )
 }

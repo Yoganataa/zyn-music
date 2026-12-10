@@ -14,6 +14,7 @@ import me.yoganata.zyn.R
 import me.yoganata.zyn.data.model.CollectionSummary
 import me.yoganata.zyn.data.model.PlaylistSummary
 import me.yoganata.zyn.data.model.Song
+import me.yoganata.zyn.data.remote.ArtistBrowsePage
 import me.yoganata.zyn.data.remote.InnerTubeClient
 
 /**
@@ -45,6 +46,7 @@ class ExploreSearch(
         val summary: PlaylistSummary,
         val kind: RemoteKind = RemoteKind.PLAYLIST,
         val songs: List<Song> = emptyList(),
+        val artistPage: ArtistBrowsePage? = null,
         val isLoading: Boolean = true,
         val isLoadingMore: Boolean = false,
         val canLoadMore: Boolean = false,
@@ -84,6 +86,14 @@ class ExploreSearch(
     private val _remotePlaylist = MutableStateFlow<RemotePlaylistState?>(null)
     val remotePlaylist: StateFlow<RemotePlaylistState?> = _remotePlaylist.asStateFlow()
 
+    /** One deeper page plus the continuation token that belongs to it. */
+    private data class RemotePageEntry(
+        val state: RemotePlaylistState,
+        val continuation: String?
+    )
+
+    private val pageBackStack = ArrayDeque<RemotePageEntry>()
+
     private val _isPreparingPlaylist = MutableStateFlow(false)
     val isPreparingPlaylist: StateFlow<Boolean> = _isPreparingPlaylist.asStateFlow()
 
@@ -112,7 +122,7 @@ class ExploreSearch(
         val gen = ++generation
         searchJob?.cancel()
         moreJob?.cancel()
-        closePlaylist()
+        closeAllPlaylist()
         _songs.value = emptyList()
         _videos.value = emptyList()
         _albums.value = emptyList()
@@ -245,11 +255,18 @@ class ExploreSearch(
     fun openAlbum(summary: PlaylistSummary) =
         openCollection(summary, RemoteKind.ALBUM)
 
-    /** Opens an artist row; its songs come from a song search for the name. */
+    /** Opens an artist row; its page brings the songs and browse shelves. */
     fun openArtist(summary: PlaylistSummary) =
         openCollection(summary, RemoteKind.ARTIST)
 
     private fun openCollection(summary: PlaylistSummary, kind: RemoteKind) {
+        val current = _remotePlaylist.value
+        if (current != null &&
+            !current.isLoading &&
+            current.summary.browseId != summary.browseId
+        ) {
+            pageBackStack.addLast(RemotePageEntry(current, playlistSongsContinuation))
+        }
         pageJob?.cancel()
         morePageJob?.cancel()
         playlistSongsContinuation = null
@@ -265,6 +282,10 @@ class ExploreSearch(
             return
         }
         pageJob = scope.launch {
+            if (kind == RemoteKind.ARTIST) {
+                loadArtistPage(summary)
+                return@launch
+            }
             val page = attempt { loadCollectionPage(summary, kind, null) }
             if (page == null) {
                 if (_remotePlaylist.value?.summary?.browseId == summary.browseId) {
@@ -279,8 +300,15 @@ class ExploreSearch(
             }
             if (_remotePlaylist.value?.summary?.browseId != summary.browseId) return@launch
             playlistSongsContinuation = page.second
+            // An album card's subtitle is its year, not the artist. The track
+            // rows carry the artist, so the header and the library save use it.
+            val resolved = if (kind == RemoteKind.ALBUM) {
+                summary.copy(author = dominantArtist(page.first) ?: summary.author)
+            } else {
+                summary
+            }
             _remotePlaylist.value = RemotePlaylistState(
-                summary = summary,
+                summary = resolved,
                 kind = kind,
                 songs = page.first,
                 isLoading = false,
@@ -290,8 +318,67 @@ class ExploreSearch(
         }
     }
 
-    /** Closes the remote collection and cancels its outstanding pages. */
+    /** The artist most tracks on an album credit; compilations still resolve. */
+    private fun dominantArtist(songs: List<Song>): String? = songs
+        .map { it.artist }
+        .filter { it.isNotBlank() && it != "Unknown Artist" }
+        .groupingBy { it }
+        .eachCount()
+        .maxByOrNull { it.value }
+        ?.key
+
+    /**
+     * Loads the artist browse page: header facts, top songs, albums, singles,
+     * similar artists, and the description. The summary header inherits the
+     * page's real name, image, and monthly-listener line.
+     */
+    private suspend fun loadArtistPage(summary: PlaylistSummary) {
+        val page = attempt { innerTube.fetchArtistBrowsePage(summary.browseId) }
+        if (page == null) {
+            if (_remotePlaylist.value?.summary?.browseId == summary.browseId) {
+                _remotePlaylist.value = RemotePlaylistState(
+                    summary = summary,
+                    kind = RemoteKind.ARTIST,
+                    isLoading = false,
+                    failed = true
+                )
+            }
+            return
+        }
+        if (_remotePlaylist.value?.summary?.browseId != summary.browseId) return
+        val resolved = summary.copy(
+            title = page.name.ifBlank { summary.title },
+            author = page.subtitle.ifBlank { summary.subtitle },
+            subtitle = page.subtitle.ifBlank { summary.subtitle },
+            thumbnailUrl = page.thumbnailUrl.ifBlank { summary.thumbnailUrl }
+        )
+        _remotePlaylist.value = RemotePlaylistState(
+            summary = resolved,
+            kind = RemoteKind.ARTIST,
+            songs = page.topSongs,
+            artistPage = page,
+            isLoading = false
+        )
+    }
+
+    /** Goes back one remote page, or closes the detail when the stack is empty. */
     fun closePlaylist() {
+        pageJob?.cancel()
+        morePageJob?.cancel()
+        _isPreparingPlaylist.value = false
+        val previous = pageBackStack.removeLastOrNull()
+        if (previous != null) {
+            _remotePlaylist.value = previous.state
+            playlistSongsContinuation = previous.continuation
+        } else {
+            _remotePlaylist.value = null
+            playlistSongsContinuation = null
+        }
+    }
+
+    /** Closes the whole remote detail stack, as a tab switch or new search should. */
+    fun closeAllPlaylist() {
+        pageBackStack.clear()
         pageJob?.cancel()
         morePageJob?.cancel()
         playlistSongsContinuation = null
@@ -302,7 +389,7 @@ class ExploreSearch(
     /** Appends one more page to the open remote collection. */
     fun loadMorePlaylist() {
         val state = _remotePlaylist.value ?: return
-        if (state.kind == RemoteKind.ALBUM) return
+        if (state.kind == RemoteKind.ALBUM || state.kind == RemoteKind.ARTIST) return
         val token = playlistSongsContinuation ?: return
         if (state.isLoading || state.isLoadingMore) return
         if (!hasNetwork()) {
@@ -365,11 +452,9 @@ class ExploreSearch(
             } to null
         }
         RemoteKind.ARTIST -> {
-            val page = innerTube.searchSongPage(summary.title, token)
-            val matching = page.songs.filter { song ->
-                song.artist.contains(summary.title, ignoreCase = true)
-            }
-            (if (matching.isNotEmpty()) matching else page.songs) to page.continuation
+            // Artist pages load through fetchArtistBrowsePage; this branch only
+            // backs a direct retry that has no page state.
+            emptyList<Song>() to null
         }
     }
 
@@ -427,7 +512,7 @@ class ExploreSearch(
         _canLoadMore.value = false
         _isLoading.value = false
         _isLoadingMore.value = false
-        closePlaylist()
+        closeAllPlaylist()
     }
 
     /** One page of each section YouTube Music shows on its All tab. */

@@ -19,9 +19,11 @@ import androidx.sqlite.db.SupportSQLiteDatabase
         HiddenRecommendationEntity::class,
         PlaylistEntity::class,
         PlaylistSongEntity::class,
-        OfflineSongEntity::class
+        OfflineSongEntity::class,
+        LibraryAlbumEntity::class,
+        LibraryArtistEntity::class
     ],
-    version = 4,
+    version = 5,
     exportSchema = false
 )
 abstract class AppDatabase : RoomDatabase() {
@@ -31,6 +33,7 @@ abstract class AppDatabase : RoomDatabase() {
     abstract fun hiddenRecommendationDao(): HiddenRecommendationDao
     abstract fun playlistDao(): PlaylistDao
     abstract fun offlineDao(): OfflineDao
+    abstract fun libraryDao(): LibraryDao
 
     companion object {
         @Volatile
@@ -136,6 +139,39 @@ abstract class AppDatabase : RoomDatabase() {
             }
         }
 
+        /**
+         * Migration 4 → 5: adds the library tables for saved albums and
+         * followed artists, so the Collection tab can list them offline.
+         */
+        val MIGRATION_4_5 = object : Migration(4, 5) {
+            override fun migrate(db: SupportSQLiteDatabase) {
+                db.execSQL(
+                    """
+                    CREATE TABLE IF NOT EXISTS `library_albums` (
+                        `browseId` TEXT NOT NULL,
+                        `title` TEXT NOT NULL,
+                        `artist` TEXT NOT NULL,
+                        `thumbnailUrl` TEXT NOT NULL,
+                        `addedAt` INTEGER NOT NULL,
+                        PRIMARY KEY(`browseId`)
+                    )
+                    """.trimIndent()
+                )
+                db.execSQL(
+                    """
+                    CREATE TABLE IF NOT EXISTS `library_artists` (
+                        `browseId` TEXT NOT NULL,
+                        `name` TEXT NOT NULL,
+                        `subtitle` TEXT NOT NULL,
+                        `thumbnailUrl` TEXT NOT NULL,
+                        `addedAt` INTEGER NOT NULL,
+                        PRIMARY KEY(`browseId`)
+                    )
+                    """.trimIndent()
+                )
+            }
+        }
+
         /** Returns the [AppDatabase] singleton in a thread-safe way. */
         fun getInstance(context: Context): AppDatabase {
             return INSTANCE ?: synchronized(this) {
@@ -144,7 +180,7 @@ abstract class AppDatabase : RoomDatabase() {
                     AppDatabase::class.java,
                     "zyn_local.db"
                 )
-                    .addMigrations(MIGRATION_1_2, MIGRATION_2_3, MIGRATION_3_4)
+                    .addMigrations(MIGRATION_1_2, MIGRATION_2_3, MIGRATION_3_4, MIGRATION_4_5)
                     .build()
                     .also { INSTANCE = it }
             }

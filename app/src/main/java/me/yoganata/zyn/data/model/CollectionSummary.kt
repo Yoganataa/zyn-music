@@ -13,3 +13,15 @@ data class CollectionSummary(
 ) {
     enum class Kind { ALBUM, ARTIST }
 }
+
+/**
+ * The same card in the shape the remote detail page opens. Albums and artists
+ * keep their own kind on the detail state; this only carries the header data.
+ */
+fun CollectionSummary.asPlaylistSummary(): PlaylistSummary = PlaylistSummary(
+    browseId = browseId,
+    title = title,
+    author = subtitle,
+    subtitle = subtitle,
+    thumbnailUrl = thumbnailUrl
+)

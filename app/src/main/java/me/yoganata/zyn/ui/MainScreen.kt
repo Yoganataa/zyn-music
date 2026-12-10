@@ -170,6 +170,10 @@ fun MainScreen(viewModel: MainViewModel) {
     val playlists by viewModel.playlists.collectAsState()
     val offlineSongs by viewModel.offlineSongs.collectAsState()
     val offlineIds by viewModel.offlineIds.collectAsState()
+    val libraryAlbums by viewModel.libraryCollection.albums.collectAsState()
+    val libraryArtists by viewModel.libraryCollection.artists.collectAsState()
+    val savedAlbumIds by viewModel.libraryCollection.albumIds.collectAsState()
+    val savedArtistIds by viewModel.libraryCollection.artistIds.collectAsState()
     val downloadProgress by viewModel.downloadProgress.collectAsState()
     val playerState by viewModel.playerState.collectAsState()
     val statusMessage by viewModel.statusMessage.collectAsState()
@@ -368,6 +372,8 @@ fun MainScreen(viewModel: MainViewModel) {
                                     searchFilter = exploreFilter,
                                     remotePlaylist = remotePlaylist,
                                     isPreparingPlaylist = isPreparingPlaylist,
+                                    savedAlbumIds = savedAlbumIds,
+                                    savedArtistIds = savedArtistIds,
                                     chartTitle = chartTitle,
                                     chartSongs = chartSongs,
                                     isLoadingChart = isLoadingChart,
@@ -394,6 +400,8 @@ fun MainScreen(viewModel: MainViewModel) {
                                     onCloseRemotePlaylist = viewModel::closeRemotePlaylist,
                                     onLoadMoreRemotePlaylist = viewModel::loadMoreRemotePlaylist,
                                     onPlayRemotePlaylist = viewModel::playRemotePlaylist,
+                                    onToggleSavedAlbum = viewModel.libraryCollection::toggleAlbum,
+                                    onToggleSavedArtist = viewModel.libraryCollection::toggleArtist,
                                     onClearRecentSearches = viewModel::clearRecentSearches,
                                     onRemoveRecentSearch = viewModel::removeRecentSearch,
                                     onSelectGenre = viewModel::selectExploreGenre,
@@ -411,6 +419,12 @@ fun MainScreen(viewModel: MainViewModel) {
                                     history = history,
                                     playlists = playlists,
                                     offlineSongs = offlineSongs,
+                                    albums = libraryAlbums,
+                                    artists = libraryArtists,
+                                    remotePlaylist = remotePlaylist,
+                                    isPreparingPlaylist = isPreparingPlaylist,
+                                    savedAlbumIds = savedAlbumIds,
+                                    savedArtistIds = savedArtistIds,
                                     currentSongId = playerState.currentSong?.videoId,
                                     activeSourceKey = playerState.sourceKey,
                                     isPlaying = playerState.isPlaying,
@@ -436,6 +450,13 @@ fun MainScreen(viewModel: MainViewModel) {
                                     onNewPlaylist = { showNewPlaylistDialog = true },
                                     onOpenSettings = { showSettings = true },
                                     onAddToPlaylist = { songForPlaylistDialog = it },
+                                    onOpenRemoteAlbum = viewModel::openRemoteAlbum,
+                                    onOpenRemoteArtist = viewModel::openRemoteArtist,
+                                    onCloseRemotePlaylist = viewModel::closeRemotePlaylist,
+                                    onLoadMoreRemotePlaylist = viewModel::loadMoreRemotePlaylist,
+                                    onPlayRemotePlaylist = viewModel::playRemotePlaylist,
+                                    onToggleSavedAlbum = viewModel.libraryCollection::toggleAlbum,
+                                    onToggleSavedArtist = viewModel.libraryCollection::toggleArtist,
                                     updateVersion = availableUpdate?.versionName,
                                     updateState = updateState,
                                     onOpenUpdate = viewModel::showUpdateSheet
@@ -458,7 +479,7 @@ fun MainScreen(viewModel: MainViewModel) {
                         shadowDp = viewModel.deviceProfile.navShadowDp,
                         onSelectTab = { tab ->
                             collectionFromHome = false
-                            if (tab != TAB_EXPLORE) viewModel.closeRemotePlaylist()
+                            if (tab != selectedTab) viewModel.closeRemotePlaylistStack()
                             selectedTab = tab
                         },
                         motion = motion,

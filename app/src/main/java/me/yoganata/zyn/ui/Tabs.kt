@@ -9,3 +9,5 @@ internal const val SECTION_PLAYLISTS = 1
 internal const val SECTION_FAVORITES = 2
 internal const val SECTION_OFFLINE = 3
 internal const val SECTION_HISTORY = 4
+internal const val SECTION_ALBUMS = 5
+internal const val SECTION_ARTISTS = 6

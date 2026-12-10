@@ -9,6 +9,12 @@ and versions follow [Semantic Versioning](https://semver.org/).
 
 ### Added
 
+- Collection has Album and Artist sections. The bookmark on an album or artist
+  page saves it on the device, and each saved row reopens its YouTube Music
+  page.
+- An artist result opens the full artist page: every top song, albums, singles,
+  similar artists, monthly listeners, and the About text. Opening an album or a
+  related artist from that page keeps the artist page on a small back stack.
 - Local playlists open with Search, Rename, Sort, Share, Edit order, and Delete
   actions. Rows swipe left or use the row menu to remove with Undo, edit order
   drags a handle and saves the new order, and sort rewrites the saved order.
@@ -41,8 +47,11 @@ and versions follow [Semantic Versioning](https://semver.org/).
 
 - The sleep timer adds −1 and +1-minute steps while running and a custom minute
   field, next to the existing presets and end-of-song mode.
-- Room is version 4: playlist songs carry a saved position, so the order
-  survives sorting, dragging, and adding songs.
+- Room is version 5: playlist songs carry a saved position, so the order
+  survives sorting, dragging, and adding songs, and the new album and artist
+  tables keep the library on the device.
+- Artist results no longer fall back to a song search for the name; the
+  artist's browse page supplies the top songs and every shelf.
 - Tapping a song starts its list from that song and replaces the queue; tapping
   the song that is already playing toggles play/pause. Add to queue and Play
   next remain the actions that keep the current queue.

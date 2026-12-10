@@ -430,6 +430,134 @@ object InnerTubeParser {
     }
 
     /**
+     * Reads a full artist browse page: header facts, the top-songs shelf, the
+     * album, single, and similar-artist carousels, and the description shelf.
+     *
+     * Section titles arrive localized, so albums and singles are classified by
+     * each card's own subtitle ("2026" vs "Single • 2026") and similar artists
+     * by the `MUSIC_PAGE_TYPE_ARTIST` browse target. The songs shelf is the
+     * only `musicShelfRenderer` on the page.
+     */
+    fun parseArtistBrowsePage(node: Any?, browseId: String): ArtistBrowsePage? {
+        if (node !is JSONObject) return null
+        val header = node.optJSONObject("header")
+        val immersive = header?.optJSONObject("musicImmersiveHeaderRenderer")
+        val visual = header?.optJSONObject("musicVisualHeaderRenderer")
+        val name = extractTextNode(immersive?.optJSONObject("title"))
+            ?: extractTextNode(visual?.optJSONObject("title"))
+            ?: return null
+        val headerThumb = immersive?.optJSONObject("thumbnail")
+        val thumbnails = headerThumb
+            ?.optJSONObject("musicThumbnailRenderer")
+            ?.optJSONObject("thumbnail")
+            ?.optJSONArray("thumbnails")
+            ?: visual?.optJSONObject("foregroundThumbnail")
+                ?.optJSONObject("musicThumbnailRenderer")
+                ?.optJSONObject("thumbnail")
+                ?.optJSONArray("thumbnails")
+            ?: visual?.optJSONObject("thumbnail")
+                ?.optJSONObject("musicThumbnailRenderer")
+                ?.optJSONObject("thumbnail")
+                ?.optJSONArray("thumbnails")
+        val monthlyListeners = extractTextNode(immersive?.optJSONObject("monthlyListenerCount"))
+            ?.trim()
+            .orEmpty()
+
+        var description = extractTextNode(visual?.optJSONObject("description"))?.trim().orEmpty()
+        var songsBrowseId: String? = null
+        var songsParams: String? = null
+        val topSongs = mutableListOf<Song>()
+        val albums = mutableListOf<CollectionSummary>()
+        val singles = mutableListOf<CollectionSummary>()
+        val similar = mutableListOf<CollectionSummary>()
+
+        val contents = node.optJSONObject("contents")
+            ?.optJSONObject("singleColumnBrowseResultsRenderer")
+            ?.optJSONArray("tabs")
+            ?.optJSONObject(0)
+            ?.optJSONObject("tabRenderer")
+            ?.optJSONObject("content")
+            ?.optJSONObject("sectionListRenderer")
+            ?.optJSONArray("contents")
+            ?: return ArtistBrowsePage(
+                browseId = browseId,
+                name = name,
+                subtitle = monthlyListeners,
+                thumbnailUrl = pickThumbnailUrl(thumbnails),
+                description = description,
+                topSongs = emptyList(),
+                albums = emptyList(),
+                singles = emptyList(),
+                similarArtists = emptyList(),
+                songsBrowseId = null,
+                songsParams = null
+            )
+
+        for (i in 0 until contents.length()) {
+            val section = contents.optJSONObject(i) ?: continue
+            val shelf = section.optJSONObject("musicShelfRenderer")
+            if (shelf != null) {
+                topSongs += parseSongsFromJsonTree(shelf.optJSONArray("contents"))
+                    .distinctBy { it.videoId }
+                val endpoint = shelf.optJSONObject("bottomEndpoint")
+                    ?.optJSONObject("browseEndpoint")
+                if (endpoint != null) {
+                    songsBrowseId = endpoint.optString("browseId").takeIf { it.isNotBlank() }
+                    songsParams = endpoint.optString("params").takeIf { it.isNotBlank() }
+                }
+                continue
+            }
+            val descriptionShelf = section.optJSONObject("musicDescriptionShelfRenderer")
+            if (descriptionShelf != null && description.isBlank()) {
+                description = extractTextNode(descriptionShelf.optJSONObject("description"))
+                    ?.trim()
+                    .orEmpty()
+                continue
+            }
+            val carousel = section.optJSONObject("musicCarouselShelfRenderer") ?: continue
+            val items = carousel.optJSONArray("contents") ?: continue
+            val first = items.optJSONObject(0) ?: continue
+            when {
+                first.has("musicTwoRowItemRenderer") -> {
+                    val row = first.getJSONObject("musicTwoRowItemRenderer")
+                    val pageType = row.optJSONObject("navigationEndpoint")
+                        ?.optJSONObject("browseEndpoint")
+                        ?.optJSONObject("browseEndpointContextSupportedConfigs")
+                        ?.optJSONObject("browseEndpointContextMusicConfig")
+                        ?.optString("pageType")
+                        .orEmpty()
+                    when {
+                        pageType == "MUSIC_PAGE_TYPE_ARTIST" ->
+                            similar += parseCollectionsFromJsonTree(items, CollectionSummary.Kind.ARTIST)
+                        pageType == "MUSIC_PAGE_TYPE_ALBUM" -> {
+                            val subtitle = extractTextNode(row.optJSONObject("subtitle")).orEmpty()
+                            val single = subtitle.startsWith("Single", ignoreCase = true) ||
+                                subtitle.startsWith("EP", ignoreCase = true) ||
+                                subtitle.startsWith("Singel", ignoreCase = true)
+                            val target = if (single) singles else albums
+                            target += parseCollectionsFromJsonTree(items, CollectionSummary.Kind.ALBUM)
+                        }
+                    }
+                }
+            }
+        }
+
+        return ArtistBrowsePage(
+            browseId = browseId,
+            name = name,
+            subtitle = monthlyListeners,
+            thumbnailUrl = pickThumbnailUrl(thumbnails),
+            description = description,
+            topSongs = topSongs.distinctBy { it.videoId },
+            albums = albums.distinctBy { it.browseId },
+            singles = singles.distinctBy { it.browseId },
+            similarArtists = similar.distinctBy { it.browseId },
+            songsBrowseId = songsBrowseId,
+            songsParams = songsParams
+        )
+    }
+
+    /**
      * Reads the mood/genre buttons from `FEmusic_moods_and_genres`. Each button
      * carries the browse id and params needed to load its song feed.
      */

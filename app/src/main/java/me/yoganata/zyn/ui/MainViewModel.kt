@@ -140,6 +140,7 @@ class MainViewModel(application: Application) : AndroidViewModel(application) {
         scope = viewModelScope,
         onStatus = { _statusMessage.value = it }
     )
+    val libraryCollection = LibraryCollection(app.database.libraryDao(), viewModelScope)
 
     private val _isLoading = MutableStateFlow(false)
     val isLoading: StateFlow<Boolean> = _isLoading.asStateFlow()
@@ -1029,6 +1030,9 @@ class MainViewModel(application: Application) : AndroidViewModel(application) {
     fun openRemoteArtist(summary: PlaylistSummary) = exploreSearch.openArtist(summary)
 
     fun closeRemotePlaylist() = exploreSearch.closePlaylist()
+
+    /** Closes the whole remote detail stack, for tab switches. */
+    fun closeRemotePlaylistStack() = exploreSearch.closeAllPlaylist()
 
     fun loadMoreRemotePlaylist() = exploreSearch.loadMorePlaylist()
 

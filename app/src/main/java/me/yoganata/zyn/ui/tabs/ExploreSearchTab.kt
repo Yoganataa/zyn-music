@@ -27,6 +27,8 @@ import androidx.compose.foundation.text.KeyboardOptions
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.filled.ArrowBack
 import androidx.compose.material.icons.automirrored.filled.KeyboardArrowRight
+import androidx.compose.material.icons.filled.Bookmark
+import androidx.compose.material.icons.filled.BookmarkBorder
 import androidx.compose.material.icons.filled.Close
 import androidx.compose.material.icons.filled.Share
 import androidx.compose.material.icons.outlined.Search
@@ -100,6 +102,8 @@ internal fun ExploreSearchTab(
     canLoadMore: Boolean,
     remotePlaylist: ExploreSearch.RemotePlaylistState?,
     isPreparingPlaylist: Boolean,
+    savedAlbumIds: Set<String>,
+    savedArtistIds: Set<String>,
     currentSongId: String?,
     activeSourceKey: String?,
     isPlaying: Boolean,
@@ -119,6 +123,8 @@ internal fun ExploreSearchTab(
     onClosePlaylist: () -> Unit,
     onLoadMorePlaylist: () -> Unit,
     onPlayPlaylist: (Boolean) -> Unit,
+    onToggleSavedAlbum: (PlaylistSummary) -> Unit,
+    onToggleSavedArtist: (PlaylistSummary) -> Unit,
     onOpenSettings: () -> Unit,
     onAddToPlaylist: (Song) -> Unit
 ) {
@@ -128,6 +134,8 @@ internal fun ExploreSearchTab(
             viewModel = viewModel,
             remote = remote,
             isPreparingPlaylist = isPreparingPlaylist,
+            savedAlbumIds = savedAlbumIds,
+            savedArtistIds = savedArtistIds,
             currentSongId = currentSongId,
             activeSourceKey = activeSourceKey,
             isPlaying = isPlaying,
@@ -140,6 +148,8 @@ internal fun ExploreSearchTab(
             onClosePlaylist = onClosePlaylist,
             onLoadMorePlaylist = onLoadMorePlaylist,
             onPlayPlaylist = onPlayPlaylist,
+            onToggleSavedAlbum = onToggleSavedAlbum,
+            onToggleSavedArtist = onToggleSavedArtist,
             onAddToPlaylist = onAddToPlaylist
         )
         return
@@ -740,10 +750,12 @@ private fun PlaylistResultRow(playlist: PlaylistSummary, onClick: () -> Unit) {
 
 /** One overlay for the open playlist, album, or artist page. */
 @Composable
-private fun ExploreRemoteDetail(
+internal fun ExploreRemoteDetail(
     viewModel: MainViewModel,
     remote: ExploreSearch.RemotePlaylistState,
     isPreparingPlaylist: Boolean,
+    savedAlbumIds: Set<String>,
+    savedArtistIds: Set<String>,
     currentSongId: String?,
     activeSourceKey: String?,
     isPlaying: Boolean,
@@ -756,12 +768,37 @@ private fun ExploreRemoteDetail(
     onClosePlaylist: () -> Unit,
     onLoadMorePlaylist: () -> Unit,
     onPlayPlaylist: (Boolean) -> Unit,
+    onToggleSavedAlbum: (PlaylistSummary) -> Unit,
+    onToggleSavedArtist: (PlaylistSummary) -> Unit,
     onAddToPlaylist: (Song) -> Unit
 ) {
+    if (remote.kind == ExploreSearch.RemoteKind.ARTIST) {
+        ArtistRemoteDetail(
+            viewModel = viewModel,
+            state = remote,
+            isPreparing = isPreparingPlaylist,
+            isSaved = remote.summary.browseId in savedArtistIds,
+            currentSongId = currentSongId,
+            activeSourceKey = activeSourceKey,
+            isPlaying = isPlaying,
+            favoriteIds = favoriteIds,
+            offlineIds = offlineIds,
+            downloadProgress = downloadProgress,
+            onBack = onClosePlaylist,
+            onRetry = { onOpenArtist(remote.summary) },
+            onPlay = onPlayPlaylist,
+            onOpenAlbum = onOpenAlbum,
+            onOpenArtist = onOpenArtist,
+            onToggleSaved = { onToggleSavedArtist(remote.summary) },
+            onAddToPlaylist = onAddToPlaylist
+        )
+        return
+    }
     RemotePlaylistDetail(
         viewModel = viewModel,
         state = remote,
         isPreparing = isPreparingPlaylist,
+        saved = remote.summary.browseId in savedAlbumIds,
         currentSongId = currentSongId,
         activeSourceKey = activeSourceKey,
         isPlaying = isPlaying,
@@ -778,6 +815,11 @@ private fun ExploreRemoteDetail(
         },
         onLoadMore = onLoadMorePlaylist,
         onPlay = onPlayPlaylist,
+        onToggleSaved = if (remote.kind == ExploreSearch.RemoteKind.ALBUM) {
+            { onToggleSavedAlbum(remote.summary) }
+        } else {
+            null
+        },
         onAddToPlaylist = onAddToPlaylist
     )
 }
@@ -788,9 +830,11 @@ private fun RemoteCollectionHeader(
     state: ExploreSearch.RemotePlaylistState,
     coverUrl: String,
     searchOpen: Boolean,
+    saved: Boolean,
     onBack: () -> Unit,
     onToggleSearch: () -> Unit,
-    onShare: () -> Unit
+    onShare: () -> Unit,
+    onToggleSaved: (() -> Unit)?
 ) {
     val totalSeconds = remember(state.songs) { state.songs.sumOf { it.durationSec } }
     Row(
@@ -830,6 +874,21 @@ private fun RemoteCollectionHeader(
                 tint = MaterialTheme.colorScheme.onSurfaceVariant
             )
         }
+        if (onToggleSaved != null) {
+            IconButton(onClick = onToggleSaved, modifier = Modifier.size(48.dp)) {
+                Icon(
+                    imageVector = if (saved) Icons.Default.Bookmark else Icons.Default.BookmarkBorder,
+                    contentDescription = stringResource(
+                        if (saved) R.string.library_remove_album else R.string.library_save_album
+                    ),
+                    tint = if (saved) {
+                        MaterialTheme.colorScheme.primary
+                    } else {
+                        MaterialTheme.colorScheme.onSurfaceVariant
+                    }
+                )
+            }
+        }
     }
     Row(
         modifier = Modifier
@@ -867,6 +926,7 @@ private fun RemotePlaylistDetail(
     viewModel: MainViewModel,
     state: ExploreSearch.RemotePlaylistState,
     isPreparing: Boolean,
+    saved: Boolean,
     currentSongId: String?,
     activeSourceKey: String?,
     isPlaying: Boolean,
@@ -877,6 +937,7 @@ private fun RemotePlaylistDetail(
     onRetry: () -> Unit,
     onLoadMore: () -> Unit,
     onPlay: (Boolean) -> Unit,
+    onToggleSaved: (() -> Unit)?,
     onAddToPlaylist: (Song) -> Unit
 ) {
     val songs = state.songs
@@ -896,12 +957,14 @@ private fun RemotePlaylistDetail(
             state = state,
             coverUrl = coverUrl,
             searchOpen = searchOpen,
+            saved = saved,
             onBack = onBack,
             onToggleSearch = {
                 searchOpen = !searchOpen
                 if (!searchOpen) query = ""
             },
-            onShare = { shareRemoteCollection(context, state.summary, state.kind) }
+            onShare = { shareRemoteCollection(context, state.summary, state.kind) },
+            onToggleSaved = onToggleSaved
         )
         if (searchOpen) {
             InlineSearchField(
@@ -1075,7 +1138,7 @@ private fun RemotePlaylistSongs(
 }
 
 /** Shares the open remote collection with its closest YouTube Music link. */
-private fun shareRemoteCollection(
+internal fun shareRemoteCollection(
     context: android.content.Context,
     summary: PlaylistSummary,
     kind: ExploreSearch.RemoteKind
@@ -1083,9 +1146,10 @@ private fun shareRemoteCollection(
     val link = when (kind) {
         ExploreSearch.RemoteKind.PLAYLIST ->
             "https://music.youtube.com/playlist?list=${summary.browseId.removePrefix("VL")}"
-        ExploreSearch.RemoteKind.ALBUM,
-        ExploreSearch.RemoteKind.ARTIST ->
+        ExploreSearch.RemoteKind.ALBUM ->
             "https://music.youtube.com/search?q=${android.net.Uri.encode(summary.title)}"
+        ExploreSearch.RemoteKind.ARTIST ->
+            "https://music.youtube.com/channel/${summary.browseId}"
     }
     val send = android.content.Intent(android.content.Intent.ACTION_SEND).apply {
         type = "text/plain"

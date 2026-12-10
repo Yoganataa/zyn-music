@@ -202,6 +202,29 @@
     <string name="collection_resume">Lanjutkan</string>
     <string name="collection_shuffle">Acak</string>
     <string name="collection_no_playlists">Belum ada playlist lokal</string>
+    <string name="tab_albums">Album</string>
+    <string name="tab_artists">Artis</string>
+    <string name="library_save_album">Simpan album</string>
+    <string name="library_remove_album">Hapus album dari koleksi</string>
+    <string name="library_save_artist">Ikuti artis</string>
+    <string name="library_remove_artist">Berhenti mengikuti artis</string>
+    <string name="library_empty_albums">Belum ada album tersimpan</string>
+    <string name="library_empty_artists">Belum ada artis diikuti</string>
+    <string name="artist_show_all">Lihat semua</string>
+    <string name="artist_show_less">Ringkas</string>
+    <string name="artist_top_songs">Lagu teratas</string>
+    <string name="artist_albums">Album</string>
+    <string name="artist_singles">Single &amp; EP</string>
+    <string name="artist_similar">Artis serupa</string>
+    <string name="artist_about">Tentang</string>
+    <plurals name="library_album_count">
+        <item quantity="one">%1$d album</item>
+        <item quantity="other">%1$d album</item>
+    </plurals>
+    <plurals name="library_artist_count">
+        <item quantity="one">%1$d artis</item>
+        <item quantity="other">%1$d artis</item>
+    </plurals>
 
     <!-- Full player -->
     <string name="player_playing_from">Diputar dari</string>
