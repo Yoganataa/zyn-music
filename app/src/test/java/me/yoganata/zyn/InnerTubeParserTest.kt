@@ -1,5 +1,6 @@
 package me.yoganata.zyn
 
+import me.yoganata.zyn.data.model.CollectionSummary
 import me.yoganata.zyn.data.remote.InnerTubeParser
 import org.json.JSONObject
 import org.junit.Assert.assertEquals
@@ -422,6 +423,87 @@ class InnerTubeParserTest {
             "https://audio.example/opus64",
             InnerTubeParser.selectPreferredAudioUrl(playerJson, targetBitrateBps = 64_000)
         )
+    }
+
+    @Test
+    fun parseCollectionsFromJsonTree_readsAlbumCarouselCards() {
+        val sampleJson = JSONObject(
+            """
+            {
+              "musicCarouselShelfRenderer": {
+                "contents": [
+                  {
+                    "musicTwoRowItemRenderer": {
+                      "title": { "runs": [ { "text": "Manusia" } ] },
+                      "subtitle": { "runs": [ { "text": "Album · Tulus" } ] },
+                      "thumbnail": {
+                        "musicThumbnailRenderer": {
+                          "thumbnail": {
+                            "thumbnails": [
+                              { "url": "https://example.com/p=w120-h120" },
+                              { "url": "https://example.com/p=w226-h226" }
+                            ]
+                          }
+                        }
+                      },
+                      "navigationEndpoint": {
+                        "browseEndpoint": { "browseId": "MPREb_manusia" }
+                      }
+                    }
+                  }
+                ]
+              }
+            }
+            """
+        )
+
+        val albums = InnerTubeParser.parseCollectionsFromJsonTree(
+            sampleJson,
+            CollectionSummary.Kind.ALBUM
+        )
+        assertEquals(1, albums.size)
+        assertEquals("MPREb_manusia", albums[0].browseId)
+        assertEquals("Manusia", albums[0].title)
+        assertEquals("Album · Tulus", albums[0].subtitle)
+        assertEquals("https://example.com/p=w120-h120", albums[0].thumbnailUrl)
+    }
+
+    @Test
+    fun parseCollectionsFromJsonTree_readsArtistRowsAndSkipsOtherKinds() {
+        fun row(browseId: String, title: String): String =
+            """
+            {
+              "musicResponsiveListItemRenderer": {
+                "flexColumns": [
+                  {
+                    "musicResponsiveListItemFlexColumnRenderer": {
+                      "text": { "runs": [ { "text": "$title" } ] }
+                    }
+                  },
+                  {
+                    "musicResponsiveListItemFlexColumnRenderer": {
+                      "text": { "runs": [ { "text": "Artis" } ] }
+                    }
+                  }
+                ],
+                "navigationEndpoint": {
+                  "browseEndpoint": { "browseId": "$browseId" }
+                }
+              }
+            }
+            """
+
+        val sampleJson = JSONObject(
+            """{ "contents": [ ${row("UCtulus", "Tulus")}, ${row("MPREb_manusia", "Manusia")} ] }"""
+        )
+
+        val artists = InnerTubeParser.parseCollectionsFromJsonTree(
+            sampleJson,
+            CollectionSummary.Kind.ARTIST
+        )
+        assertEquals(1, artists.size)
+        assertEquals("UCtulus", artists[0].browseId)
+        assertEquals("Tulus", artists[0].title)
     }
 
     @Test

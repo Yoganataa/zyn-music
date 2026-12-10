@@ -1,10 +1,10 @@
 package me.yoganata.zyn.ui.tabs
 
 import androidx.compose.foundation.clickable
+import androidx.compose.foundation.horizontalScroll
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
-import androidx.compose.foundation.layout.FlowRow
 import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
@@ -20,6 +20,7 @@ import androidx.compose.foundation.lazy.LazyRow
 import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.lazy.layout.LazyLayoutCacheWindow
 import androidx.compose.foundation.lazy.rememberLazyListState
+import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.text.KeyboardActions
 import androidx.compose.foundation.text.KeyboardOptions
@@ -50,6 +51,7 @@ import androidx.compose.ui.text.input.ImeAction
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import me.yoganata.zyn.R
+import me.yoganata.zyn.data.model.CollectionSummary
 import me.yoganata.zyn.data.model.PlaylistSummary
 import me.yoganata.zyn.data.model.Song
 import me.yoganata.zyn.player.QueueSourceKey
@@ -80,7 +82,11 @@ internal fun ExploreSearchTab(
     query: String,
     submittedQuery: String,
     songs: List<Song>,
+    videos: List<Song>,
+    albums: List<CollectionSummary>,
+    artists: List<CollectionSummary>,
     playlists: List<PlaylistSummary>,
+    featuredPlaylists: List<PlaylistSummary>,
     filter: ExploreSearch.Filter,
     isLoading: Boolean,
     isLoadingMore: Boolean,
@@ -101,6 +107,8 @@ internal fun ExploreSearchTab(
     onFilterChange: (ExploreSearch.Filter) -> Unit,
     onLoadMore: () -> Unit,
     onOpenPlaylist: (PlaylistSummary) -> Unit,
+    onOpenAlbum: (PlaylistSummary) -> Unit,
+    onOpenArtist: (PlaylistSummary) -> Unit,
     onClosePlaylist: () -> Unit,
     onLoadMorePlaylist: () -> Unit,
     onPlayPlaylist: (Boolean) -> Unit,
@@ -109,20 +117,22 @@ internal fun ExploreSearchTab(
 ) {
     val remote = remotePlaylist
     if (remote != null) {
-        RemotePlaylistDetail(
+        ExploreRemoteDetail(
             viewModel = viewModel,
-            state = remote,
-            isPreparing = isPreparingPlaylist,
+            remote = remote,
+            isPreparingPlaylist = isPreparingPlaylist,
             currentSongId = currentSongId,
             activeSourceKey = activeSourceKey,
             isPlaying = isPlaying,
             favoriteIds = favoriteIds,
             offlineIds = offlineIds,
             downloadProgress = downloadProgress,
-            onBack = onClosePlaylist,
-            onRetry = { onOpenPlaylist(remote.summary) },
-            onLoadMore = onLoadMorePlaylist,
-            onPlay = onPlayPlaylist,
+            onOpenPlaylist = onOpenPlaylist,
+            onOpenAlbum = onOpenAlbum,
+            onOpenArtist = onOpenArtist,
+            onClosePlaylist = onClosePlaylist,
+            onLoadMorePlaylist = onLoadMorePlaylist,
+            onPlayPlaylist = onPlayPlaylist,
             onAddToPlaylist = onAddToPlaylist
         )
         return
@@ -131,11 +141,6 @@ internal fun ExploreSearchTab(
     val listState = rememberLazyListState()
     val bottomPadding = LocalBottomContentPadding.current
     val sourceLabel = stringResource(R.string.explore_results_title, submittedQuery)
-    val empty = when (filter) {
-        ExploreSearch.Filter.ALL -> songs.isEmpty() && playlists.isEmpty()
-        ExploreSearch.Filter.SONGS -> songs.isEmpty()
-        ExploreSearch.Filter.PLAYLISTS -> playlists.isEmpty()
-    }
 
     LazyColumn(
         state = listState,
@@ -154,33 +159,89 @@ internal fun ExploreSearchTab(
             onOpenUpdate = onOpenUpdate,
             onOpenSettings = onOpenSettings
         )
-        if (isLoading) {
-            item(key = "explore_loading") {
-                LinearProgressIndicator(
-                    modifier = Modifier
-                        .fillMaxWidth()
-                        .height(2.dp),
-                    color = MaterialTheme.colorScheme.primary,
-                    trackColor = Color.Transparent
-                )
-            }
-        }
-        if (empty && !isLoading) {
-            item(key = "explore_empty") {
-                InlineEmptyState(stringResource(R.string.empty_search_no_result))
-            }
-        }
-        explorePlaylistResults(
-            playlists = playlists,
-            filter = filter,
-            isLoadingMore = isLoadingMore,
-            canLoadMore = canLoadMore,
-            onLoadMore = onLoadMore,
-            onOpenPlaylist = onOpenPlaylist
-        )
-        exploreSongResults(
+        exploreResults(
             viewModel = viewModel,
             songs = songs,
+            videos = videos,
+            albums = albums,
+            artists = artists,
+            playlists = playlists,
+            featuredPlaylists = featuredPlaylists,
+            filter = filter,
+            isLoading = isLoading,
+            isLoadingMore = isLoadingMore,
+            canLoadMore = canLoadMore,
+            sourceLabel = sourceLabel,
+            currentSongId = currentSongId,
+            favoriteIds = favoriteIds,
+            offlineIds = offlineIds,
+            downloadProgress = downloadProgress,
+            onLoadMore = onLoadMore,
+            onAddToPlaylist = onAddToPlaylist,
+            onOpenPlaylist = onOpenPlaylist,
+            onOpenAlbum = onOpenAlbum,
+            onOpenArtist = onOpenArtist
+        )
+    }
+}
+
+/** Loading bar, empty state, and the sections the active chip shows. */
+private fun LazyListScope.exploreResults(
+    viewModel: MainViewModel,
+    songs: List<Song>,
+    videos: List<Song>,
+    albums: List<CollectionSummary>,
+    artists: List<CollectionSummary>,
+    playlists: List<PlaylistSummary>,
+    featuredPlaylists: List<PlaylistSummary>,
+    filter: ExploreSearch.Filter,
+    isLoading: Boolean,
+    isLoadingMore: Boolean,
+    canLoadMore: Boolean,
+    sourceLabel: String,
+    currentSongId: String?,
+    favoriteIds: Set<String>,
+    offlineIds: Set<String>,
+    downloadProgress: Map<String, Float>,
+    onLoadMore: () -> Unit,
+    onAddToPlaylist: (Song) -> Unit,
+    onOpenPlaylist: (PlaylistSummary) -> Unit,
+    onOpenAlbum: (PlaylistSummary) -> Unit,
+    onOpenArtist: (PlaylistSummary) -> Unit
+) {
+    val empty = when (filter) {
+        ExploreSearch.Filter.ALL ->
+            songs.isEmpty() && artists.isEmpty() && albums.isEmpty() && playlists.isEmpty()
+        ExploreSearch.Filter.SONGS -> songs.isEmpty()
+        ExploreSearch.Filter.VIDEOS -> videos.isEmpty()
+        ExploreSearch.Filter.ALBUMS -> albums.isEmpty()
+        ExploreSearch.Filter.ARTISTS -> artists.isEmpty()
+        ExploreSearch.Filter.PLAYLISTS -> playlists.isEmpty()
+        ExploreSearch.Filter.FEATURED -> featuredPlaylists.isEmpty()
+    }
+    if (isLoading) {
+        item(key = "explore_loading") {
+            LinearProgressIndicator(
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .height(2.dp),
+                color = MaterialTheme.colorScheme.primary,
+                trackColor = Color.Transparent
+            )
+        }
+    }
+    if (empty && !isLoading) {
+        item(key = "explore_empty") {
+            InlineEmptyState(stringResource(R.string.empty_search_no_result))
+        }
+    }
+    if (filter == ExploreSearch.Filter.ALL ||
+        filter == ExploreSearch.Filter.SONGS ||
+        filter == ExploreSearch.Filter.VIDEOS
+    ) {
+        exploreSongResults(
+            viewModel = viewModel,
+            songs = if (filter == ExploreSearch.Filter.VIDEOS) videos else songs,
             filter = filter,
             isLoadingMore = isLoadingMore,
             canLoadMore = canLoadMore,
@@ -191,6 +252,58 @@ internal fun ExploreSearchTab(
             downloadProgress = downloadProgress,
             onLoadMore = onLoadMore,
             onAddToPlaylist = onAddToPlaylist
+        )
+    }
+    if (filter == ExploreSearch.Filter.ALL ||
+        filter == ExploreSearch.Filter.ARTISTS
+    ) {
+        exploreCollectionResults(
+            collections = artists,
+            filter = filter,
+            collectionFilter = ExploreSearch.Filter.ARTISTS,
+            titleRes = R.string.search_filter_artists,
+            isLoadingMore = isLoadingMore,
+            canLoadMore = canLoadMore,
+            onLoadMore = onLoadMore,
+            onOpenCollection = onOpenArtist
+        )
+    }
+    if (filter == ExploreSearch.Filter.ALL ||
+        filter == ExploreSearch.Filter.ALBUMS
+    ) {
+        exploreCollectionResults(
+            collections = albums,
+            filter = filter,
+            collectionFilter = ExploreSearch.Filter.ALBUMS,
+            titleRes = R.string.search_filter_albums,
+            isLoadingMore = isLoadingMore,
+            canLoadMore = canLoadMore,
+            onLoadMore = onLoadMore,
+            onOpenCollection = onOpenAlbum
+        )
+    }
+    if (filter == ExploreSearch.Filter.ALL ||
+        filter == ExploreSearch.Filter.PLAYLISTS
+    ) {
+        explorePlaylistResults(
+            playlists = playlists,
+            filter = filter,
+            titleRes = R.string.search_filter_playlists,
+            isLoadingMore = isLoadingMore,
+            canLoadMore = canLoadMore,
+            onLoadMore = onLoadMore,
+            onOpenPlaylist = onOpenPlaylist
+        )
+    }
+    if (filter == ExploreSearch.Filter.FEATURED) {
+        explorePlaylistResults(
+            playlists = featuredPlaylists,
+            filter = filter,
+            titleRes = R.string.search_filter_featured,
+            isLoadingMore = isLoadingMore,
+            canLoadMore = canLoadMore,
+            onLoadMore = onLoadMore,
+            onOpenPlaylist = onOpenPlaylist
         )
     }
 }
@@ -230,43 +343,54 @@ private fun LazyListScope.exploreSearchChrome(
         )
     }
     item(key = "explore_filters") {
-        FlowRow(
-            modifier = Modifier.padding(horizontal = 20.dp, vertical = 4.dp),
-            horizontalArrangement = Arrangement.spacedBy(8.dp),
-            verticalArrangement = Arrangement.spacedBy(4.dp)
+        Row(
+            modifier = Modifier
+                .fillMaxWidth()
+                .horizontalScroll(rememberScrollState())
+                .padding(horizontal = 20.dp, vertical = 4.dp),
+            horizontalArrangement = Arrangement.spacedBy(8.dp)
         ) {
-            FilterPill(
-                label = stringResource(R.string.search_filter_all),
-                selected = filter == ExploreSearch.Filter.ALL,
-                onClick = { onFilterChange(ExploreSearch.Filter.ALL) }
-            )
-            FilterPill(
-                label = stringResource(R.string.search_filter_songs),
-                selected = filter == ExploreSearch.Filter.SONGS,
-                onClick = { onFilterChange(ExploreSearch.Filter.SONGS) }
-            )
-            FilterPill(
-                label = stringResource(R.string.search_filter_playlists),
-                selected = filter == ExploreSearch.Filter.PLAYLISTS,
-                onClick = { onFilterChange(ExploreSearch.Filter.PLAYLISTS) }
-            )
+            ExploreSearch.Filter.entries.forEach { entry ->
+                FilterPill(
+                    label = stringResource(entry.labelRes()),
+                    selected = filter == entry,
+                    onClick = { onFilterChange(entry) }
+                )
+            }
         }
     }
+}
+
+private fun ExploreSearch.Filter.labelRes(): Int = when (this) {
+    ExploreSearch.Filter.ALL -> R.string.search_filter_all
+    ExploreSearch.Filter.SONGS -> R.string.search_filter_songs
+    ExploreSearch.Filter.VIDEOS -> R.string.search_filter_videos
+    ExploreSearch.Filter.ALBUMS -> R.string.search_filter_albums
+    ExploreSearch.Filter.ARTISTS -> R.string.search_filter_artists
+    ExploreSearch.Filter.PLAYLISTS -> R.string.search_filter_playlists
+    ExploreSearch.Filter.FEATURED -> R.string.search_filter_featured
 }
 
 /** Playlist cards in "Semua" and playlist rows in the Playlist chip. */
 private fun LazyListScope.explorePlaylistResults(
     playlists: List<PlaylistSummary>,
     filter: ExploreSearch.Filter,
+    titleRes: Int,
     isLoadingMore: Boolean,
     canLoadMore: Boolean,
     onLoadMore: () -> Unit,
     onOpenPlaylist: (PlaylistSummary) -> Unit
 ) {
-    if (filter == ExploreSearch.Filter.SONGS || playlists.isEmpty()) return
-    item(key = "explore_playlists_header") {
+    if (filter != ExploreSearch.Filter.ALL &&
+        filter != ExploreSearch.Filter.PLAYLISTS &&
+        filter != ExploreSearch.Filter.FEATURED
+    ) {
+        return
+    }
+    if (playlists.isEmpty()) return
+    item(key = "explore_playlists_header_$titleRes") {
         SectionHeader(
-            title = stringResource(R.string.search_filter_playlists),
+            title = stringResource(titleRes),
             modifier = Modifier.padding(horizontal = 20.dp, vertical = 8.dp)
         )
     }
@@ -303,6 +427,141 @@ private fun LazyListScope.explorePlaylistResults(
     }
 }
 
+/** Album or artist results: a carousel in All, rows in their own chip. */
+private fun LazyListScope.exploreCollectionResults(
+    collections: List<CollectionSummary>,
+    filter: ExploreSearch.Filter,
+    collectionFilter: ExploreSearch.Filter,
+    titleRes: Int,
+    isLoadingMore: Boolean,
+    canLoadMore: Boolean,
+    onLoadMore: () -> Unit,
+    onOpenCollection: (PlaylistSummary) -> Unit
+) {
+    if (filter != ExploreSearch.Filter.ALL && filter != collectionFilter) return
+    if (collections.isEmpty()) return
+    item(key = "explore_collections_header_$titleRes") {
+        SectionHeader(
+            title = stringResource(titleRes),
+            modifier = Modifier.padding(horizontal = 20.dp, vertical = 8.dp)
+        )
+    }
+    if (filter == ExploreSearch.Filter.ALL) {
+        item(key = "explore_collections_row_$titleRes") {
+            LazyRow(
+                contentPadding = PaddingValues(horizontal = 20.dp),
+                horizontalArrangement = Arrangement.spacedBy(12.dp)
+            ) {
+                items(items = collections, key = { it.browseId }) { collection ->
+                    CollectionCard(
+                        collection = collection,
+                        onClick = { onOpenCollection(collection.asSummary()) }
+                    )
+                }
+            }
+        }
+        return
+    }
+    items(items = collections, key = { it.browseId }) { collection ->
+        CollectionResultRow(
+            collection = collection,
+            onClick = { onOpenCollection(collection.asSummary()) }
+        )
+    }
+    if (canLoadMore) {
+        item(key = "explore_collections_more_$titleRes") {
+            LoadMoreFooter(
+                itemCount = collections.size,
+                isLoadingMore = isLoadingMore,
+                onLoadMore = onLoadMore
+            )
+        }
+    }
+}
+
+/** The collection page opens through the same summary shape as a playlist. */
+private fun CollectionSummary.asSummary(): PlaylistSummary = PlaylistSummary(
+    browseId = browseId,
+    title = title,
+    author = subtitle,
+    subtitle = subtitle,
+    thumbnailUrl = thumbnailUrl
+)
+
+@Composable
+private fun CollectionCard(collection: CollectionSummary, onClick: () -> Unit) {
+    val artist = collection.kind == CollectionSummary.Kind.ARTIST
+    val cover = remember(collection.thumbnailUrl) {
+        Formatters.thumbnailUrlFor(collection.thumbnailUrl, 226)
+    }
+    Column(
+        modifier = Modifier
+            .width(if (artist) 108.dp else 136.dp)
+            .clip(RoundedCornerShape(14.dp))
+            .clickable(onClick = onClick)
+            .padding(vertical = 4.dp)
+    ) {
+        SongThumbnail(
+            url = cover,
+            size = if (artist) 108.dp else 136.dp,
+            decodeSizePx = 226,
+            cornerRadius = if (artist) 54.dp else 12.dp
+        )
+        Spacer(Modifier.height(6.dp))
+        Text(
+            text = collection.title,
+            style = MaterialTheme.typography.bodyMedium,
+            maxLines = 2,
+            overflow = TextOverflow.Ellipsis
+        )
+        Text(
+            text = collection.subtitle,
+            style = MaterialTheme.typography.bodySmall,
+            color = MaterialTheme.colorScheme.onSurfaceVariant,
+            maxLines = 1,
+            overflow = TextOverflow.Ellipsis
+        )
+    }
+}
+
+@Composable
+private fun CollectionResultRow(collection: CollectionSummary, onClick: () -> Unit) {
+    val artist = collection.kind == CollectionSummary.Kind.ARTIST
+    val cover = remember(collection.thumbnailUrl) {
+        Formatters.thumbnailUrlFor(collection.thumbnailUrl, 226)
+    }
+    Row(
+        modifier = Modifier
+            .fillMaxWidth()
+            .clickable(onClick = onClick)
+            .padding(horizontal = 20.dp, vertical = 8.dp),
+        verticalAlignment = Alignment.CenterVertically
+    ) {
+        SongThumbnail(
+            url = cover,
+            size = 56.dp,
+            decodeSizePx = 226,
+            cornerRadius = if (artist) 28.dp else 10.dp
+        )
+        Spacer(Modifier.width(12.dp))
+        Column(modifier = Modifier.weight(1f)) {
+            Text(
+                text = collection.title,
+                style = MaterialTheme.typography.bodyLarge,
+                maxLines = 2,
+                overflow = TextOverflow.Ellipsis
+            )
+            SongSubtitleText(text = collection.subtitle)
+        }
+        Icon(
+            imageVector = Icons.AutoMirrored.Filled.KeyboardArrowRight,
+            contentDescription = null,
+            tint = MaterialTheme.colorScheme.onSurfaceVariant,
+            modifier = Modifier.size(18.dp)
+        )
+    }
+}
+
 /** Song rows in "Semua" and the Songs chip. */
 private fun LazyListScope.exploreSongResults(
     viewModel: MainViewModel,
@@ -318,10 +577,22 @@ private fun LazyListScope.exploreSongResults(
     onLoadMore: () -> Unit,
     onAddToPlaylist: (Song) -> Unit
 ) {
-    if (filter == ExploreSearch.Filter.PLAYLISTS || songs.isEmpty()) return
+    if (filter != ExploreSearch.Filter.ALL &&
+        filter != ExploreSearch.Filter.SONGS &&
+        filter != ExploreSearch.Filter.VIDEOS
+    ) {
+        return
+    }
+    if (songs.isEmpty()) return
     item(key = "explore_songs_header") {
         SectionHeader(
-            title = stringResource(R.string.search_filter_songs),
+            title = stringResource(
+                if (filter == ExploreSearch.Filter.VIDEOS) {
+                    R.string.search_filter_videos
+                } else {
+                    R.string.search_filter_songs
+                }
+            ),
             modifier = Modifier.padding(horizontal = 20.dp, vertical = 8.dp)
         )
     }
@@ -340,7 +611,7 @@ private fun LazyListScope.exploreSongResults(
             downloadProgress = downloadProgress[song.videoId]
         )
     }
-    if (filter == ExploreSearch.Filter.SONGS && canLoadMore) {
+    if (filter != ExploreSearch.Filter.ALL && canLoadMore) {
         item(key = "explore_songs_more") {
             LoadMoreFooter(
                 itemCount = songs.size,
@@ -460,6 +731,50 @@ private fun PlaylistResultRow(playlist: PlaylistSummary, onClick: () -> Unit) {
     }
 }
 
+/** One overlay for the open playlist, album, or artist page. */
+@Composable
+private fun ExploreRemoteDetail(
+    viewModel: MainViewModel,
+    remote: ExploreSearch.RemotePlaylistState,
+    isPreparingPlaylist: Boolean,
+    currentSongId: String?,
+    activeSourceKey: String?,
+    isPlaying: Boolean,
+    favoriteIds: Set<String>,
+    offlineIds: Set<String>,
+    downloadProgress: Map<String, Float>,
+    onOpenPlaylist: (PlaylistSummary) -> Unit,
+    onOpenAlbum: (PlaylistSummary) -> Unit,
+    onOpenArtist: (PlaylistSummary) -> Unit,
+    onClosePlaylist: () -> Unit,
+    onLoadMorePlaylist: () -> Unit,
+    onPlayPlaylist: (Boolean) -> Unit,
+    onAddToPlaylist: (Song) -> Unit
+) {
+    RemotePlaylistDetail(
+        viewModel = viewModel,
+        state = remote,
+        isPreparing = isPreparingPlaylist,
+        currentSongId = currentSongId,
+        activeSourceKey = activeSourceKey,
+        isPlaying = isPlaying,
+        favoriteIds = favoriteIds,
+        offlineIds = offlineIds,
+        downloadProgress = downloadProgress,
+        onBack = onClosePlaylist,
+        onRetry = {
+            when (remote.kind) {
+                ExploreSearch.RemoteKind.PLAYLIST -> onOpenPlaylist(remote.summary)
+                ExploreSearch.RemoteKind.ALBUM -> onOpenAlbum(remote.summary)
+                ExploreSearch.RemoteKind.ARTIST -> onOpenArtist(remote.summary)
+            }
+        },
+        onLoadMore = onLoadMorePlaylist,
+        onPlay = onPlayPlaylist,
+        onAddToPlaylist = onAddToPlaylist
+    )
+}
+
 @Composable
 private fun RemotePlaylistDetail(
     viewModel: MainViewModel,
@@ -479,7 +794,10 @@ private fun RemotePlaylistDetail(
 ) {
     val songs = state.songs
     val totalSeconds = remember(songs) { songs.sumOf { it.durationSec } }
-    val sourceKey = QueueSourceKey.remotePlaylist(state.summary.browseId)
+    val sourceKey = when (state.kind) {
+        ExploreSearch.RemoteKind.ARTIST -> QueueSourceKey.remoteArtist(state.summary.browseId)
+        else -> QueueSourceKey.remotePlaylist(state.summary.browseId)
+    }
     val isActiveQueue = activeSourceKey == sourceKey
     val coverUrl = remember(state.summary.thumbnailUrl) {
         Formatters.thumbnailUrlFor(state.summary.thumbnailUrl, 226)
@@ -498,7 +816,13 @@ private fun RemotePlaylistDetail(
                 )
             }
             Text(
-                text = stringResource(R.string.search_filter_playlists),
+                text = stringResource(
+                    when (state.kind) {
+                        ExploreSearch.RemoteKind.PLAYLIST -> R.string.search_filter_playlists
+                        ExploreSearch.RemoteKind.ALBUM -> R.string.search_filter_albums
+                        ExploreSearch.RemoteKind.ARTIST -> R.string.search_filter_artists
+                    }
+                ),
                 style = MaterialTheme.typography.titleMedium
             )
         }
@@ -590,7 +914,10 @@ private fun RemotePlaylistSongs(
     modifier: Modifier = Modifier
 ) {
     val songs = state.songs
-    val sourceKey = QueueSourceKey.remotePlaylist(state.summary.browseId)
+    val sourceKey = when (state.kind) {
+        ExploreSearch.RemoteKind.ARTIST -> QueueSourceKey.remoteArtist(state.summary.browseId)
+        else -> QueueSourceKey.remotePlaylist(state.summary.browseId)
+    }
     val bottomPadding = LocalBottomContentPadding.current
     when {
         state.isLoading -> Box(modifier = modifier, contentAlignment = Alignment.Center) {

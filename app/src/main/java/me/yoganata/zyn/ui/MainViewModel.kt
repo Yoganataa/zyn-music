@@ -40,6 +40,7 @@ import me.yoganata.zyn.data.local.toPlaylistSongEntity
 import me.yoganata.zyn.data.local.toSong
 import me.yoganata.zyn.data.model.ArtistSuggestion
 import me.yoganata.zyn.data.model.ArtistSuggestions
+import me.yoganata.zyn.data.model.CollectionSummary
 import me.yoganata.zyn.data.model.DiscoveryLevel
 import me.yoganata.zyn.data.model.GenreCatalog
 import me.yoganata.zyn.data.model.HomeChip
@@ -172,7 +173,11 @@ class MainViewModel(application: Application) : AndroidViewModel(application) {
     private var chartJob: Job? = null
 
     val exploreSongs: StateFlow<List<Song>> = exploreSearch.songs
+    val exploreVideos: StateFlow<List<Song>> = exploreSearch.videos
+    val exploreAlbums: StateFlow<List<CollectionSummary>> = exploreSearch.albums
+    val exploreArtists: StateFlow<List<CollectionSummary>> = exploreSearch.artists
     val explorePlaylists: StateFlow<List<PlaylistSummary>> = exploreSearch.playlists
+    val exploreFeatured: StateFlow<List<PlaylistSummary>> = exploreSearch.featured
     val exploreFilter: StateFlow<ExploreSearch.Filter> = exploreSearch.filter
     val isSearching: StateFlow<Boolean> = exploreSearch.isLoading
     val isLoadingMoreSearch: StateFlow<Boolean> = exploreSearch.isLoadingMore
@@ -984,6 +989,10 @@ class MainViewModel(application: Application) : AndroidViewModel(application) {
 
     fun openRemotePlaylist(summary: PlaylistSummary) = exploreSearch.openPlaylist(summary)
 
+    fun openRemoteAlbum(summary: PlaylistSummary) = exploreSearch.openAlbum(summary)
+
+    fun openRemoteArtist(summary: PlaylistSummary) = exploreSearch.openArtist(summary)
+
     fun closeRemotePlaylist() = exploreSearch.closePlaylist()
 
     fun loadMoreRemotePlaylist() = exploreSearch.loadMorePlaylist()
@@ -994,14 +1003,19 @@ class MainViewModel(application: Application) : AndroidViewModel(application) {
      */
     fun playRemotePlaylist(shuffled: Boolean) {
         if (exploreSearch.isPreparingPlaylist.value) return
-        val summary = exploreSearch.remotePlaylist.value?.summary ?: return
+        val state = exploreSearch.remotePlaylist.value ?: return
+        val summary = state.summary
         viewModelScope.launch {
             exploreSearch.setPreparingPlaylist(true)
             try {
                 val songs = exploreSearch.completePlaylistSongs()
                 if (songs.isEmpty()) return@launch
                 if (exploreSearch.remotePlaylist.value?.summary != summary) return@launch
-                val sourceKey = QueueSourceKey.remotePlaylist(summary.browseId)
+                val sourceKey = if (state.kind == ExploreSearch.RemoteKind.ARTIST) {
+                    QueueSourceKey.remoteArtist(summary.browseId)
+                } else {
+                    QueueSourceKey.remotePlaylist(summary.browseId)
+                }
                 if (shuffled) {
                     playback.playAllShuffled(songs, summary.title, sourceKey)
                 } else {

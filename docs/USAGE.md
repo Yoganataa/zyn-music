@@ -34,9 +34,11 @@ Both pickers can be reopened later from Settings.
 - Tapping a song starts its list from that song: the queue is replaced and the
   tapped track plays. Tapping the song that is already playing toggles
   play/pause. Use **Add to queue** when you want to keep the current queue.
-- Explore search has **Semua**, **Lagu**, and **Playlist** chips. Playlist
-  cards open the full playlist, and both result lists keep loading as you
-  scroll, so long playlists are not cut off at the first page.
+- Explore search has **Semua**, **Lagu**, **Video**, **Album**, **Artis**,
+  **Playlist**, and **Pilihan** chips. Playlist cards open the full playlist,
+  albums open their track list, artist results open that artist's songs, and
+  every result list keeps loading as you scroll, so long results are not cut
+  off at the first page.
 - **Putar** starts a playlist or collection in source order and turns shuffle
   off. When that list is already the active queue, the same button pauses or
   resumes it instead of restarting from the first song. **Acak** always builds

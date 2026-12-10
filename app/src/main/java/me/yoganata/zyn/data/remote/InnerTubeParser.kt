@@ -1,6 +1,7 @@
 package me.yoganata.zyn.data.remote
 
 import me.yoganata.zyn.data.model.ArtistSuggestion
+import me.yoganata.zyn.data.model.CollectionSummary
 import me.yoganata.zyn.data.model.HomeChip
 import me.yoganata.zyn.data.model.PlaylistSummary
 import me.yoganata.zyn.data.model.Song
@@ -119,6 +120,117 @@ object InnerTubeParser {
             }
         }
         return out
+    }
+
+    /**
+     * Walks an album- or artist-filtered search response. Only rows whose
+     * browse id matches the requested kind are kept, so a playlist card cannot
+     * leak into the album section.
+     */
+    fun parseCollectionsFromJsonTree(
+        node: Any?,
+        kind: CollectionSummary.Kind,
+        out: MutableList<CollectionSummary> = mutableListOf()
+    ): List<CollectionSummary> {
+        when (node) {
+            is JSONObject -> {
+                when {
+                    node.has("musicResponsiveListItemRenderer") ->
+                        parseCollectionItem(node.getJSONObject("musicResponsiveListItemRenderer"), kind)
+                            ?.let { out.add(it) }
+                    node.has("musicTwoRowItemRenderer") ->
+                        parseTwoRowCollection(node.getJSONObject("musicTwoRowItemRenderer"), kind)
+                            ?.let { out.add(it) }
+                    else -> {
+                        val keys = node.keys()
+                        while (keys.hasNext()) {
+                            parseCollectionsFromJsonTree(node.opt(keys.next()), kind, out)
+                        }
+                    }
+                }
+            }
+            is JSONArray -> {
+                for (i in 0 until node.length()) {
+                    parseCollectionsFromJsonTree(node.opt(i), kind, out)
+                }
+            }
+        }
+        return out
+    }
+
+    private fun parseCollectionItem(item: JSONObject, kind: CollectionSummary.Kind): CollectionSummary? {
+        val browseId = item.optJSONObject("navigationEndpoint")
+            ?.optJSONObject("browseEndpoint")
+            ?.optString("browseId")
+            .orEmpty()
+        if (!browseId.matchesKind(kind)) return null
+        val flexCols = item.optJSONArray("flexColumns") ?: return null
+        val title = extractAllRunsText(flexCols.optJSONObject(0))?.trim().orEmpty()
+        if (title.isEmpty()) return null
+        val subtitle = extractAllRunsText(flexCols.optJSONObject(1))?.trim().orEmpty()
+        val thumbs = item.optJSONObject("thumbnail")
+            ?.optJSONObject("musicThumbnailRenderer")
+            ?.optJSONObject("thumbnail")
+            ?.optJSONArray("thumbnails")
+        return CollectionSummary(
+            browseId = browseId,
+            title = title,
+            subtitle = subtitle,
+            thumbnailUrl = pickThumbnailUrl(thumbs),
+            kind = kind
+        )
+    }
+
+    private fun parseTwoRowCollection(
+        item: JSONObject,
+        kind: CollectionSummary.Kind
+    ): CollectionSummary? {
+        val browseId = item.optJSONObject("navigationEndpoint")
+            ?.optJSONObject("browseEndpoint")
+            ?.optString("browseId")
+            .orEmpty()
+        if (!browseId.matchesKind(kind)) return null
+        val title = extractTextNode(item.optJSONObject("title"))?.trim().orEmpty()
+        if (title.isEmpty()) return null
+        val subtitle = extractTextNode(item.optJSONObject("subtitle"))?.trim().orEmpty()
+        val thumbs = item.optJSONObject("thumbnail")
+            ?.optJSONObject("musicThumbnailRenderer")
+            ?.optJSONObject("thumbnail")
+            ?.optJSONArray("thumbnails")
+        return CollectionSummary(
+            browseId = browseId,
+            title = title,
+            subtitle = subtitle,
+            thumbnailUrl = pickThumbnailUrl(thumbs),
+            kind = kind
+        )
+    }
+
+    private fun String.matchesKind(kind: CollectionSummary.Kind): Boolean = when (kind) {
+        CollectionSummary.Kind.ALBUM -> startsWith("MPRE")
+        CollectionSummary.Kind.ARTIST -> startsWith("UC")
+    }
+
+    private fun extractAllRunsText(colObj: JSONObject?): String? {
+        val runs = colObj
+            ?.optJSONObject("musicResponsiveListItemFlexColumnRenderer")
+            ?.optJSONObject("text")
+            ?.optJSONArray("runs") ?: return null
+        return buildString {
+            for (i in 0 until runs.length()) {
+                append(runs.optJSONObject(i)?.optString("text").orEmpty())
+            }
+        }.ifBlank { null }
+    }
+
+    private fun extractTextNode(node: JSONObject?): String? {
+        node?.optString("simpleText")?.takeIf { it.isNotBlank() }?.let { return it }
+        val runs = node?.optJSONArray("runs") ?: return null
+        return buildString {
+            for (i in 0 until runs.length()) {
+                append(runs.optJSONObject(i)?.optString("text").orEmpty())
+            }
+        }.ifBlank { null }
     }
 
     private fun parsePlaylistSummary(item: JSONObject): PlaylistSummary? {

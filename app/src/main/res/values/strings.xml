@@ -147,7 +147,11 @@
     <string name="empty_search_no_result">Tidak ada hasil ditemukan</string>
     <string name="search_filter_all">Semua</string>
     <string name="search_filter_songs">Lagu</string>
+    <string name="search_filter_videos">Video</string>
+    <string name="search_filter_albums">Album</string>
+    <string name="search_filter_artists">Artis</string>
     <string name="search_filter_playlists">Playlist</string>
+    <string name="search_filter_featured">Pilihan</string>
     <string name="search_playlist_loading">Memuat playlist…</string>
     <string name="search_playlist_failed">Gagal memuat playlist</string>
     <string name="search_playlist_empty">Playlist ini tidak punya lagu</string>

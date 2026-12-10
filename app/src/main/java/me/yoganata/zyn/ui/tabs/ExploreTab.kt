@@ -25,6 +25,7 @@ import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.unit.dp
 import me.yoganata.zyn.R
+import me.yoganata.zyn.data.model.CollectionSummary
 import me.yoganata.zyn.data.model.HomeChip
 import me.yoganata.zyn.data.model.PlaylistSummary
 import me.yoganata.zyn.data.model.Song
@@ -50,7 +51,11 @@ internal fun ExploreTab(
     updateState: UpdateUiState = UpdateUiState.Hidden,
     onOpenUpdate: () -> Unit = {},
     songs: List<Song>,
+    videos: List<Song>,
+    albums: List<CollectionSummary>,
+    artists: List<CollectionSummary>,
     searchPlaylists: List<PlaylistSummary>,
+    featuredPlaylists: List<PlaylistSummary>,
     query: String,
     submittedQuery: String,
     isLoading: Boolean,
@@ -77,6 +82,8 @@ internal fun ExploreTab(
     onSearchFilterChange: (ExploreSearch.Filter) -> Unit,
     onLoadMoreSearch: () -> Unit,
     onOpenRemotePlaylist: (PlaylistSummary) -> Unit,
+    onOpenRemoteAlbum: (PlaylistSummary) -> Unit,
+    onOpenRemoteArtist: (PlaylistSummary) -> Unit,
     onCloseRemotePlaylist: () -> Unit,
     onLoadMoreRemotePlaylist: () -> Unit,
     onPlayRemotePlaylist: (Boolean) -> Unit,
@@ -90,7 +97,11 @@ internal fun ExploreTab(
             query = query,
             submittedQuery = submittedQuery,
             songs = songs,
+            videos = videos,
+            albums = albums,
+            artists = artists,
             playlists = searchPlaylists,
+            featuredPlaylists = featuredPlaylists,
             filter = searchFilter,
             isLoading = isLoading,
             isLoadingMore = isLoadingMoreSearch,
@@ -111,6 +122,8 @@ internal fun ExploreTab(
             onFilterChange = onSearchFilterChange,
             onLoadMore = onLoadMoreSearch,
             onOpenPlaylist = onOpenRemotePlaylist,
+            onOpenAlbum = onOpenRemoteAlbum,
+            onOpenArtist = onOpenRemoteArtist,
             onClosePlaylist = onCloseRemotePlaylist,
             onLoadMorePlaylist = onLoadMoreRemotePlaylist,
             onPlayPlaylist = onPlayRemotePlaylist,

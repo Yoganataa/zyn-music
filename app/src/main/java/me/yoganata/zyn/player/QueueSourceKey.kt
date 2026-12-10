@@ -14,4 +14,7 @@ object QueueSourceKey {
     fun localPlaylist(id: Long): String = "local:$id"
 
     fun remotePlaylist(browseId: String): String = "remote:$browseId"
+
+    /** Artist pages are built from a song search, so they get their own key. */
+    fun remoteArtist(browseId: String): String = "artist:$browseId"
 }

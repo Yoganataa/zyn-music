@@ -11,6 +11,7 @@ import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asStateFlow
 import kotlinx.coroutines.launch
 import me.yoganata.zyn.R
+import me.yoganata.zyn.data.model.CollectionSummary
 import me.yoganata.zyn.data.model.PlaylistSummary
 import me.yoganata.zyn.data.model.Song
 import me.yoganata.zyn.data.remote.InnerTubeClient
@@ -30,12 +31,19 @@ class ExploreSearch(
     enum class Filter {
         ALL,
         SONGS,
-        PLAYLISTS
+        VIDEOS,
+        ALBUMS,
+        ARTISTS,
+        PLAYLISTS,
+        FEATURED
     }
 
-    /** A remote playlist opened from the search results. */
+    enum class RemoteKind { PLAYLIST, ALBUM, ARTIST }
+
+    /** A remote playlist, album, or artist opened from the search results. */
     data class RemotePlaylistState(
         val summary: PlaylistSummary,
+        val kind: RemoteKind = RemoteKind.PLAYLIST,
         val songs: List<Song> = emptyList(),
         val isLoading: Boolean = true,
         val isLoadingMore: Boolean = false,
@@ -48,6 +56,18 @@ class ExploreSearch(
 
     private val _playlists = MutableStateFlow<List<PlaylistSummary>>(emptyList())
     val playlists: StateFlow<List<PlaylistSummary>> = _playlists.asStateFlow()
+
+    private val _videos = MutableStateFlow<List<Song>>(emptyList())
+    val videos: StateFlow<List<Song>> = _videos.asStateFlow()
+
+    private val _albums = MutableStateFlow<List<CollectionSummary>>(emptyList())
+    val albums: StateFlow<List<CollectionSummary>> = _albums.asStateFlow()
+
+    private val _artists = MutableStateFlow<List<CollectionSummary>>(emptyList())
+    val artists: StateFlow<List<CollectionSummary>> = _artists.asStateFlow()
+
+    private val _featured = MutableStateFlow<List<PlaylistSummary>>(emptyList())
+    val featured: StateFlow<List<PlaylistSummary>> = _featured.asStateFlow()
 
     private val _filter = MutableStateFlow(Filter.ALL)
     val filter: StateFlow<Filter> = _filter.asStateFlow()
@@ -70,7 +90,11 @@ class ExploreSearch(
     private var query = ""
     private var generation = 0
     private var songContinuation: String? = null
+    private var videoContinuation: String? = null
+    private var albumContinuation: String? = null
+    private var artistContinuation: String? = null
     private var playlistContinuation: String? = null
+    private var featuredContinuation: String? = null
     private var playlistSongsContinuation: String? = null
     private var searchJob: Job? = null
     private var moreJob: Job? = null
@@ -90,7 +114,11 @@ class ExploreSearch(
         moreJob?.cancel()
         closePlaylist()
         _songs.value = emptyList()
+        _videos.value = emptyList()
+        _albums.value = emptyList()
+        _artists.value = emptyList()
         _playlists.value = emptyList()
+        _featured.value = emptyList()
         if (!hasNetwork()) {
             _isLoading.value = false
             onStatus(UiMessage(R.string.error_offline))
@@ -100,12 +128,20 @@ class ExploreSearch(
             _isLoading.value = true
             _canLoadMore.value = false
             songContinuation = null
+            videoContinuation = null
+            albumContinuation = null
+            artistContinuation = null
             playlistContinuation = null
+            featuredContinuation = null
             try {
                 when (_filter.value) {
                     Filter.ALL -> loadAll(next)
                     Filter.SONGS -> loadSongs(next)
+                    Filter.VIDEOS -> loadVideos(next)
+                    Filter.ALBUMS -> loadAlbums(next)
+                    Filter.ARTISTS -> loadArtists(next)
                     Filter.PLAYLISTS -> loadPlaylists(next)
+                    Filter.FEATURED -> loadFeatured(next)
                 }
             } finally {
                 if (gen == generation) _isLoading.value = false
@@ -120,12 +156,16 @@ class ExploreSearch(
         if (query.isNotBlank()) search(query)
     }
 
-    /** Appends the next song or playlist page. All is a summary and does not page. */
+    /** Appends the next page of the active filter. All is a summary and does not page. */
     fun loadMore() {
         if (_filter.value == Filter.ALL || _isLoading.value || _isLoadingMore.value) return
         val token = when (_filter.value) {
             Filter.SONGS -> songContinuation
+            Filter.VIDEOS -> videoContinuation
+            Filter.ALBUMS -> albumContinuation
+            Filter.ARTISTS -> artistContinuation
             Filter.PLAYLISTS -> playlistContinuation
+            Filter.FEATURED -> featuredContinuation
             Filter.ALL -> null
         } ?: return
         if (!hasNetwork()) {
@@ -145,6 +185,32 @@ class ExploreSearch(
                         songContinuation = page.continuation
                         _canLoadMore.value = page.continuation != null
                     }
+                    Filter.VIDEOS -> {
+                        val page = attempt {
+                            innerTube.searchVideoPage(query, token)
+                        } ?: return@launch
+                        _videos.value = (_videos.value + page.songs).distinctBy { it.videoId }
+                        videoContinuation = page.continuation
+                        _canLoadMore.value = page.continuation != null
+                    }
+                    Filter.ALBUMS -> {
+                        val page = attempt {
+                            innerTube.searchAlbumPage(query, token)
+                        } ?: return@launch
+                        _albums.value = (_albums.value + page.collections)
+                            .distinctBy { it.browseId }
+                        albumContinuation = page.continuation
+                        _canLoadMore.value = page.continuation != null
+                    }
+                    Filter.ARTISTS -> {
+                        val page = attempt {
+                            innerTube.searchArtistCollectionPage(query, token)
+                        } ?: return@launch
+                        _artists.value = (_artists.value + page.collections)
+                            .distinctBy { it.browseId }
+                        artistContinuation = page.continuation
+                        _canLoadMore.value = page.continuation != null
+                    }
                     Filter.PLAYLISTS -> {
                         val page = attempt {
                             innerTube.searchPlaylistPage(query, token)
@@ -152,6 +218,15 @@ class ExploreSearch(
                         _playlists.value = (_playlists.value + page.playlists)
                             .distinctBy { it.browseId }
                         playlistContinuation = page.continuation
+                        _canLoadMore.value = page.continuation != null
+                    }
+                    Filter.FEATURED -> {
+                        val page = attempt {
+                            innerTube.searchFeaturedPlaylistPage(query, token)
+                        } ?: return@launch
+                        _featured.value = (_featured.value + page.playlists)
+                            .distinctBy { it.browseId }
+                        featuredContinuation = page.continuation
                         _canLoadMore.value = page.continuation != null
                     }
                     Filter.ALL -> Unit
@@ -163,26 +238,39 @@ class ExploreSearch(
     }
 
     /** Opens a playlist row and loads its first page of songs. */
-    fun openPlaylist(summary: PlaylistSummary) {
+    fun openPlaylist(summary: PlaylistSummary) =
+        openCollection(summary, RemoteKind.PLAYLIST)
+
+    /** Opens an album row; its songs come from the album browse page. */
+    fun openAlbum(summary: PlaylistSummary) =
+        openCollection(summary, RemoteKind.ALBUM)
+
+    /** Opens an artist row; its songs come from a song search for the name. */
+    fun openArtist(summary: PlaylistSummary) =
+        openCollection(summary, RemoteKind.ARTIST)
+
+    private fun openCollection(summary: PlaylistSummary, kind: RemoteKind) {
         pageJob?.cancel()
         morePageJob?.cancel()
         playlistSongsContinuation = null
-        _remotePlaylist.value = RemotePlaylistState(summary = summary)
+        _remotePlaylist.value = RemotePlaylistState(summary = summary, kind = kind)
         if (!hasNetwork()) {
             onStatus(UiMessage(R.string.error_offline))
             _remotePlaylist.value = RemotePlaylistState(
                 summary = summary,
+                kind = kind,
                 isLoading = false,
                 failed = true
             )
             return
         }
         pageJob = scope.launch {
-            val page = attempt { innerTube.fetchPlaylistSongsPage(summary.browseId) }
+            val page = attempt { loadCollectionPage(summary, kind, null) }
             if (page == null) {
                 if (_remotePlaylist.value?.summary?.browseId == summary.browseId) {
                     _remotePlaylist.value = RemotePlaylistState(
                         summary = summary,
+                        kind = kind,
                         isLoading = false,
                         failed = true
                     )
@@ -190,18 +278,19 @@ class ExploreSearch(
                 return@launch
             }
             if (_remotePlaylist.value?.summary?.browseId != summary.browseId) return@launch
-            playlistSongsContinuation = page.continuation
+            playlistSongsContinuation = page.second
             _remotePlaylist.value = RemotePlaylistState(
                 summary = summary,
-                songs = page.songs,
+                kind = kind,
+                songs = page.first,
                 isLoading = false,
-                canLoadMore = page.continuation != null,
-                failed = page.songs.isEmpty()
+                canLoadMore = page.second != null,
+                failed = page.first.isEmpty()
             )
         }
     }
 
-    /** Closes the remote playlist and cancels its outstanding pages. */
+    /** Closes the remote collection and cancels its outstanding pages. */
     fun closePlaylist() {
         pageJob?.cancel()
         morePageJob?.cancel()
@@ -210,9 +299,10 @@ class ExploreSearch(
         _isPreparingPlaylist.value = false
     }
 
-    /** Appends one more page to the open remote playlist. */
+    /** Appends one more page to the open remote collection. */
     fun loadMorePlaylist() {
         val state = _remotePlaylist.value ?: return
+        if (state.kind == RemoteKind.ALBUM) return
         val token = playlistSongsContinuation ?: return
         if (state.isLoading || state.isLoadingMore) return
         if (!hasNetwork()) {
@@ -223,7 +313,7 @@ class ExploreSearch(
         morePageJob = scope.launch {
             _remotePlaylist.value = state.copy(isLoadingMore = true)
             val page = attempt {
-                innerTube.fetchPlaylistSongsPage(state.summary.browseId, token)
+                loadCollectionPage(state.summary, state.kind, token)
             }
             if (page == null) {
                 if (_remotePlaylist.value?.summary?.browseId == state.summary.browseId) {
@@ -234,13 +324,44 @@ class ExploreSearch(
             if (_remotePlaylist.value?.summary?.browseId != state.summary.browseId) {
                 return@launch
             }
-            playlistSongsContinuation = page.continuation
+            playlistSongsContinuation = page.second
             _remotePlaylist.value = _remotePlaylist.value?.copy(
-                songs = (_remotePlaylist.value?.songs.orEmpty() + page.songs)
+                songs = (_remotePlaylist.value?.songs.orEmpty() + page.first)
                     .distinctBy { it.videoId },
                 isLoadingMore = false,
-                canLoadMore = page.continuation != null
+                canLoadMore = page.second != null
             )
+        }
+    }
+
+    /**
+     * One page for a playlist, album, or artist. Albums have no continuation;
+     * an artist's songs are the matches from a song search for its name.
+     */
+    private suspend fun loadCollectionPage(
+        summary: PlaylistSummary,
+        kind: RemoteKind,
+        token: String?
+    ): Pair<List<Song>, String?> = when (kind) {
+        RemoteKind.PLAYLIST -> {
+            val page = innerTube.fetchPlaylistSongsPage(summary.browseId, token)
+            page.songs to page.continuation
+        }
+        RemoteKind.ALBUM -> {
+            val page = innerTube.fetchPlaylistSongsPage(summary.browseId, token)
+            val songs = if (page.songs.isEmpty()) {
+                innerTube.searchSongPage("${summary.title} ${summary.author}").songs
+            } else {
+                page.songs
+            }
+            songs to null
+        }
+        RemoteKind.ARTIST -> {
+            val page = innerTube.searchSongPage(summary.title, token)
+            val matching = page.songs.filter { song ->
+                song.artist.contains(summary.title, ignoreCase = true)
+            }
+            (if (matching.isNotEmpty()) matching else page.songs) to page.continuation
         }
     }
 
@@ -256,10 +377,10 @@ class ExploreSearch(
         var token = playlistSongsContinuation
         while (token != null) {
             val page = attempt {
-                innerTube.fetchPlaylistSongsPage(state.summary.browseId, token)
+                loadCollectionPage(state.summary, state.kind, token)
             } ?: break
-            songs = (songs + page.songs).distinctBy { it.videoId }
-            token = page.continuation
+            songs = (songs + page.first).distinctBy { it.videoId }
+            token = page.second
             playlistSongsContinuation = token
             if (_remotePlaylist.value?.summary?.browseId != state.summary.browseId) {
                 return songs
@@ -283,32 +404,57 @@ class ExploreSearch(
         searchJob?.cancel()
         moreJob?.cancel()
         _songs.value = emptyList()
+        _videos.value = emptyList()
+        _albums.value = emptyList()
+        _artists.value = emptyList()
         _playlists.value = emptyList()
+        _featured.value = emptyList()
         _filter.value = Filter.ALL
         songContinuation = null
+        videoContinuation = null
+        albumContinuation = null
+        artistContinuation = null
         playlistContinuation = null
+        featuredContinuation = null
         _canLoadMore.value = false
         _isLoading.value = false
         _isLoadingMore.value = false
         closePlaylist()
     }
 
+    /** One page of each section YouTube Music shows on its All tab. */
     private suspend fun loadAll(query: String) = coroutineScope {
         val songJob = async {
             attempt(reportError = false) { innerTube.searchSongPage(query) }
+        }
+        val artistJob = async {
+            attempt(reportError = false) { innerTube.searchArtistCollectionPage(query) }
+        }
+        val albumJob = async {
+            attempt(reportError = false) { innerTube.searchAlbumPage(query) }
         }
         val playlistJob = async {
             attempt(reportError = false) { innerTube.searchPlaylistPage(query) }
         }
         val songPage = songJob.await()
+        val artistPage = artistJob.await()
+        val albumPage = albumJob.await()
         val playlistPage = playlistJob.await()
-        if (songPage == null && playlistPage == null) {
+        if (songPage == null && artistPage == null && albumPage == null && playlistPage == null) {
             onStatus(UiMessage(R.string.error_search))
             return@coroutineScope
         }
         if (songPage != null) {
             _songs.value = songPage.songs
             songContinuation = songPage.continuation
+        }
+        if (artistPage != null) {
+            _artists.value = artistPage.collections
+            artistContinuation = artistPage.continuation
+        }
+        if (albumPage != null) {
+            _albums.value = albumPage.collections
+            albumContinuation = albumPage.continuation
         }
         if (playlistPage != null) {
             _playlists.value = playlistPage.playlists
@@ -323,10 +469,38 @@ class ExploreSearch(
         _canLoadMore.value = page.continuation != null
     }
 
+    private suspend fun loadVideos(query: String) {
+        val page = attempt { innerTube.searchVideoPage(query) } ?: return
+        _videos.value = page.songs
+        videoContinuation = page.continuation
+        _canLoadMore.value = page.continuation != null
+    }
+
+    private suspend fun loadAlbums(query: String) {
+        val page = attempt { innerTube.searchAlbumPage(query) } ?: return
+        _albums.value = page.collections
+        albumContinuation = page.continuation
+        _canLoadMore.value = page.continuation != null
+    }
+
+    private suspend fun loadArtists(query: String) {
+        val page = attempt { innerTube.searchArtistCollectionPage(query) } ?: return
+        _artists.value = page.collections
+        artistContinuation = page.continuation
+        _canLoadMore.value = page.continuation != null
+    }
+
     private suspend fun loadPlaylists(query: String) {
         val page = attempt { innerTube.searchPlaylistPage(query) } ?: return
         _playlists.value = page.playlists
         playlistContinuation = page.continuation
+        _canLoadMore.value = page.continuation != null
+    }
+
+    private suspend fun loadFeatured(query: String) {
+        val page = attempt { innerTube.searchFeaturedPlaylistPage(query) } ?: return
+        _featured.value = page.playlists
+        featuredContinuation = page.continuation
         _canLoadMore.value = page.continuation != null
     }
 

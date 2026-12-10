@@ -3,6 +3,7 @@ package me.yoganata.zyn.data.remote
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.withContext
 import me.yoganata.zyn.data.model.ArtistSuggestion
+import me.yoganata.zyn.data.model.CollectionSummary
 import me.yoganata.zyn.data.model.HomeChip
 import me.yoganata.zyn.data.model.Lyrics
 import me.yoganata.zyn.data.model.PlaylistSummary
@@ -45,6 +46,12 @@ data class SongSearchPage(
 /** One page of a playlist search. */
 data class PlaylistSearchPage(
     val playlists: List<PlaylistSummary>,
+    val continuation: String?
+)
+
+/** One page of an album or artist search. */
+data class CollectionSearchPage(
+    val collections: List<CollectionSummary>,
     val continuation: String?
 )
 
@@ -171,21 +178,22 @@ class InnerTubeClient(
     suspend fun searchSongPage(
         query: String,
         continuation: String? = null
-    ): SongSearchPage = withContext(Dispatchers.IO) {
-        if (query.isBlank() && continuation == null) {
-            return@withContext SongSearchPage(emptyList(), null)
-        }
-        val body = JSONObject().apply {
-            put("context", webRemixContext())
-            if (continuation != null) {
-                put("continuation", continuation)
-            } else {
-                put("query", query)
-                put("params", SONG_FILTER_PARAMS)
-            }
-        }
-        val responseJson = postInnerTube(SEARCH_URL, body)
-        SongSearchPage(
+    ): SongSearchPage {
+        val responseJson = searchResponse(query, continuation, SONG_FILTER_PARAMS)
+        return SongSearchPage(
+            songs = InnerTubeParser.parseSongsFromJsonTree(responseJson)
+                .distinctBy { it.videoId },
+            continuation = InnerTubeParser.parseContinuationToken(responseJson)
+        )
+    }
+
+    /** One page of video results; videos play as audio like songs. */
+    suspend fun searchVideoPage(
+        query: String,
+        continuation: String? = null
+    ): SongSearchPage {
+        val responseJson = searchResponse(query, continuation, VIDEO_FILTER_PARAMS)
+        return SongSearchPage(
             songs = InnerTubeParser.parseSongsFromJsonTree(responseJson)
                 .distinctBy { it.videoId },
             continuation = InnerTubeParser.parseContinuationToken(responseJson)
@@ -200,25 +208,74 @@ class InnerTubeClient(
     suspend fun searchPlaylistPage(
         query: String,
         continuation: String? = null
-    ): PlaylistSearchPage = withContext(Dispatchers.IO) {
-        if (query.isBlank() && continuation == null) {
-            return@withContext PlaylistSearchPage(emptyList(), null)
-        }
+    ): PlaylistSearchPage {
+        val responseJson = searchResponse(query, continuation, PLAYLIST_FILTER_PARAMS)
+        return PlaylistSearchPage(
+            playlists = InnerTubeParser.parsePlaylistSummariesFromJsonTree(responseJson)
+                .distinctBy { it.browseId },
+            continuation = InnerTubeParser.parseContinuationToken(responseJson)
+        )
+    }
+
+    /** One page of YouTube's editorial/featured playlists. */
+    suspend fun searchFeaturedPlaylistPage(
+        query: String,
+        continuation: String? = null
+    ): PlaylistSearchPage {
+        val responseJson = searchResponse(query, continuation, FEATURED_PLAYLIST_PARAMS)
+        return PlaylistSearchPage(
+            playlists = InnerTubeParser.parsePlaylistSummariesFromJsonTree(responseJson)
+                .distinctBy { it.browseId },
+            continuation = InnerTubeParser.parseContinuationToken(responseJson)
+        )
+    }
+
+    /** One page of album results. */
+    suspend fun searchAlbumPage(
+        query: String,
+        continuation: String? = null
+    ): CollectionSearchPage {
+        val responseJson = searchResponse(query, continuation, ALBUM_FILTER_PARAMS)
+        return CollectionSearchPage(
+            collections = InnerTubeParser.parseCollectionsFromJsonTree(
+                responseJson,
+                CollectionSummary.Kind.ALBUM
+            ).distinctBy { it.browseId },
+            continuation = InnerTubeParser.parseContinuationToken(responseJson)
+        )
+    }
+
+    /** One page of artist results, with the artist's square profile image. */
+    suspend fun searchArtistCollectionPage(
+        query: String,
+        continuation: String? = null
+    ): CollectionSearchPage {
+        val responseJson = searchResponse(query, continuation, ARTIST_FILTER_PARAMS)
+        return CollectionSearchPage(
+            collections = InnerTubeParser.parseCollectionsFromJsonTree(
+                responseJson,
+                CollectionSummary.Kind.ARTIST
+            ).distinctBy { it.browseId },
+            continuation = InnerTubeParser.parseContinuationToken(responseJson)
+        )
+    }
+
+    private suspend fun searchResponse(
+        query: String,
+        continuation: String?,
+        params: String
+    ): JSONObject = withContext(Dispatchers.IO) {
+        if (query.isBlank() && continuation == null) return@withContext JSONObject()
         val body = JSONObject().apply {
             put("context", webRemixContext())
             if (continuation != null) {
                 put("continuation", continuation)
             } else {
                 put("query", query)
-                put("params", PLAYLIST_FILTER_PARAMS)
+                put("params", params)
             }
         }
-        val responseJson = postInnerTube(SEARCH_URL, body)
-        PlaylistSearchPage(
-            playlists = InnerTubeParser.parsePlaylistSummariesFromJsonTree(responseJson)
-                .distinctBy { it.browseId },
-            continuation = InnerTubeParser.parseContinuationToken(responseJson)
-        )
+        postInnerTube(SEARCH_URL, body)
     }
 
     /** Loads one page of songs from a YouTube Music playlist browse id. */
@@ -249,21 +306,9 @@ class InnerTubeClient(
     suspend fun searchArtists(
         query: String,
         continuation: String? = null
-    ): ArtistPage = withContext(Dispatchers.IO) {
-        if (query.isBlank() && continuation == null) {
-            return@withContext ArtistPage(emptyList(), null)
-        }
-        val body = JSONObject().apply {
-            put("context", webRemixContext())
-            if (continuation != null) {
-                put("continuation", continuation)
-            } else {
-                put("query", query)
-                put("params", ARTIST_FILTER_PARAMS)
-            }
-        }
-        val responseJson = postInnerTube(SEARCH_URL, body)
-        ArtistPage(
+    ): ArtistPage {
+        val responseJson = searchResponse(query, continuation, ARTIST_FILTER_PARAMS)
+        return ArtistPage(
             artists = InnerTubeParser.parseArtistsFromJsonTree(responseJson)
                 .distinctBy { it.name.lowercase() },
             continuation = InnerTubeParser.parseContinuationToken(responseJson)
@@ -449,8 +494,11 @@ class InnerTubeClient(
         private const val CHARTS_BROWSE_ID = "FEmusic_charts"
         private const val EXPLORE_BROWSE_ID = "FEmusic_moods_and_genres"
         private const val SONG_FILTER_PARAMS = "EgWKAQIIAWoKEAMQBBAJEAoQBQ%3D%3D"
+        private const val VIDEO_FILTER_PARAMS = "EgWKAQIQAWoKEAMQBBAJEAoQBQ%3D%3D"
+        private const val ALBUM_FILTER_PARAMS = "EgWKAQIYAWoKEAMQBBAJEAoQBQ%3D%3D"
         private const val ARTIST_FILTER_PARAMS = "EgWKAQIgAWoKEAMQBBAJEAoQBQ%3D%3D"
         private const val PLAYLIST_FILTER_PARAMS = "EgeKAQQoAEABagoQAxAEEAoQCRAF"
+        private const val FEATURED_PLAYLIST_PARAMS = "EgeKAQQoADgBagwQDhAKEAMQBRAJEAQ%3D"
         private const val DEFAULT_USER_AGENT =
             "Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 Chrome/128.0.0.0 Safari/537.36"
         private const val VISIONOS_USER_AGENT =

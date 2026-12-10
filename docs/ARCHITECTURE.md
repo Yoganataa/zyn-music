@@ -128,11 +128,15 @@ the handoff. Do not move playback into the ViewModel or the UI.
   names outside the genre list, so the local list is never the only source.
 - Explore uses YouTube's `FEmusic_moods_and_genres` grid and the regional
   `FEmusic_charts` playlist instead of a trending search.
-- Explore search keeps two result kinds. Songs use the song filter and playlist
-  results use the community-playlist params, because the featured params only
-  return editorial lists. Both follow YouTube's continuation token with no
-  fixed cap; the "Semua" chip shows one page of each. A playlist row loads its
-  browse page, and Play or Shuffle pulls the remaining pages before starting.
+- Explore search keeps seven result kinds: songs, videos, albums, artists,
+  community playlists, and featured editorial playlists, next to "Semua". Songs
+  and playlists use YouTube's search filters, albums open by browse id, and
+  artists run a song search for the name. Every kind follows the continuation
+  token with no fixed cap; the "Semua" chip shows one page of each. A playlist
+  row loads its browse page, and Play or Shuffle pulls the remaining pages
+  before starting. Results are parsed by `parseCollectionsFromJsonTree`, which
+  rejects browse ids of the wrong kind so an album never lands in the artist
+  section.
 
 ## Device budgets
 

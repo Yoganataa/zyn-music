@@ -9,9 +9,11 @@ and versions follow [Semantic Versioning](https://semver.org/).
 
 ### Added
 
-- Explore search has Semua, Lagu, and Playlist chips. Playlist results open the
-  full YouTube Music playlist, and songs and playlists keep loading through
-  YouTube's continuation token instead of stopping at the first page.
+- Explore search has Semua, Lagu, Video, Album, Artis, Playlist, and Pilihan
+  chips. Every chip follows YouTube's continuation token, album results open by
+  browse id, and artist results run a song search for the artist's name. The
+  new search page APIs live in `InnerTubeClient`, and the page models are
+  parsed by `InnerTubeParser.parseCollectionsFromJsonTree`.
 - The sleep timer is a sheet with 1/5/10/15/25/30/45/60-minute presets, an
   end-of-song option, and a clear off action. The player header shows the
   remaining time or the end-of-song mode.

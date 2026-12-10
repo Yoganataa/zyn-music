@@ -144,7 +144,11 @@ fun MainScreen(viewModel: MainViewModel) {
     val chipSongs by viewModel.chipSongs.collectAsState()
     val isLoadingChip by viewModel.isLoadingChip.collectAsState()
     val exploreSongs by viewModel.exploreSongs.collectAsState()
+    val exploreVideos by viewModel.exploreVideos.collectAsState()
+    val exploreAlbums by viewModel.exploreAlbums.collectAsState()
+    val exploreArtists by viewModel.exploreArtists.collectAsState()
     val explorePlaylists by viewModel.explorePlaylists.collectAsState()
+    val exploreFeatured by viewModel.exploreFeatured.collectAsState()
     val exploreFilter by viewModel.exploreFilter.collectAsState()
     val isLoadingMoreSearch by viewModel.isLoadingMoreSearch.collectAsState()
     val canLoadMoreSearch by viewModel.canLoadMoreSearch.collectAsState()
@@ -333,7 +337,11 @@ fun MainScreen(viewModel: MainViewModel) {
                                 TAB_EXPLORE -> ExploreTab(
                                     viewModel = viewModel,
                                     songs = exploreSongs,
+                                    videos = exploreVideos,
+                                    albums = exploreAlbums,
+                                    artists = exploreArtists,
                                     searchPlaylists = explorePlaylists,
+                                    featuredPlaylists = exploreFeatured,
                                     query = exploreQuery,
                                     submittedQuery = submittedQuery,
                                     isLoading = isSearching,
@@ -363,6 +371,8 @@ fun MainScreen(viewModel: MainViewModel) {
                                     onSearchFilterChange = viewModel::setSearchFilter,
                                     onLoadMoreSearch = viewModel::loadMoreSearch,
                                     onOpenRemotePlaylist = viewModel::openRemotePlaylist,
+                                    onOpenRemoteAlbum = viewModel::openRemoteAlbum,
+                                    onOpenRemoteArtist = viewModel::openRemoteArtist,
                                     onCloseRemotePlaylist = viewModel::closeRemotePlaylist,
                                     onLoadMoreRemotePlaylist = viewModel::loadMoreRemotePlaylist,
                                     onPlayRemotePlaylist = viewModel::playRemotePlaylist,
