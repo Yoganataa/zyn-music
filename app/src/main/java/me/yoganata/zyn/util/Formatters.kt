@@ -24,6 +24,20 @@ object Formatters {
     }
 
     /**
+     * Formats a byte count for storage rows: `84.0 MB`, `1.2 GB`, or
+     * `640 KB` under a megabyte.
+     */
+    fun fileSize(bytes: Long): String {
+        val safe = bytes.coerceAtLeast(0L)
+        return when {
+            safe >= 1024L * 1024L * 1024L -> String.format(java.util.Locale.US, "%.1f GB", safe / (1024.0 * 1024.0 * 1024.0))
+            safe >= 1024L * 1024L -> String.format(java.util.Locale.US, "%.1f MB", safe / (1024.0 * 1024.0))
+            safe >= 1024L -> String.format(java.util.Locale.US, "%.0f KB", safe / 1024.0)
+            else -> "$safe B"
+        }
+    }
+
+    /**
      * Converts a duration string (`"4:21"` or `"1:02:15"`) to total seconds.
      *
      * @param text Duration text from an InnerTube response.

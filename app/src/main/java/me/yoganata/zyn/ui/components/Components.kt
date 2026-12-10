@@ -113,7 +113,6 @@ fun SongThumbnail(
     decodeSizePx: Int? = null,
     cornerRadius: Dp = 10.dp
 ) {
-    val context = LocalContext.current
     val coverQuality = LocalCoverQuality.current
     val liteMode = LocalLiteMode.current
     val targetSizePx = decodeSizePx ?: with(LocalDensity.current) {
@@ -125,13 +124,7 @@ fun SongThumbnail(
         }
         requested.coerceIn(64, cap)
     }
-    val request = remember(url, targetSizePx) {
-        ImageRequest.Builder(context)
-            .data(url)
-            .size(targetSizePx, targetSizePx)
-            .crossfade(false)
-            .build()
-    }
+    val request = coverImageRequest(url, targetSizePx)
     AsyncImage(
         model = request,
         contentDescription = null,
@@ -141,6 +134,19 @@ fun SongThumbnail(
             .clip(RoundedCornerShape(cornerRadius))
             .background(MaterialTheme.colorScheme.surfaceVariant)
     )
+}
+
+/** Builds the square Coil request shared by every cover, including mosaics. */
+@Composable
+internal fun coverImageRequest(url: String, targetSizePx: Int): ImageRequest {
+    val context = LocalContext.current
+    return remember(url, targetSizePx) {
+        ImageRequest.Builder(context)
+            .data(url)
+            .size(targetSizePx, targetSizePx)
+            .crossfade(false)
+            .build()
+    }
 }
 
 /**

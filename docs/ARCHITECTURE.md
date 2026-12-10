@@ -47,7 +47,8 @@ above the keyboard on a 320 dp screen. Tab bodies live in `ui/tabs/`; shared car
 | Explore search, filter, continuations, remote playlist | `ExploreSearch` | Delegated by `MainViewModel`; keeps the ViewModel under the file budget |
 | Explore suggestions, New releases, Charts, country picker | `SearchSuggestions`, `ExploreDiscover` | Delegated by `MainViewModel`; debounced autocomplete and two browse pages |
 | Local playlist CRUD, saved order, removal undo | `LocalPlaylists` | Delegated by `MainViewModel`; writes positions in one transaction |
-| Offline download progress, bulk queue | `OfflineDownloads` | Delegated by `MainViewModel`; stops with the process |
+| Offline download progress, bulk queue, active list | `OfflineDownloads` | Delegated by `MainViewModel`; stops with the process |
+| Download sizes on the device | `MainViewModel` | `offlineStorage` rescanned after each download or removal |
 | Genre artist suggestions and paging | `ArtistSetup` | Delegated by `MainViewModel`; live YouTube data only |
 | Song credits sheet and its request | `SongCredits` | Delegated by `MainViewModel`; resolves a missing credits id by search |
 | Song row actions (radio, share, artist, album, credits) | `LocalSongActions` | Provided once in `MainScreen`; every `SongRow`, player menu, and queue row reads it |
@@ -148,6 +149,13 @@ the handoff. Do not move playback into the ViewModel or the UI.
   no id, so the client resolves it with one song search before retrying.
 - `ArtistSetup` owns the genre artist suggestions, continuation pages, and the
   Settings picker search; `MainViewModel` only exposes its flows.
+- `OfflineManager` owns `files/offline`: it deletes stray `.tmp` files when it
+  is constructed, sums finished `.audio` files by `videoId` for
+  `offlineStorage`, and clears the folder plus the table for Remove all. The
+  management sheet reads `active` from `OfflineDownloads` and reports one batch
+  removal instead of one message per song.
+- Local playlists have no stored cover; `PlaylistMosaic` builds the collage from
+  the songs already loaded, so an empty playlist shows the music-note fallback.
 - Explore uses YouTube's `FEmusic_moods_and_genres` grid and the regional
   `FEmusic_charts` playlist instead of a trending search.
 - Explore's typed query asks `music/get_search_suggestions` after a 220 ms

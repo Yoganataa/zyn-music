@@ -71,6 +71,10 @@
         <item quantity="one">%1$d lagu cocok</item>
         <item quantity="other">%1$d lagu cocok</item>
     </plurals>
+    <plurals name="offline_remove_selected_text">
+        <item quantity="one">%1$d lagu akan dihapus dari perangkat ini.</item>
+        <item quantity="other">%1$d lagu akan dihapus dari perangkat ini.</item>
+    </plurals>
     <string name="dialog_new_playlist_title">Playlist Lokal Baru</string>
     <string name="dialog_playlist_name_hint">Nama playlist…</string>
     <string name="dialog_create">Buat</string>
@@ -135,6 +139,16 @@
     <string name="playlist_renamed">Playlist diganti nama menjadi \"%1$s\"</string>
     <string name="offline_saved">Tersimpan untuk mode offline</string>
     <string name="offline_removed">Dihapus dari offline</string>
+    <string name="offline_manage">Kelola unduhan</string>
+    <string name="offline_on_device">Di perangkat</string>
+    <string name="offline_downloading">Sedang diunduh</string>
+    <string name="offline_remove_selected">Hapus (%1$d)</string>
+    <string name="offline_remove_all">Hapus semua unduhan</string>
+    <string name="offline_remove_selected_title">Hapus unduhan?</string>
+    <string name="offline_remove_all_title">Hapus semua unduhan?</string>
+    <string name="offline_remove_all_text">Semua file audio offline akan dihapus dari perangkat ini. Lagu tetap bisa diputar dengan internet.</string>
+    <string name="offline_removed_batch">Unduhan dihapus</string>
+    <string name="offline_removed_all">Semua unduhan dihapus</string>
     <string name="bulk_all_saved">Semua lagu sudah tersimpan offline</string>
     <string name="bulk_saved_failed">%1$d lagu tersimpan, %2$d gagal</string>
     <string name="bulk_saved">%1$d lagu baru tersimpan offline</string>

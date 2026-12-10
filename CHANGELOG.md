@@ -36,6 +36,12 @@ and versions follow [Semantic Versioning](https://semver.org/).
   YouTube published recently, and **Charts**, with the video charts and top
   artists of the chosen country. The country picker lists every region YouTube
   offers plus Global, and the labels follow the app language.
+- Local playlists use a collage cover built from up to four song covers, both in
+  the playlist list and on the playlist page.
+- **Collection → Offline** has a Manage downloads sheet: the songs downloading
+  now with their progress, every downloaded song with its size, the storage the
+  downloads use, removal for a picked batch, and Remove all downloads. A
+  half-written file left by a process death is cleared on the next start.
 - A YouTube playlist, album, or artist page has a Share button and Save, which
   copies every continuation page into a new local playlist.
 - The queue reorders by touching and holding a song in Next in queue or Continue

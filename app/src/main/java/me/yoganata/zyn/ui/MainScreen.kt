@@ -114,6 +114,7 @@ import me.yoganata.zyn.ui.sheets.SongCreditsSheet
 import me.yoganata.zyn.ui.sheets.ArtistPickerSheet
 import me.yoganata.zyn.ui.sheets.CreatePlaylistDialog
 import me.yoganata.zyn.ui.sheets.GenrePickerSheet
+import me.yoganata.zyn.ui.sheets.OfflineManagerSheet
 import me.yoganata.zyn.ui.sheets.OnboardingSheet
 import me.yoganata.zyn.ui.sheets.PlayerScreen
 import me.yoganata.zyn.ui.sheets.SettingsScreen
@@ -180,6 +181,8 @@ fun MainScreen(viewModel: MainViewModel) {
     val savedAlbumIds by viewModel.libraryCollection.albumIds.collectAsState()
     val savedArtistIds by viewModel.libraryCollection.artistIds.collectAsState()
     val downloadProgress by viewModel.downloadProgress.collectAsState()
+    val offlineStorage by viewModel.offlineStorage.collectAsState()
+    val activeDownloads by viewModel.activeDownloads.collectAsState()
     val playerState by viewModel.playerState.collectAsState()
     val statusMessage by viewModel.statusMessage.collectAsState()
     val lyricsState by viewModel.lyricsState.collectAsState()
@@ -222,6 +225,7 @@ fun MainScreen(viewModel: MainViewModel) {
     var showPlayer by remember { mutableStateOf(false) }
     var showSettings by remember { mutableStateOf(false) }
     var showSleepTimer by remember { mutableStateOf(false) }
+    var showOfflineManager by remember { mutableStateOf(false) }
     var songForPlaylistDialog by remember { mutableStateOf<Song?>(null) }
     var showNewPlaylistDialog by remember { mutableStateOf(false) }
 
@@ -512,7 +516,8 @@ fun MainScreen(viewModel: MainViewModel) {
                                     onToggleSavedArtist = viewModel.libraryCollection::toggleArtist,
                                     updateVersion = availableUpdate?.versionName,
                                     updateState = updateState,
-                                    onOpenUpdate = viewModel::showUpdateSheet
+                                    onOpenUpdate = viewModel::showUpdateSheet,
+                                    onOpenDownloadManager = { showOfflineManager = true }
                                 )
                             }
                         }
@@ -785,6 +790,18 @@ fun MainScreen(viewModel: MainViewModel) {
                     state = credits,
                     onRetry = viewModel::retrySongCredits,
                     onDismissRequest = viewModel::closeSongCredits
+                )
+            }
+
+            if (showOfflineManager) {
+                OfflineManagerSheet(
+                    songs = offlineSongs,
+                    storage = offlineStorage,
+                    active = activeDownloads,
+                    progress = downloadProgress,
+                    onRemoveSongs = viewModel::removeOfflineSongs,
+                    onRemoveAll = viewModel::removeAllOfflineDownloads,
+                    onDismiss = { showOfflineManager = false }
                 )
             }
 

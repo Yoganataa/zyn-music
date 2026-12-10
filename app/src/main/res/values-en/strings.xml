@@ -71,6 +71,10 @@
         <item quantity="one">%1$d matching song</item>
         <item quantity="other">%1$d matching songs</item>
     </plurals>
+    <plurals name="offline_remove_selected_text">
+        <item quantity="one">%1$d song will be removed from this device.</item>
+        <item quantity="other">%1$d songs will be removed from this device.</item>
+    </plurals>
     <string name="dialog_new_playlist_title">New Local Playlist</string>
     <string name="dialog_playlist_name_hint">Playlist name…</string>
     <string name="dialog_create">Create</string>
@@ -135,6 +139,16 @@
     <string name="playlist_renamed">Playlist renamed to \"%1$s\"</string>
     <string name="offline_saved">Saved for offline mode</string>
     <string name="offline_removed">Removed from offline</string>
+    <string name="offline_manage">Manage downloads</string>
+    <string name="offline_on_device">On this device</string>
+    <string name="offline_downloading">Downloading</string>
+    <string name="offline_remove_selected">Remove (%1$d)</string>
+    <string name="offline_remove_all">Remove all downloads</string>
+    <string name="offline_remove_selected_title">Remove downloads?</string>
+    <string name="offline_remove_all_title">Remove all downloads?</string>
+    <string name="offline_remove_all_text">Every offline audio file will be deleted from this device. Songs still play with an internet connection.</string>
+    <string name="offline_removed_batch">Downloads removed</string>
+    <string name="offline_removed_all">All downloads removed</string>
     <string name="offline_remove">Remove from offline</string>
     <string name="bulk_all_saved">All songs are already saved offline</string>
     <string name="bulk_saved_failed">%1$d songs saved, %2$d failed</string>

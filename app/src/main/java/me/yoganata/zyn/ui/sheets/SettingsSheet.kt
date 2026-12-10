@@ -95,7 +95,7 @@ import me.yoganata.zyn.data.model.DiscoveryLevel
 import me.yoganata.zyn.ui.PlayerUiState
 import me.yoganata.zyn.ui.components.BrandLogo
 import me.yoganata.zyn.ui.components.deviceTierLabel
-import java.util.Locale
+import me.yoganata.zyn.util.Formatters
 
 /**
  * Full Settings screen: quick toggles first, then Playback, Display, Storage,
@@ -837,8 +837,8 @@ private fun StorageCard(
                 Text(
                     text = stringResource(
                         R.string.settings_cache_usage,
-                        formatBytes(imageCacheBytes),
-                        formatBytes(imageCacheMaxBytes)
+                        Formatters.fileSize(imageCacheBytes),
+                        Formatters.fileSize(imageCacheMaxBytes)
                     ),
                     style = MaterialTheme.typography.bodySmall,
                     color = MaterialTheme.colorScheme.onSurfaceVariant
@@ -1186,12 +1186,6 @@ private fun useStackedSettingActions(): Boolean {
     val widthDp = LocalConfiguration.current.screenWidthDp
     val fontScale = LocalDensity.current.fontScale
     return widthDp < 340 || fontScale > 1.15f
-}
-
-private fun formatBytes(bytes: Long): String {
-    if (bytes <= 0L) return "0 MB"
-    val mb = bytes / (1024.0 * 1024.0)
-    return String.format(Locale.US, "%.1f MB", mb)
 }
 
 private fun openExternalLink(context: Context, url: String, failureMessage: String) {

@@ -315,6 +315,9 @@ interface OfflineDao {
 
     @Query("DELETE FROM offline_songs WHERE videoId = :videoId")
     suspend fun delete(videoId: String)
+
+    @Query("DELETE FROM offline_songs")
+    suspend fun deleteAll()
 }
 
 /** DAO for albums and artists saved to the library. */

@@ -22,7 +22,12 @@ class OfflineManager(
     private val offlineDao: OfflineDao,
     private val innerTube: InnerTubeClient
 ) {
-    private val offlineDir = File(context.filesDir, "offline").apply { mkdirs() }
+    private val offlineDir = File(context.filesDir, "offline").apply {
+        mkdirs()
+        // A process death leaves the half-written file behind; nothing is
+        // downloading when this constructor runs, so it can always go.
+        listFiles().orEmpty().filter { it.extension == "tmp" }.forEach { it.delete() }
+    }
     private val client = OkHttpClient.Builder()
         .connectTimeout(15, TimeUnit.SECONDS)
         .readTimeout(60, TimeUnit.SECONDS)
@@ -81,6 +86,24 @@ class OfflineManager(
         } finally {
             tempFile.delete()
         }
+    }
+
+    /**
+     * Sizes of the finished downloads, keyed by `videoId`, for the download
+     * manager. Temporary files still being written are left out.
+     */
+    suspend fun storageByVideoId(): Map<String, Long> = withContext(Dispatchers.IO) {
+        offlineDir.listFiles().orEmpty()
+            .filter { it.isFile && it.extension == "audio" }
+            .associate { it.nameWithoutExtension to it.length() }
+    }
+
+    /**
+     * Deletes every downloaded file and offline index row.
+     */
+    suspend fun removeAll() = withContext(Dispatchers.IO) {
+        offlineDir.listFiles().orEmpty().forEach { it.delete() }
+        offlineDao.deleteAll()
     }
 
     /**

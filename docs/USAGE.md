@@ -91,7 +91,10 @@ Lyrics need a network connection. An offline download does not include lyrics.
 ## Offline
 
 - Open a song's menu and choose **Download**. Progress appears on the row.
-- Downloaded songs live under **Collection → Offline**.
+- Downloaded songs live under **Collection → Offline**. The gear opens
+  **Kelola unduhan**, which shows the song downloading now, how much space the
+  downloads take, and each downloaded song's size. Select rows and tap
+  **Hapus**, or use **Hapus semua unduhan**.
 - A playlist has a **Download** action, including a YouTube playlist opened
   from Explore search. Zyn pulls every remaining search page before starting,
   so a playlist longer than 100 songs downloads in full. Bulk downloads run one
@@ -110,6 +113,8 @@ Playback of downloaded songs does not need a network connection.
   playlist** to create it with the song inside. Playlists that already contain
   the song show a check and cannot be picked twice. Playlists are under
   **Collection → Playlists**.
+- A local playlist uses a collage cover made from its first four songs, in the
+  list and on its page.
 - A playlist header opens search, rename, sort, share, edit order, and delete.
   Swipe a row left or use its menu to remove it, then tap **Urungkan** to put
   it back. In edit order, drag the handle on a row to move it; sort rewrites

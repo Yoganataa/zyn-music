@@ -25,7 +25,6 @@ import androidx.compose.foundation.lazy.layout.LazyLayoutCacheWindow
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.filled.ArrowBack
-import androidx.compose.material.icons.automirrored.filled.QueueMusic
 import androidx.compose.material.icons.filled.Add
 import androidx.compose.material.icons.filled.Check
 import androidx.compose.material.icons.filled.DeleteOutline
@@ -38,6 +37,7 @@ import androidx.compose.material.icons.filled.MoreVert
 import androidx.compose.material.icons.filled.Pause
 import androidx.compose.material.icons.filled.PlayArrow
 import androidx.compose.material.icons.filled.Search
+import androidx.compose.material.icons.filled.Settings
 import androidx.compose.material.icons.filled.Share
 import androidx.compose.material.icons.filled.Shuffle
 import androidx.compose.material.icons.filled.Sort
@@ -70,7 +70,6 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.graphicsLayer
-import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.input.pointer.pointerInput
 import androidx.compose.ui.platform.LocalContext
@@ -94,6 +93,7 @@ import me.yoganata.zyn.data.model.PlaylistSummary
 import me.yoganata.zyn.player.QueueSourceKey
 import me.yoganata.zyn.ui.components.InlineSearchField
 import me.yoganata.zyn.ui.components.SectionEmptyState
+import me.yoganata.zyn.ui.components.PlaylistMosaic
 import me.yoganata.zyn.ui.components.SongListState
 import me.yoganata.zyn.ui.components.SongRow
 import me.yoganata.zyn.ui.components.SongThumbnail
@@ -152,7 +152,8 @@ internal fun CollectionTab(
     onLoadMoreRemotePlaylist: () -> Unit,
     onPlayRemotePlaylist: (Boolean) -> Unit,
     onToggleSavedAlbum: (PlaylistSummary) -> Unit,
-    onToggleSavedArtist: (PlaylistSummary) -> Unit
+    onToggleSavedArtist: (PlaylistSummary) -> Unit,
+    onOpenDownloadManager: () -> Unit
 ) {
     val favoritesLabel = stringResource(R.string.tab_favorites)
     val offlineLabel = stringResource(R.string.tab_offline)
@@ -208,7 +209,8 @@ internal fun CollectionTab(
             updateState = updateState,
             onOpenUpdate = onOpenUpdate,
             onOpenRemoteAlbum = onOpenRemoteAlbum,
-            onOpenRemoteArtist = onOpenRemoteArtist
+            onOpenRemoteArtist = onOpenRemoteArtist,
+            onOpenDownloadManager = onOpenDownloadManager
         )
     }
 }
@@ -238,7 +240,8 @@ private fun CollectionSection(
     updateState: UpdateUiState,
     onOpenUpdate: () -> Unit,
     onOpenRemoteAlbum: (PlaylistSummary) -> Unit,
-    onOpenRemoteArtist: (PlaylistSummary) -> Unit
+    onOpenRemoteArtist: (PlaylistSummary) -> Unit,
+    onOpenDownloadManager: () -> Unit
 ) {
     val favoritesLabel = stringResource(R.string.tab_favorites)
     val offlineLabel = stringResource(R.string.tab_offline)
@@ -305,7 +308,8 @@ private fun CollectionSection(
             isPlaying = isPlaying,
             onDownloadAll = null,
             onBack = onBack,
-            onAddToPlaylist = onAddToPlaylist
+            onAddToPlaylist = onAddToPlaylist,
+            onManage = onOpenDownloadManager
         )
         else -> SongCollectionDetailSection(
             viewModel = viewModel,
@@ -403,7 +407,8 @@ private fun SongCollectionDetailSection(
     isPlaying: Boolean,
     onDownloadAll: ((List<Song>) -> Unit)?,
     onBack: () -> Unit,
-    onAddToPlaylist: (Song) -> Unit
+    onAddToPlaylist: (Song) -> Unit,
+    onManage: (() -> Unit)? = null
 ) {
     SongCollectionDetail(
         title = title,
@@ -424,7 +429,8 @@ private fun SongCollectionDetailSection(
         onToggleOffline = viewModel::toggleOfflineDownload,
         onAddToPlaylist = onAddToPlaylist,
         onPlayNext = viewModel::playNextInQueue,
-        onAddToQueue = viewModel::addToQueue
+        onAddToQueue = viewModel::addToQueue,
+        onManage = onManage
     )
 }
 
@@ -718,12 +724,6 @@ private fun PlaylistDetailTop(
     onDownloadAll: () -> Unit
 ) {
     PlaylistDetailHeader(
-        title = playlistName,
-        subtitle = if (query.isBlank()) {
-            playlistStatsText(songs.size, totalSeconds)
-        } else {
-            pluralStringResource(R.plurals.playlist_search_count, visible.size, visible.size)
-        },
         searchOpen = searchOpen && !reorderMode,
         reorderMode = reorderMode,
         onBack = onBack,
@@ -735,6 +735,17 @@ private fun PlaylistDetailTop(
         onReorderMode = onReorderMode,
         onDelete = onDelete
     )
+    if (!reorderMode) {
+        PlaylistDetailCover(
+            title = playlistName,
+            subtitle = if (query.isBlank()) {
+                playlistStatsText(songs.size, totalSeconds)
+            } else {
+                pluralStringResource(R.plurals.playlist_search_count, visible.size, visible.size)
+            },
+            songs = songs
+        )
+    }
     if (searchOpen && !reorderMode) {
         InlineSearchField(
             query = query,
@@ -753,11 +764,9 @@ private fun PlaylistDetailTop(
     )
 }
 
-/** Playlist header with search, rename, sort, share, reorder, and delete. */
+/** Top bar of one local playlist with search, rename, sort, share, reorder, and delete. */
 @Composable
 private fun PlaylistDetailHeader(
-    title: String,
-    subtitle: String,
     searchOpen: Boolean,
     reorderMode: Boolean,
     onBack: () -> Unit,
@@ -782,19 +791,11 @@ private fun PlaylistDetailHeader(
                 contentDescription = stringResource(R.string.content_back)
             )
         }
-        Column(modifier = Modifier.weight(1f)) {
-            Text(
-                text = title,
-                style = MaterialTheme.typography.titleLarge,
-                maxLines = 2,
-                overflow = TextOverflow.Ellipsis
-            )
-            Text(
-                text = subtitle,
-                style = MaterialTheme.typography.bodySmall,
-                color = MaterialTheme.colorScheme.onSurfaceVariant
-            )
-        }
+        Text(
+            text = stringResource(R.string.tab_playlists),
+            style = MaterialTheme.typography.titleMedium,
+            modifier = Modifier.weight(1f)
+        )
         if (reorderMode) {
             TextButton(onClick = onDoneReorder) {
                 Text(stringResource(R.string.playlist_reorder_done))
@@ -861,6 +862,44 @@ private fun PlaylistDetailHeader(
                     )
                 }
             }
+        }
+    }
+}
+
+/** Collage cover, name, and stats of one local playlist. */
+@Composable
+private fun PlaylistDetailCover(
+    title: String,
+    subtitle: String,
+    songs: List<Song>
+) {
+    val thumbnails = remember(songs) { songs.map { it.thumbnailUrl } }
+    Row(
+        modifier = Modifier
+            .fillMaxWidth()
+            .padding(horizontal = 20.dp, vertical = 4.dp),
+        verticalAlignment = Alignment.CenterVertically
+    ) {
+        PlaylistMosaic(
+            thumbnails = thumbnails,
+            size = 108.dp,
+            decodeSizePx = 226,
+            cornerRadius = 16.dp
+        )
+        Spacer(Modifier.width(16.dp))
+        Column(modifier = Modifier.weight(1f)) {
+            Text(
+                text = title,
+                style = MaterialTheme.typography.titleLarge,
+                maxLines = 3,
+                overflow = TextOverflow.Ellipsis
+            )
+            Spacer(Modifier.height(4.dp))
+            Text(
+                text = subtitle,
+                style = MaterialTheme.typography.bodySmall,
+                color = MaterialTheme.colorScheme.onSurfaceVariant
+            )
         }
     }
 }
@@ -1102,7 +1141,8 @@ private fun SongCollectionDetail(
     onToggleOffline: (Song) -> Unit,
     onAddToPlaylist: (Song) -> Unit,
     onPlayNext: (Song) -> Unit,
-    onAddToQueue: (Song) -> Unit
+    onAddToQueue: (Song) -> Unit,
+    onManage: (() -> Unit)? = null
 ) {
     val visibleSongs = remember(songs) { songs.distinctBy { it.videoId } }
     val totalSeconds = remember(visibleSongs) { visibleSongs.sumOf { it.durationSec } }
@@ -1111,7 +1151,8 @@ private fun SongCollectionDetail(
         DetailHeader(
             title = title,
             subtitle = playlistStatsText(visibleSongs.size, totalSeconds),
-            onBack = onBack
+            onBack = onBack,
+            onManage = onManage
         )
         DetailActionRow(
             playEnabled = visibleSongs.isNotEmpty(),
@@ -1162,20 +1203,12 @@ internal fun PlaylistRow(
             .padding(start = 12.dp, top = 10.dp, bottom = 10.dp, end = 4.dp),
         verticalAlignment = Alignment.CenterVertically
     ) {
-        Box(
-            modifier = Modifier
-                .size(44.dp)
-                .clip(RoundedCornerShape(12.dp))
-                .background(Brush.linearGradient(PlaylistGradient)),
-            contentAlignment = Alignment.Center
-        ) {
-            Icon(
-                imageVector = Icons.AutoMirrored.Filled.QueueMusic,
-                contentDescription = null,
-                tint = MaterialTheme.colorScheme.primary,
-                modifier = Modifier.size(22.dp)
-            )
-        }
+        PlaylistMosaic(
+            thumbnails = playlist.songs.map { it.thumbnailUrl },
+            size = 44.dp,
+            decodeSizePx = 120,
+            cornerRadius = 12.dp
+        )
         Spacer(Modifier.width(12.dp))
         Column(modifier = Modifier.weight(1f)) {
             Text(
@@ -1240,7 +1273,8 @@ internal fun DetailHeader(
     title: String,
     subtitle: String,
     onBack: () -> Unit,
-    onAdd: (() -> Unit)? = null
+    onAdd: (() -> Unit)? = null,
+    onManage: (() -> Unit)? = null
 ) {
     Row(
         modifier = Modifier
@@ -1266,6 +1300,15 @@ internal fun DetailHeader(
                 style = MaterialTheme.typography.bodySmall,
                 color = MaterialTheme.colorScheme.onSurfaceVariant
             )
+        }
+        if (onManage != null) {
+            IconButton(onClick = onManage, modifier = Modifier.size(44.dp)) {
+                Icon(
+                    imageVector = Icons.Default.Settings,
+                    contentDescription = stringResource(R.string.offline_manage),
+                    tint = MaterialTheme.colorScheme.onSurfaceVariant
+                )
+            }
         }
         if (onAdd != null) {
             IconButton(onClick = onAdd, modifier = Modifier.size(44.dp)) {

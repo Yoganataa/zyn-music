@@ -333,18 +333,26 @@ class MainViewModel(application: Application) : AndroidViewModel(application) {
         .map { it.toSet() }
         .stateIn(viewModelScope, SharingStarted.WhileSubscribed(5_000), emptySet())
 
+    private val _offlineStorage = MutableStateFlow<Map<String, Long>>(emptyMap())
+
+    /** Download sizes per `videoId`; refreshed whenever a file is added or removed. */
+    val offlineStorage: StateFlow<Map<String, Long>> = _offlineStorage.asStateFlow()
+
     /** Offline download progress per `videoId` (0f–1f) for list indicators. */
     private val offlineDownloads = OfflineDownloads(
         manager = offlineManager,
         scope = viewModelScope,
         offlineIds = offlineIds,
         targetBitrate = { playback.state.value.audioQuality.targetBps },
-        onStatus = { _statusMessage.value = it }
+        onStatus = { _statusMessage.value = it },
+        onLibraryChanged = { _offlineStorage.value = offlineManager.storageByVideoId() }
     )
     val downloadProgress: StateFlow<Map<String, Float>> = offlineDownloads.progress
+    val activeDownloads: StateFlow<List<Song>> = offlineDownloads.active
 
     init {
         loadHomeQuickPicks()
+        viewModelScope.launch { _offlineStorage.value = offlineManager.storageByVideoId() }
         // Personalization must not compete with the first frame for IO/CPU.
         viewModelScope.launch {
             delay(800)
@@ -1313,6 +1321,10 @@ class MainViewModel(application: Application) : AndroidViewModel(application) {
 
     /** Downloads or removes [song] from offline storage. */
     fun toggleOfflineDownload(song: Song) = offlineDownloads.toggle(song)
+
+    fun removeOfflineSongs(songs: List<Song>) = offlineDownloads.removeSongs(songs)
+
+    fun removeAllOfflineDownloads() = offlineDownloads.removeAllDownloads()
 
     /** Downloads every song in [songs] sequentially for offline mode. */
     fun downloadAllSongs(songs: List<Song>) = offlineDownloads.downloadAll(songs)
