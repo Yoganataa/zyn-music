@@ -35,6 +35,11 @@ Both pickers can be reopened later from Settings.
 - Tapping a song starts its list from that song: the queue is replaced and the
   tapped track plays. Tapping the song that is already playing toggles
   play/pause. Use **Add to queue** when you want to keep the current queue.
+- Typing in the Explore search field lists YouTube's suggestions under it; tap
+  one to search for it, or press search to use the typed text. **New releases**
+  lists recently published albums and music videos, and **Charts** lists the
+  video charts and top artists for the picked country, with every country and
+  Global in the picker.
 - Explore search has **Semua**, **Lagu**, **Video**, **Album**, **Artis**,
   **Playlist**, and **Pilihan** chips. Playlist cards open the full playlist,
   albums open their track list, artist results open the full artist page (top

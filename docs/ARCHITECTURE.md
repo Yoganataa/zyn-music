@@ -14,6 +14,8 @@ MusicApplication (lazy singletons)
         └── MainScreen (shell + tabs)
               └── MainViewModel (screen, Home, Explore)
                     ├── ExploreSearch (query, results, remote playlist)
+                    ├── ExploreDiscover (New releases, Charts, country)
+                    ├── SearchSuggestions (debounced autocomplete)
                     ├── ArtistSetup (genre artist suggestions + paging)
                     ├── SongCredits (credits sheet state)
                     ├── PersonalHomeCoordinator (rows, seeds, taste caches)
@@ -30,7 +32,9 @@ bottom chrome is one floating dock: a 64 dp navigation row under an optional
 mini player section, with 20 dp side margins, a 16 dp bottom margin, 28 dp
 corners, and a 420 dp maximum width. The dock overlays the tab lists, and
 `LocalBottomContentPadding` animates the list inset so the last row scrolls
-clear above it. Tab bodies live in `ui/tabs/`; shared cards and rows live in
+clear above it. While a search query is being typed the navigation row collapses
+and only the mini player stays, as YouTube Music does, so suggestions keep room
+above the keyboard on a 320 dp screen. Tab bodies live in `ui/tabs/`; shared cards and rows live in
 `ui/components/`; the player is split into `PlayerScreen`, `PlayerPanels`, and
 `WaveSeekBar`.
 
@@ -41,6 +45,7 @@ clear above it. Tab bodies live in `ui/tabs/`; shared cards and rows live in
 | Screen, selected tab, section | `MainScreen` | Compose `rememberSaveable`, no ViewModel round trip |
 | Home feed, chips, Explore chart, personal rows | `MainViewModel` | Network + cache work, hidden feedback; row assembly in `PersonalHomeCoordinator` |
 | Explore search, filter, continuations, remote playlist | `ExploreSearch` | Delegated by `MainViewModel`; keeps the ViewModel under the file budget |
+| Explore suggestions, New releases, Charts, country picker | `SearchSuggestions`, `ExploreDiscover` | Delegated by `MainViewModel`; debounced autocomplete and two browse pages |
 | Local playlist CRUD, saved order, removal undo | `LocalPlaylists` | Delegated by `MainViewModel`; writes positions in one transaction |
 | Offline download progress, bulk queue | `OfflineDownloads` | Delegated by `MainViewModel`; stops with the process |
 | Genre artist suggestions and paging | `ArtistSetup` | Delegated by `MainViewModel`; live YouTube data only |
@@ -145,6 +150,15 @@ the handoff. Do not move playback into the ViewModel or the UI.
   Settings picker search; `MainViewModel` only exposes its flows.
 - Explore uses YouTube's `FEmusic_moods_and_genres` grid and the regional
   `FEmusic_charts` playlist instead of a trending search.
+- Explore's typed query asks `music/get_search_suggestions` after a 220 ms
+  debounce and reads `searchSuggestionRenderer.suggestion.runs`; a suggestion
+  runs the normal search. The blank page adds `FEmusic_new_releases` (album and
+  music-video carousels) and `FEmusic_charts` as full pages. The charts country
+  list comes from the sort-filter menu's `formItemEntityKey` entries mapped to
+  `frameworkUpdates.entityBatchUpdate.musicFormBooleanChoice.opaqueToken`; a pick
+  re-browses with `formData.selectedValues`, where `ZZ` means Global, and the
+  country labels are exactly YouTube's localized ones. There is no app-side cap
+  on the charts shelves or the new-release carousels.
 - Explore search keeps seven result kinds: songs, videos, albums, artists,
   community playlists, and featured editorial playlists, next to "Semua". Songs
   and playlists use YouTube's search filters, albums open by browse id, and

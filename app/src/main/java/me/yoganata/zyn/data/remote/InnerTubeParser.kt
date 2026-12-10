@@ -193,10 +193,16 @@ object InnerTubeParser {
         val title = extractTextNode(item.optJSONObject("title"))?.trim().orEmpty()
         if (title.isEmpty()) return null
         val subtitle = extractTextNode(item.optJSONObject("subtitle"))?.trim().orEmpty()
-        val thumbs = item.optJSONObject("thumbnail")
+        // Album and artist cards on browse pages wrap the image in
+        // `thumbnailRenderer`; search rows use a bare `thumbnail`.
+        val thumbs = item.optJSONObject("thumbnailRenderer")
             ?.optJSONObject("musicThumbnailRenderer")
             ?.optJSONObject("thumbnail")
             ?.optJSONArray("thumbnails")
+            ?: item.optJSONObject("thumbnail")
+                ?.optJSONObject("musicThumbnailRenderer")
+                ?.optJSONObject("thumbnail")
+                ?.optJSONArray("thumbnails")
         return CollectionSummary(
             browseId = browseId,
             title = title,
@@ -427,6 +433,286 @@ object InnerTubeParser {
             }
         }
         return null
+    }
+
+    /**
+     * Reads `FEmusic_new_releases`. The page mixes album/single cards and video
+     * cards in separate carousels; each carousel is classified by its first
+     * card's navigation target instead of the localized section title.
+     */
+    fun parseNewReleases(node: Any?): NewReleases {
+        val albums = mutableListOf<CollectionSummary>()
+        val videos = mutableListOf<Song>()
+        val sections = browseSectionList(node) ?: return NewReleases(emptyList(), emptyList())
+        for (i in 0 until sections.length()) {
+            val contents = sections.optJSONObject(i)
+                ?.optJSONObject("musicCarouselShelfRenderer")
+                ?.optJSONArray("contents")
+                ?: continue
+            val first = contents.optJSONObject(0)
+                ?.optJSONObject("musicTwoRowItemRenderer")
+                ?: continue
+            val nav = first.optJSONObject("navigationEndpoint") ?: continue
+            when {
+                nav.optJSONObject("browseEndpoint") != null ->
+                    albums += parseCollectionsFromJsonTree(contents, CollectionSummary.Kind.ALBUM)
+                nav.optJSONObject("watchEndpoint") != null ->
+                    videos += parseTwoRowSongs(contents)
+            }
+        }
+        return NewReleases(
+            albums = albums.distinctBy { it.browseId },
+            videos = videos.distinctBy { it.videoId }
+        )
+    }
+
+    /**
+     * Reads `FEmusic_charts` for the selected country. The country menu is a
+     * form: each option's `formItemEntityKey` maps to a
+     * `musicFormBooleanChoice` mutation that carries the two-letter code to
+     * send back as `formData.selectedValues`.
+     */
+    fun parseChartsPage(node: Any?): ChartsPage? {
+        if (node !is JSONObject) return null
+        val sections = browseSectionList(node) ?: return null
+        val choices = mutableMapOf<String, Pair<String, Boolean>>()
+        val mutations = node.optJSONObject("frameworkUpdates")
+            ?.optJSONObject("entityBatchUpdate")
+            ?.optJSONArray("mutations")
+        if (mutations != null) {
+            for (i in 0 until mutations.length()) {
+                val choice = mutations.optJSONObject(i)
+                    ?.optJSONObject("payload")
+                    ?.optJSONObject("musicFormBooleanChoice")
+                    ?: continue
+                val id = choice.optString("id")
+                val token = choice.optString("opaqueToken")
+                if (id.isNotBlank() && token.isNotBlank()) {
+                    choices[id] = token to choice.optBoolean("selected")
+                }
+            }
+        }
+
+        val countries = mutableListOf<ChartCountry>()
+        var selectedCode = ""
+        var selectedLabel = ""
+        for (i in 0 until sections.length()) {
+            val shelf = sections.optJSONObject(i)?.optJSONObject("musicShelfRenderer") ?: continue
+            val filter = shelf.optJSONArray("subheaders")
+                ?.optJSONObject(0)
+                ?.optJSONObject("musicSideAlignedItemRenderer")
+                ?.optJSONArray("startItems")
+                ?.optJSONObject(0)
+                ?.optJSONObject("musicSortFilterButtonRenderer")
+                ?: continue
+            selectedLabel = extractTextNode(filter.optJSONObject("title"))?.trim().orEmpty()
+            val options = filter.optJSONObject("menu")
+                ?.optJSONObject("musicMultiSelectMenuRenderer")
+                ?.optJSONArray("options")
+                ?: continue
+            for (j in 0 until options.length()) {
+                val option = options.optJSONObject(j)
+                    ?.optJSONObject("musicMultiSelectMenuItemRenderer")
+                    ?: continue
+                val label = extractTextNode(option.optJSONObject("title"))?.trim().orEmpty()
+                val key = option.optString("formItemEntityKey")
+                val choice = choices[key] ?: continue
+                if (label.isEmpty()) continue
+                countries += ChartCountry(code = choice.first, label = label)
+                if (choice.second) {
+                    selectedCode = choice.first
+                    selectedLabel = label
+                }
+            }
+            break
+        }
+
+        val shelves = mutableListOf<ChartShelf>()
+        for (i in 0 until sections.length()) {
+            val carousel = sections.optJSONObject(i)?.optJSONObject("musicCarouselShelfRenderer") ?: continue
+            val contents = carousel.optJSONArray("contents") ?: continue
+            if (contents.length() == 0) continue
+            val title = extractTextNode(
+                carousel.optJSONObject("header")
+                    ?.optJSONObject("musicCarouselShelfBasicHeaderRenderer")
+                    ?.optJSONObject("title")
+            )?.trim().orEmpty()
+            val first = contents.optJSONObject(0) ?: continue
+            val playlists = if (first.has("musicTwoRowItemRenderer")) {
+                parseTwoRowPlaylists(contents)
+            } else {
+                emptyList()
+            }
+            val artists = if (playlists.isEmpty()) {
+                parseCollectionsFromJsonTree(contents, CollectionSummary.Kind.ARTIST)
+            } else {
+                emptyList()
+            }
+            if (playlists.isNotEmpty() || artists.isNotEmpty()) {
+                shelves += ChartShelf(
+                    title = title,
+                    playlists = playlists.distinctBy { it.browseId },
+                    artists = artists.distinctBy { it.browseId }
+                )
+            }
+        }
+
+        return ChartsPage(
+            selectedCountryCode = selectedCode,
+            selectedCountryLabel = selectedLabel,
+            countries = countries.distinctBy { it.code },
+            shelves = shelves
+        )
+    }
+
+    /** Reads the text suggestions from `music/get_search_suggestions`. */
+    fun parseSearchSuggestions(node: Any?): List<String> {
+        val out = LinkedHashSet<String>()
+        collectSearchSuggestions(node, out)
+        return out.toList()
+    }
+
+    private fun collectSearchSuggestions(node: Any?, out: MutableSet<String>) {
+        when (node) {
+            is JSONObject -> {
+                val suggestion = node.optJSONObject("searchSuggestionRenderer")
+                if (suggestion != null) {
+                    val text = extractTextNode(suggestion.optJSONObject("suggestion"))?.trim().orEmpty()
+                    if (text.isNotEmpty()) out.add(text)
+                    return
+                }
+                val keys = node.keys()
+                while (keys.hasNext()) {
+                    collectSearchSuggestions(node.opt(keys.next()), out)
+                }
+            }
+            is JSONArray -> {
+                for (i in 0 until node.length()) {
+                    collectSearchSuggestions(node.opt(i), out)
+                }
+            }
+        }
+    }
+
+    /** The `sectionListRenderer.contents` of a single-column browse page. */
+    private fun browseSectionList(node: Any?): JSONArray? =
+        (node as? JSONObject)
+            ?.optJSONObject("contents")
+            ?.optJSONObject("singleColumnBrowseResultsRenderer")
+            ?.optJSONArray("tabs")
+            ?.optJSONObject(0)
+            ?.optJSONObject("tabRenderer")
+            ?.optJSONObject("content")
+            ?.optJSONObject("sectionListRenderer")
+            ?.optJSONArray("contents")
+
+    /** Walks a carousel for two-row cards that play a video. */
+    private fun parseTwoRowSongs(node: Any?): List<Song> {
+        val out = mutableListOf<Song>()
+        collectTwoRowSongs(node, out)
+        return out
+    }
+
+    private fun collectTwoRowSongs(node: Any?, out: MutableList<Song>) {
+        when (node) {
+            is JSONObject -> {
+                if (node.has("musicTwoRowItemRenderer")) {
+                    parseTwoRowSong(node.getJSONObject("musicTwoRowItemRenderer"))?.let { out.add(it) }
+                    return
+                }
+                val keys = node.keys()
+                while (keys.hasNext()) {
+                    collectTwoRowSongs(node.opt(keys.next()), out)
+                }
+            }
+            is JSONArray -> {
+                for (i in 0 until node.length()) {
+                    collectTwoRowSongs(node.opt(i), out)
+                }
+            }
+        }
+    }
+
+    private fun parseTwoRowSong(item: JSONObject): Song? {
+        val videoId = item.optJSONObject("navigationEndpoint")
+            ?.optJSONObject("watchEndpoint")
+            ?.optString("videoId")
+            ?.takeIf { it.isNotBlank() }
+            ?: return null
+        val title = extractTextNode(item.optJSONObject("title"))?.trim().orEmpty()
+        if (title.isEmpty()) return null
+        val subtitle = extractTextNode(item.optJSONObject("subtitle"))?.trim().orEmpty()
+        val artist = subtitle.substringBefore(" • ").trim().ifBlank { "Unknown Artist" }
+        val thumbs = item.optJSONObject("thumbnailRenderer")
+            ?.optJSONObject("musicThumbnailRenderer")
+            ?.optJSONObject("thumbnail")
+            ?.optJSONArray("thumbnails")
+        return Song(
+            videoId = videoId,
+            title = title,
+            artist = artist,
+            thumbnailUrl = pickThumbnailUrl(thumbs),
+            durationSec = 0L
+        )
+    }
+
+    /** Walks a carousel for two-row `VL…` playlist cards. */
+    private fun parseTwoRowPlaylists(node: Any?): List<PlaylistSummary> {
+        val out = mutableListOf<PlaylistSummary>()
+        collectTwoRowPlaylists(node, out)
+        return out
+    }
+
+    private fun collectTwoRowPlaylists(node: Any?, out: MutableList<PlaylistSummary>) {
+        when (node) {
+            is JSONObject -> {
+                if (node.has("musicTwoRowItemRenderer")) {
+                    parseTwoRowPlaylist(node.getJSONObject("musicTwoRowItemRenderer"))?.let { out.add(it) }
+                    return
+                }
+                val keys = node.keys()
+                while (keys.hasNext()) {
+                    collectTwoRowPlaylists(node.opt(keys.next()), out)
+                }
+            }
+            is JSONArray -> {
+                for (i in 0 until node.length()) {
+                    collectTwoRowPlaylists(node.opt(i), out)
+                }
+            }
+        }
+    }
+
+    private fun parseTwoRowPlaylist(item: JSONObject): PlaylistSummary? {
+        val browseId = item.optJSONObject("navigationEndpoint")
+            ?.optJSONObject("browseEndpoint")
+            ?.optString("browseId")
+            .orEmpty()
+        if (!browseId.startsWith("VL")) return null
+        val title = extractTextNode(item.optJSONObject("title"))?.trim().orEmpty()
+        if (title.isEmpty()) return null
+        val subtitleRuns = item.optJSONObject("subtitle")?.optJSONArray("runs")
+        val subtitle = buildString {
+            if (subtitleRuns != null) {
+                for (i in 0 until subtitleRuns.length()) {
+                    append(subtitleRuns.optJSONObject(i)?.optString("text").orEmpty())
+                }
+            }
+        }.trim()
+        val author = subtitleRuns?.optJSONObject(0)?.optString("text")
+            ?.takeIf { it.isNotBlank() }
+            ?: "YouTube Music"
+        val thumbs = item.optJSONObject("thumbnailRenderer")
+            ?.optJSONObject("musicThumbnailRenderer")
+            ?.optJSONObject("thumbnail")
+            ?.optJSONArray("thumbnails")
+        return PlaylistSummary(
+            browseId = browseId,
+            title = title,
+            author = author,
+            subtitle = subtitle,
+            thumbnailUrl = pickThumbnailUrl(thumbs)
+        )
     }
 
     /**

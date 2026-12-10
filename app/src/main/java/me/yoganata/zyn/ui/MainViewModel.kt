@@ -153,6 +153,16 @@ class MainViewModel(application: Application) : AndroidViewModel(application) {
         hasNetwork = { app.hasNetwork() },
         onStatus = { _statusMessage.value = it }
     )
+    private val suggestions = SearchSuggestions(
+        innerTube = innerTube,
+        scope = viewModelScope,
+        hasNetwork = { app.hasNetwork() }
+    )
+    private val discover = ExploreDiscover(
+        innerTube = innerTube,
+        scope = viewModelScope,
+        hasNetwork = { app.hasNetwork() }
+    )
 
     private val _isLoading = MutableStateFlow(false)
     val isLoading: StateFlow<Boolean> = _isLoading.asStateFlow()
@@ -208,6 +218,10 @@ class MainViewModel(application: Application) : AndroidViewModel(application) {
     val remotePlaylist: StateFlow<ExploreSearch.RemotePlaylistState?> = exploreSearch.remotePlaylist
     val isPreparingPlaylist: StateFlow<Boolean> = exploreSearch.isPreparingPlaylist
     val songCreditsState: StateFlow<SongCredits.State?> = creditsController.state
+    val searchSuggestions: StateFlow<List<String>> = suggestions.items
+    val discoverPage: StateFlow<ExploreDiscover.Page> = discover.page
+    val newReleasesState: StateFlow<ExploreDiscover.NewReleasesState> = discover.newReleases
+    val chartsState: StateFlow<ExploreDiscover.ChartsState> = discover.charts
 
     // In-memory chip feed cache; only the last chip feed is persisted.
     private val chipCache = object : LinkedHashMap<String, List<Song>>(8, 0.75f, true) {
@@ -868,6 +882,7 @@ class MainViewModel(application: Application) : AndroidViewModel(application) {
 
     /** Searches through InnerTube; a blank query returns to Explore's default view. */
     fun search(query: String) {
+        suggestions.clear()
         val term = query.trim()
         if (term.isNotEmpty()) {
             val next = (listOf(term) + _recentSearches.value.filterNot {
@@ -923,6 +938,21 @@ class MainViewModel(application: Application) : AndroidViewModel(application) {
     fun retrySongCredits() = creditsController.retry()
 
     fun closeSongCredits() = creditsController.close()
+
+    /** Updates the Explore autocomplete list; blank input clears it. */
+    fun loadSearchSuggestions(query: String) = suggestions.load(query)
+
+    fun openNewReleases() = discover.openNewReleases()
+
+    fun openCharts() = discover.openCharts()
+
+    fun closeDiscoverPage() = discover.closePage()
+
+    fun retryNewReleases() = discover.loadNewReleases(force = true)
+
+    fun retryCharts() = discover.loadCharts(force = true)
+
+    fun selectChartCountry(code: String) = discover.selectCountry(code)
 
     fun closeRemotePlaylist() = exploreSearch.closePlaylist()
 
@@ -1008,10 +1038,12 @@ class MainViewModel(application: Application) : AndroidViewModel(application) {
         }
     }
 
-    /** Loads Explore's YouTube genre grid and the regional chart when needed. */
+    /** Loads Explore's YouTube rows: moods, chart, new releases, and charts. */
     fun loadExplore() {
         exploreGenreState.load()
         loadChart()
+        discover.loadNewReleases()
+        discover.loadCharts()
     }
 
     /** Loads or reuses the regional chart playlist. */

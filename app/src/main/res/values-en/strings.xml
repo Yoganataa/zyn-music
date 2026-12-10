@@ -199,6 +199,15 @@
     <string name="search_playlist_failed">Could not load the playlist</string>
     <string name="search_playlist_empty">This playlist has no songs</string>
     <string name="search_playlist_preparing">Preparing all songs…</string>
+    <string name="explore_new_releases">New releases</string>
+    <string name="explore_new_releases_subtitle">Latest albums, singles, and videos</string>
+    <string name="explore_charts">Charts</string>
+    <string name="explore_charts_subtitle">YouTube Music charts</string>
+    <string name="explore_show_all">Show all</string>
+    <string name="explore_search_for">Search for "%1$s"</string>
+    <string name="explore_country_picker">Choose country</string>
+    <string name="explore_load_failed">Could not load from YouTube</string>
+    <string name="explore_new_videos">Music videos</string>
     <string name="search_retry">Try again</string>
     <string name="search_recent_title">Recent searches</string>
     <string name="search_recent_clear">Clear</string>

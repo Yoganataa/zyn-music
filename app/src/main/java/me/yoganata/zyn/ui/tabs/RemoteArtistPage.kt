@@ -452,7 +452,7 @@ private fun ArtistCollectionShelf(
             horizontalArrangement = Arrangement.spacedBy(12.dp)
         ) {
             items(items = collections, key = { it.browseId }) { collection ->
-                ArtistCollectionCard(
+                CollectionCard(
                     collection = collection,
                     round = round,
                     onClick = { onOpen(collection.asPlaylistSummary()) }
@@ -463,7 +463,7 @@ private fun ArtistCollectionShelf(
 }
 
 @Composable
-private fun ArtistCollectionCard(
+internal fun CollectionCard(
     collection: CollectionSummary,
     round: Boolean,
     onClick: () -> Unit

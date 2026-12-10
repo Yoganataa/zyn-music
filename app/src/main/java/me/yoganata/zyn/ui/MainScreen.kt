@@ -202,6 +202,10 @@ fun MainScreen(viewModel: MainViewModel) {
     val hiddenUndo by viewModel.hiddenUndo.collectAsState()
     val playlistRemoval by viewModel.playlistRemoval.collectAsState()
     val songCreditsState by viewModel.songCreditsState.collectAsState()
+    val searchSuggestions by viewModel.searchSuggestions.collectAsState()
+    val discoverPage by viewModel.discoverPage.collectAsState()
+    val newReleasesState by viewModel.newReleasesState.collectAsState()
+    val chartsState by viewModel.chartsState.collectAsState()
     val updateState by viewModel.updateState.collectAsState()
     val availableUpdate by viewModel.availableUpdate.collectAsState()
     val updateSheetVisible by viewModel.updateSheetVisible.collectAsState()
@@ -285,7 +289,16 @@ fun MainScreen(viewModel: MainViewModel) {
     val slidePx = with(LocalDensity.current) { motion.slide.dp.roundToPx() }
     val navBarInset = WindowInsets.navigationBars.asPaddingValues().calculateBottomPadding()
     val miniPlayerVisible = playerState.currentSong != null
-    val chromeHeight = NavRowHeight + ChromeBottomMargin + navBarInset +
+    // Typing a query hides the tab row, as YouTube Music does, so the field and
+    // its suggestions keep a usable strip above the mini player on short screens.
+    val searchTyping = selectedTab == TAB_EXPLORE &&
+        remotePlaylist == null &&
+        discoverPage == ExploreDiscover.Page.NONE &&
+        exploreQuery.isNotBlank() &&
+        exploreQuery != submittedQuery
+    val navigationVisible = !searchTyping
+    val chromeHeight = (if (navigationVisible) NavRowHeight else 0.dp) +
+        ChromeBottomMargin + navBarInset +
         if (miniPlayerVisible) MiniPlayerSectionHeight else 0.dp
     val contentBottomPadding by animateDpAsState(
         targetValue = chromeHeight + BottomContentGap,
@@ -402,6 +415,10 @@ fun MainScreen(viewModel: MainViewModel) {
                                     chartTitle = chartTitle,
                                     chartSongs = chartSongs,
                                     isLoadingChart = isLoadingChart,
+                                    discoverPage = discoverPage,
+                                    newReleasesState = newReleasesState,
+                                    chartsState = chartsState,
+                                    searchSuggestions = searchSuggestions,
                                     genres = exploreGenres,
                                     selectedGenre = selectedExploreGenre,
                                     genreSongs = exploreGenreSongs,
@@ -412,10 +429,15 @@ fun MainScreen(viewModel: MainViewModel) {
                                     favoriteIds = favoriteIds,
                                     offlineIds = offlineIds,
                                     downloadProgress = downloadProgress,
-                                    onQueryChange = { exploreQuery = it },
+                                    onQueryChange = { value ->
+                                        exploreQuery = value
+                                        viewModel.loadSearchSuggestions(value)
+                                    },
                                     onSearch = { query ->
-                                        submittedQuery = query.trim()
-                                        viewModel.search(query)
+                                        val trimmed = query.trim()
+                                        exploreQuery = trimmed
+                                        submittedQuery = trimmed
+                                        viewModel.search(trimmed)
                                     },
                                     onSearchFilterChange = viewModel::setSearchFilter,
                                     onLoadMoreSearch = viewModel::loadMoreSearch,
@@ -428,6 +450,12 @@ fun MainScreen(viewModel: MainViewModel) {
                                     onToggleSavedAlbum = viewModel.libraryCollection::toggleAlbum,
                                     onToggleSavedArtist = viewModel.libraryCollection::toggleArtist,
                                     onClearRecentSearches = viewModel::clearRecentSearches,
+                                    onOpenNewReleases = viewModel::openNewReleases,
+                                    onOpenCharts = viewModel::openCharts,
+                                    onCloseDiscoverPage = viewModel::closeDiscoverPage,
+                                    onRetryNewReleases = viewModel::retryNewReleases,
+                                    onRetryCharts = viewModel::retryCharts,
+                                    onSelectChartCountry = viewModel::selectChartCountry,
                                     onRemoveRecentSearch = viewModel::removeRecentSearch,
                                     onSelectGenre = viewModel::selectExploreGenre,
                                     onOpenSettings = { showSettings = true },
@@ -504,9 +532,13 @@ fun MainScreen(viewModel: MainViewModel) {
                         shadowDp = viewModel.deviceProfile.navShadowDp,
                         onSelectTab = { tab ->
                             collectionFromHome = false
-                            if (tab != selectedTab) viewModel.closeRemotePlaylistStack()
+                            if (tab != selectedTab) {
+                                viewModel.closeRemotePlaylistStack()
+                                viewModel.closeDiscoverPage()
+                            }
                             selectedTab = tab
                         },
+                        showNavigation = navigationVisible,
                         motion = motion,
                         modifier = Modifier.align(Alignment.BottomCenter)
                     )
@@ -520,9 +552,14 @@ fun MainScreen(viewModel: MainViewModel) {
                     .padding(bottom = contentBottomPadding)
             )
 
-            BackHandler(enabled = selectedTab != TAB_HOME || remotePlaylist != null) {
+            BackHandler(
+                enabled = selectedTab != TAB_HOME ||
+                    remotePlaylist != null ||
+                    discoverPage != ExploreDiscover.Page.NONE
+            ) {
                 when {
                     remotePlaylist != null -> viewModel.closeRemotePlaylist()
+                    discoverPage != ExploreDiscover.Page.NONE -> viewModel.closeDiscoverPage()
                     selectedTab != TAB_COLLECTION -> selectedTab = TAB_HOME
                     selectedPlaylistId != -1L -> selectedPlaylistId = -1L
                     collectionSection != SECTION_HUB -> {
@@ -795,6 +832,7 @@ private fun BottomChrome(
     onOpenPlayer: () -> Unit,
     selectedTab: Int,
     shadowDp: Int,
+    showNavigation: Boolean,
     onSelectTab: (Int) -> Unit,
     motion: Motion,
     modifier: Modifier = Modifier
@@ -877,10 +915,24 @@ private fun BottomChrome(
                     }
                 }
             }
-            BottomNavigationBar(
-                selectedTab = selectedTab,
-                onSelect = onSelectTab
-            )
+            AnimatedVisibility(
+                visible = showNavigation,
+                enter = fadeIn(motion.spec(motion.short)) +
+                    expandVertically(
+                        animationSpec = motion.spec(motion.short),
+                        expandFrom = Alignment.Bottom
+                    ),
+                exit = fadeOut(motion.spec(motion.short)) +
+                    shrinkVertically(
+                        animationSpec = motion.spec(motion.short),
+                        shrinkTowards = Alignment.Bottom
+                    )
+            ) {
+                BottomNavigationBar(
+                    selectedTab = selectedTab,
+                    onSelect = onSelectTab
+                )
+            }
         }
     }
 }

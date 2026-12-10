@@ -198,6 +198,15 @@
     <string name="search_playlist_failed">Gagal memuat playlist</string>
     <string name="search_playlist_empty">Playlist ini tidak punya lagu</string>
     <string name="search_playlist_preparing">Menyiapkan semua lagu…</string>
+    <string name="explore_new_releases">Rilis baru</string>
+    <string name="explore_new_releases_subtitle">Album, singel, dan video terbaru</string>
+    <string name="explore_charts">Tangga lagu</string>
+    <string name="explore_charts_subtitle">Tangga lagu YouTube</string>
+    <string name="explore_show_all">Selengkapnya</string>
+    <string name="explore_search_for">Cari "%1$s"</string>
+    <string name="explore_country_picker">Pilih negara</string>
+    <string name="explore_load_failed">Gagal memuat dari YouTube</string>
+    <string name="explore_new_videos">Video musik</string>
     <string name="search_retry">Coba lagi</string>
     <string name="search_recent_title">Pencarian terakhir</string>
     <string name="search_recent_clear">Hapus</string>

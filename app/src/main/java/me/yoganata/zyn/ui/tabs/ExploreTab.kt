@@ -44,7 +44,9 @@ import me.yoganata.zyn.R
 import me.yoganata.zyn.data.model.CollectionSummary
 import me.yoganata.zyn.data.model.HomeChip
 import me.yoganata.zyn.data.model.PlaylistSummary
+import me.yoganata.zyn.data.model.asPlaylistSummary
 import me.yoganata.zyn.data.model.Song
+import me.yoganata.zyn.ui.ExploreDiscover
 import me.yoganata.zyn.ui.ExploreSearch
 import me.yoganata.zyn.ui.LocalBottomContentPadding
 import me.yoganata.zyn.ui.MainViewModel
@@ -86,6 +88,10 @@ internal fun ExploreTab(
     chartTitle: String?,
     chartSongs: List<Song>,
     isLoadingChart: Boolean,
+    discoverPage: ExploreDiscover.Page,
+    newReleasesState: ExploreDiscover.NewReleasesState,
+    chartsState: ExploreDiscover.ChartsState,
+    searchSuggestions: List<String>,
     genres: List<HomeChip>,
     selectedGenre: HomeChip?,
     genreSongs: List<Song>,
@@ -110,6 +116,12 @@ internal fun ExploreTab(
     onToggleSavedArtist: (PlaylistSummary) -> Unit,
     onClearRecentSearches: () -> Unit,
     onRemoveRecentSearch: (String) -> Unit,
+    onOpenNewReleases: () -> Unit,
+    onOpenCharts: () -> Unit,
+    onCloseDiscoverPage: () -> Unit,
+    onRetryNewReleases: () -> Unit,
+    onRetryCharts: () -> Unit,
+    onSelectChartCountry: (String) -> Unit,
     onSelectGenre: (HomeChip) -> Unit,
     onOpenSettings: () -> Unit,
     onAddToPlaylist: (Song) -> Unit
@@ -160,6 +172,36 @@ internal fun ExploreTab(
         return
     }
 
+    when (discoverPage) {
+        ExploreDiscover.Page.NEW_RELEASES -> {
+            NewReleasesTab(
+                viewModel = viewModel,
+                state = newReleasesState,
+                currentSongId = currentSongId,
+                favoriteIds = favoriteIds,
+                offlineIds = offlineIds,
+                downloadProgress = downloadProgress,
+                onBack = onCloseDiscoverPage,
+                onRetry = onRetryNewReleases,
+                onOpenAlbum = { album -> onOpenRemoteAlbum(album.asReleaseAlbum()) },
+                onAddToPlaylist = onAddToPlaylist
+            )
+            return
+        }
+        ExploreDiscover.Page.CHARTS -> {
+            ChartsTab(
+                state = chartsState,
+                onBack = onCloseDiscoverPage,
+                onRetry = onRetryCharts,
+                onSelectCountry = onSelectChartCountry,
+                onOpenPlaylist = onOpenRemotePlaylist,
+                onOpenArtist = { artist -> onOpenRemoteArtist(artist.asPlaylistSummary()) }
+            )
+            return
+        }
+        ExploreDiscover.Page.NONE -> Unit
+    }
+
     val listState = rememberLazyListState()
     val motion = LocalMotion.current
     val bottomPadding = LocalBottomContentPadding.current
@@ -200,82 +242,110 @@ internal fun ExploreTab(
                 onSearch = onSearch
             )
         }
-        if (query.isBlank() && recentSearches.isNotEmpty()) {
-            item(key = "explore_recent_searches") {
-                RecentSearches(
-                    terms = recentSearches,
-                    onPick = onSearch,
-                    onRemove = onRemoveRecentSearch,
-                    onClear = onClearRecentSearches
+        if (query.isNotBlank()) {
+            if (searchSuggestions.isNotEmpty()) {
+                item(key = "explore_suggestions") {
+                    SearchSuggestionList(suggestions = searchSuggestions, onPick = onSearch)
+                }
+            }
+            item(key = "explore_search_action") {
+                SearchForRow(query = query.trim(), onSearch = onSearch)
+            }
+        } else {
+            if (recentSearches.isNotEmpty()) {
+                item(key = "explore_recent_searches") {
+                    RecentSearches(
+                        terms = recentSearches,
+                        onPick = onSearch,
+                        onRemove = onRemoveRecentSearch,
+                        onClear = onClearRecentSearches
+                    )
+                }
+            }
+            item(key = "explore_new_releases") {
+                NewReleasesSection(
+                    state = newReleasesState,
+                    onOpenAll = onOpenNewReleases,
+                    onOpenAlbum = { album -> onOpenRemoteAlbum(album.asReleaseAlbum()) },
+                    onRetry = onRetryNewReleases
                 )
             }
-        }
-        if (genres.isNotEmpty()) {
-            item(key = "explore_genres") {
-                LazyRow(
-                    contentPadding = PaddingValues(horizontal = 20.dp, vertical = 6.dp),
-                    horizontalArrangement = Arrangement.spacedBy(8.dp)
-                ) {
-                    items(items = genres, key = { it.id }) { chip ->
-                        FilterPill(
-                            label = chip.label,
-                            selected = selectedGenre?.id == chip.id,
-                            onClick = { onSelectGenre(chip) }
-                        )
+            item(key = "explore_charts") {
+                ChartsSection(
+                    state = chartsState,
+                    onOpenAll = onOpenCharts,
+                    onOpenPlaylist = onOpenRemotePlaylist,
+                    onOpenArtist = { artist -> onOpenRemoteArtist(artist.asPlaylistSummary()) },
+                    onRetry = onRetryCharts
+                )
+            }
+            if (genres.isNotEmpty()) {
+                item(key = "explore_genres") {
+                    LazyRow(
+                        contentPadding = PaddingValues(horizontal = 20.dp, vertical = 6.dp),
+                        horizontalArrangement = Arrangement.spacedBy(8.dp)
+                    ) {
+                        items(items = genres, key = { it.id }) { chip ->
+                            FilterPill(
+                                label = chip.label,
+                                selected = selectedGenre?.id == chip.id,
+                                onClick = { onSelectGenre(chip) }
+                            )
+                        }
                     }
                 }
             }
-        }
-        item(key = "explore_results_header") {
-            AnimatedContent(
-                targetState = sourceLabel,
-                transitionSpec = {
-                    fadeIn(motion.spec(motion.short)) togetherWith fadeOut(motion.spec(motion.short))
-                },
-                label = "explore-title"
-            ) { label ->
-                SectionHeader(
-                    title = label,
-                    modifier = Modifier.padding(horizontal = 20.dp, vertical = 8.dp)
-                )
-            }
-        }
-        if (listLoading) {
-            item(key = "explore_loading") {
-                LinearProgressIndicator(
-                    modifier = Modifier
-                        .fillMaxWidth()
-                        .height(2.dp),
-                    color = MaterialTheme.colorScheme.primary,
-                    trackColor = Color.Transparent
-                )
-            }
-        }
-        if (visibleSongs.isEmpty() && !listLoading) {
-            item(key = "explore_empty") {
-                InlineEmptyState(stringResource(R.string.home_empty_picks))
-            }
-        } else {
-            items(items = visibleSongs, key = { it.videoId }) { song ->
-                SongRow(
-                    song = song,
-                    isCurrent = song.videoId == currentSongId,
-                    isFavorite = song.videoId in favoriteIds,
-                    isOffline = song.videoId in offlineIds,
-                    onPlayClick = {
-                        viewModel.playSongFromList(song, visibleSongs, sourceLabel)
+            item(key = "explore_results_header") {
+                AnimatedContent(
+                    targetState = sourceLabel,
+                    transitionSpec = {
+                        fadeIn(motion.spec(motion.short)) togetherWith fadeOut(motion.spec(motion.short))
                     },
-                    onFavoriteClick = { viewModel.toggleFavorite(song) },
-                    onOfflineClick = { viewModel.toggleOfflineDownload(song) },
-                    onAddPlaylistClick = { onAddToPlaylist(song) },
-                    onPlayNextClick = { viewModel.playNextInQueue(song) },
-                    onAddToQueueClick = { viewModel.addToQueue(song) },
-                    downloadProgress = downloadProgress[song.videoId],
-                    modifier = Modifier.animateItem(
-                        fadeInSpec = motion.spec(motion.short),
-                        fadeOutSpec = motion.spec(motion.short)
+                    label = "explore-title"
+                ) { label ->
+                    SectionHeader(
+                        title = label,
+                        modifier = Modifier.padding(horizontal = 20.dp, vertical = 8.dp)
                     )
-                )
+                }
+            }
+            if (listLoading) {
+                item(key = "explore_loading") {
+                    LinearProgressIndicator(
+                        modifier = Modifier
+                            .fillMaxWidth()
+                            .height(2.dp),
+                        color = MaterialTheme.colorScheme.primary,
+                        trackColor = Color.Transparent
+                    )
+                }
+            }
+            if (visibleSongs.isEmpty() && !listLoading) {
+                item(key = "explore_empty") {
+                    InlineEmptyState(stringResource(R.string.home_empty_picks))
+                }
+            } else {
+                items(items = visibleSongs, key = { it.videoId }) { song ->
+                    SongRow(
+                        song = song,
+                        isCurrent = song.videoId == currentSongId,
+                        isFavorite = song.videoId in favoriteIds,
+                        isOffline = song.videoId in offlineIds,
+                        onPlayClick = {
+                            viewModel.playSongFromList(song, visibleSongs, sourceLabel)
+                        },
+                        onFavoriteClick = { viewModel.toggleFavorite(song) },
+                        onOfflineClick = { viewModel.toggleOfflineDownload(song) },
+                        onAddPlaylistClick = { onAddToPlaylist(song) },
+                        onPlayNextClick = { viewModel.playNextInQueue(song) },
+                        onAddToQueueClick = { viewModel.addToQueue(song) },
+                        downloadProgress = downloadProgress[song.videoId],
+                        modifier = Modifier.animateItem(
+                            fadeInSpec = motion.spec(motion.short),
+                            fadeOutSpec = motion.spec(motion.short)
+                        )
+                    )
+                }
             }
         }
     }
@@ -301,7 +371,7 @@ private fun RecentSearches(
                 Text(stringResource(R.string.search_recent_clear))
             }
         }
-        terms.take(6).forEach { term ->
+        terms.forEach { term ->
             Row(
                 modifier = Modifier
                     .fillMaxWidth()
@@ -335,4 +405,17 @@ private fun RecentSearches(
             }
         }
     }
+}
+
+/** New-release cards name their type first ("Single • Artist"). */
+private fun CollectionSummary.asReleaseAlbum(): PlaylistSummary {
+    val parts = subtitle.split(" • ")
+    val author = parts.getOrNull(1)?.trim().orEmpty().ifEmpty { subtitle }
+    return PlaylistSummary(
+        browseId = browseId,
+        title = title,
+        author = author,
+        subtitle = subtitle,
+        thumbnailUrl = thumbnailUrl
+    )
 }

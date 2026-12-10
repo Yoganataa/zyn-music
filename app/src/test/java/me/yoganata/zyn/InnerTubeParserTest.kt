@@ -655,6 +655,315 @@ class InnerTubeParserTest {
         assertEquals(listOf("Alex Warren", "Adam Yaron"), credits[1].names)
     }
 
+    @Test
+    fun parseSearchSuggestions_readsTextInOrder() {
+        val sampleJson = JSONObject(
+            """
+            {
+              "contents": [
+                {
+                  "searchSuggestionsSectionRenderer": {
+                    "contents": [
+                      {
+                        "searchSuggestionRenderer": {
+                          "suggestion": { "runs": [ { "text": "tulus" } ] }
+                        }
+                      },
+                      {
+                        "searchSuggestionRenderer": {
+                          "suggestion": {
+                            "runs": [ { "text": "tulus" }, { "text": " teh hijau" } ]
+                          }
+                        }
+                      }
+                    ]
+                  }
+                }
+              ]
+            }
+            """
+        )
+
+        val suggestions = InnerTubeParser.parseSearchSuggestions(sampleJson)
+        assertEquals(listOf("tulus", "tulus teh hijau"), suggestions)
+    }
+
+    @Test
+    fun parseNewReleases_readsAlbumsAndVideos() {
+        val sampleJson = JSONObject(
+            """
+            {
+              "contents": {
+                "singleColumnBrowseResultsRenderer": {
+                  "tabs": [
+                    {
+                      "tabRenderer": {
+                        "content": {
+                          "sectionListRenderer": {
+                            "contents": [
+                              {
+                                "musicCarouselShelfRenderer": {
+                                  "header": {
+                                    "musicCarouselShelfBasicHeaderRenderer": {
+                                      "title": { "runs": [ { "text": "Album & single" } ] }
+                                    }
+                                  },
+                                  "contents": [
+                                    {
+                                      "musicTwoRowItemRenderer": {
+                                        "thumbnailRenderer": {
+                                          "musicThumbnailRenderer": {
+                                            "thumbnail": {
+                                              "thumbnails": [
+                                                { "url": "https://example.com/album.jpg" }
+                                              ]
+                                            }
+                                          }
+                                        },
+                                        "title": { "runs": [ { "text": "Pundhutna Rembulan" } ] },
+                                        "subtitle": {
+                                          "runs": [
+                                            { "text": "Single" },
+                                            { "text": " • " },
+                                            { "text": "Denny Caknan" }
+                                          ]
+                                        },
+                                        "navigationEndpoint": {
+                                          "browseEndpoint": { "browseId": "MPREb_new" }
+                                        }
+                                      }
+                                    }
+                                  ]
+                                }
+                              },
+                              {
+                                "musicCarouselShelfRenderer": {
+                                  "header": {
+                                    "musicCarouselShelfBasicHeaderRenderer": {
+                                      "title": { "runs": [ { "text": "Video musik" } ] }
+                                    }
+                                  },
+                                  "contents": [
+                                    {
+                                      "musicTwoRowItemRenderer": {
+                                        "thumbnailRenderer": {
+                                          "musicThumbnailRenderer": {
+                                            "thumbnail": {
+                                              "thumbnails": [
+                                                { "url": "https://example.com/video.jpg" }
+                                              ]
+                                            }
+                                          }
+                                        },
+                                        "title": { "runs": [ { "text": "Noel" } ] },
+                                        "subtitle": {
+                                          "runs": [
+                                            { "text": "Artist" },
+                                            { "text": " • " },
+                                            { "text": "1M views" }
+                                          ]
+                                        },
+                                        "navigationEndpoint": {
+                                          "watchEndpoint": { "videoId": "video123" }
+                                        }
+                                      }
+                                    }
+                                  ]
+                                }
+                              }
+                            ]
+                          }
+                        }
+                      }
+                    }
+                  ]
+                }
+              }
+            }
+            """
+        )
+
+        val releases = InnerTubeParser.parseNewReleases(sampleJson)
+        assertEquals(listOf("MPREb_new"), releases.albums.map { it.browseId })
+        assertEquals("https://example.com/album.jpg", releases.albums[0].thumbnailUrl)
+        assertEquals(listOf("video123"), releases.videos.map { it.videoId })
+        assertEquals("Artist", releases.videos[0].artist)
+    }
+
+    @Test
+    fun parseChartsPage_readsCountriesAndShelves() {
+        val page = InnerTubeParser.parseChartsPage(chartsFixture())
+        requireNotNull(page)
+        assertEquals("ID", page.selectedCountryCode)
+        assertEquals("Indonesia", page.selectedCountryLabel)
+        assertEquals(listOf("ID", "ZZ"), page.countries.map { it.code })
+        assertEquals(2, page.shelves.size)
+        assertEquals(listOf("VLOLAK5uy_chart"), page.shelves[0].playlists.map { it.browseId })
+        assertEquals(listOf("UCartist"), page.shelves[1].artists.map { it.browseId })
+    }
+
+    private fun chartsFixture(): JSONObject = JSONObject()
+        .put("frameworkUpdates", chartsFrameworkFixture())
+        .put("contents", chartsContentsFixture())
+
+    private fun chartsFrameworkFixture(): JSONObject {
+        fun choice(id: String, token: String, selected: Boolean) = JSONObject().put(
+            "payload",
+            JSONObject().put(
+                "musicFormBooleanChoice",
+                JSONObject()
+                    .put("id", id)
+                    .put("selected", selected)
+                    .put("opaqueToken", token)
+            )
+        )
+        return JSONObject().put(
+            "entityBatchUpdate",
+            JSONObject().put(
+                "mutations",
+                JSONArray(listOf(choice("key-id", "ID", true), choice("key-zz", "ZZ", false)))
+            )
+        )
+    }
+
+    private fun chartsContentsFixture(): JSONObject {
+        val menu = JSONObject().put(
+            "musicMultiSelectMenuRenderer",
+            JSONObject().put(
+                "options",
+                JSONArray(
+                    listOf(
+                        JSONObject().put(
+                            "musicMultiSelectMenuItemRenderer",
+                            JSONObject()
+                                .put("title", runsNode("Indonesia"))
+                                .put("formItemEntityKey", "key-id")
+                        ),
+                        JSONObject().put(
+                            "musicMultiSelectMenuItemRenderer",
+                            JSONObject()
+                                .put("title", runsNode("Global"))
+                                .put("formItemEntityKey", "key-zz")
+                        )
+                    )
+                )
+            )
+        )
+        val filter = JSONObject().put(
+            "title", runsNode("Indonesia")
+        ).put("menu", menu)
+        val menuSection = JSONObject().put(
+            "musicShelfRenderer",
+            JSONObject().put(
+                "subheaders",
+                JSONArray(
+                    listOf(
+                        JSONObject().put(
+                            "musicSideAlignedItemRenderer",
+                            JSONObject().put(
+                                "startItems",
+                                JSONArray(
+                                    listOf(
+                                        JSONObject().put("musicSortFilterButtonRenderer", filter)
+                                    )
+                                )
+                            )
+                        )
+                    )
+                )
+            )
+        )
+        val playlistShelf = JSONObject().put(
+            "musicCarouselShelfRenderer",
+            JSONObject()
+                .put("header", carouselHeader("Video charts"))
+                .put(
+                    "contents",
+                    JSONArray(
+                        listOf(
+                            JSONObject().put(
+                                "musicTwoRowItemRenderer",
+                                twoRow(
+                                    "VLOLAK5uy_chart",
+                                    "Trending 20 Indonesia",
+                                    "Video charts • YouTube Charts",
+                                    "MUSIC_PAGE_TYPE_PLAYLIST"
+                                )
+                            )
+                        )
+                    )
+                )
+        )
+        val artistShelf = JSONObject().put(
+            "musicCarouselShelfRenderer",
+            JSONObject()
+                .put("header", carouselHeader("Top artists"))
+                .put(
+                    "contents",
+                    JSONArray(
+                        listOf(
+                            JSONObject().put(
+                                "musicResponsiveListItemRenderer",
+                                JSONObject()
+                                    .put("navigationEndpoint", browseEndpoint("UCartist", "MUSIC_PAGE_TYPE_ARTIST"))
+                                    .put(
+                                        "flexColumns",
+                                        JSONArray(
+                                            listOf(
+                                                JSONObject().put(
+                                                    "musicResponsiveListItemFlexColumnRenderer",
+                                                    JSONObject().put("text", runsNode("Denny Caknan"))
+                                                ),
+                                                JSONObject().put(
+                                                    "musicResponsiveListItemFlexColumnRenderer",
+                                                    JSONObject().put("text", runsNode("7,15 jt subscriber"))
+                                                )
+                                            )
+                                        )
+                                    )
+                            )
+                        )
+                    )
+                )
+        )
+        val sectionList = JSONObject().put(
+            "contents",
+            JSONArray(listOf(menuSection, playlistShelf, artistShelf))
+        )
+        return JSONObject().put(
+            "singleColumnBrowseResultsRenderer",
+            JSONObject().put(
+                "tabs",
+                JSONArray(
+                    listOf(
+                        JSONObject().put(
+                            "tabRenderer",
+                            JSONObject().put("content", JSONObject().put("sectionListRenderer", sectionList))
+                        )
+                    )
+                )
+            )
+        )
+    }
+
+    private fun carouselHeader(title: String): JSONObject = JSONObject().put(
+        "musicCarouselShelfBasicHeaderRenderer",
+        JSONObject().put("title", runsNode(title))
+    )
+
+    private fun browseEndpoint(browseId: String, pageType: String): JSONObject = JSONObject().put(
+        "browseEndpoint",
+        JSONObject()
+            .put("browseId", browseId)
+            .put(
+                "browseEndpointContextSupportedConfigs",
+                JSONObject().put(
+                    "browseEndpointContextMusicConfig",
+                    JSONObject().put("pageType", pageType)
+                )
+            )
+    )
+
     private fun artistBrowseFixture(): JSONObject {
         val topSongs = JSONObject().put(
             "musicShelfRenderer",

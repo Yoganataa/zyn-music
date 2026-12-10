@@ -16,6 +16,7 @@ import okhttp3.OkHttpClient
 import okhttp3.Request
 import okhttp3.RequestBody.Companion.toRequestBody
 import org.json.JSONException
+import org.json.JSONArray
 import org.json.JSONObject
 import java.io.IOException
 import java.net.URLEncoder
@@ -438,6 +439,46 @@ class InnerTubeClient(
     }
 
     /**
+     * Autocomplete terms for the Explore field. YouTube returns text
+     * suggestions plus song/artist rows; the field only needs the text.
+     */
+    suspend fun fetchSearchSuggestions(input: String): List<String> = withContext(Dispatchers.IO) {
+        val body = JSONObject().apply {
+            put("context", webRemixContext())
+            put("input", input)
+        }
+        InnerTubeParser.parseSearchSuggestions(postInnerTube(SUGGESTIONS_URL, body))
+    }
+
+    /** Loads the new-releases page: albums/singles and new music videos. */
+    suspend fun fetchNewReleases(): NewReleases = withContext(Dispatchers.IO) {
+        val body = JSONObject().apply {
+            put("context", webRemixContext())
+            put("browseId", NEW_RELEASES_BROWSE_ID)
+        }
+        InnerTubeParser.parseNewReleases(postInnerTube(HOME_BROWSE_URL, body))
+    }
+
+    /**
+     * Loads the charts page for [countryCode] (two letters, `ZZ` for Global).
+     * The country is a form selection, not a browse param.
+     */
+    suspend fun fetchCharts(countryCode: String? = null): ChartsPage? =
+        withContext(Dispatchers.IO) {
+            val body = JSONObject().apply {
+                put("context", webRemixContext())
+                put("browseId", CHARTS_BROWSE_ID)
+                if (countryCode != null) {
+                    put(
+                        "formData",
+                        JSONObject().put("selectedValues", JSONArray().put(countryCode))
+                    )
+                }
+            }
+            InnerTubeParser.parseChartsPage(postInnerTube(HOME_BROWSE_URL, body))
+        }
+
+    /**
      * Loads the regional chart playlist (for example "Trending 20 Indonesia")
      * and its songs. Charts are YouTube's own data, not a local search.
      */
@@ -602,6 +643,9 @@ class InnerTubeClient(
         private const val SEARCH_URL =
             "https://music.youtube.com/youtubei/v1/search?prettyPrint=false"
         private const val CHARTS_BROWSE_ID = "FEmusic_charts"
+        private const val NEW_RELEASES_BROWSE_ID = "FEmusic_new_releases"
+        private const val SUGGESTIONS_URL =
+            "https://music.youtube.com/youtubei/v1/music/get_search_suggestions?prettyPrint=false"
         private const val EXPLORE_BROWSE_ID = "FEmusic_moods_and_genres"
         private const val SONG_FILTER_PARAMS = "EgWKAQIIAWoKEAMQBBAJEAoQBQ%3D%3D"
         private const val VIDEO_FILTER_PARAMS = "EgWKAQIQAWoKEAMQBBAJEAoQBQ%3D%3D"

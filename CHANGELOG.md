@@ -30,6 +30,12 @@ and versions follow [Semantic Versioning](https://semver.org/).
   names a new playlist from the same text.
 - Explore remembers the last eight search terms and shows them under the empty
   search field, with a clear action for each.
+- Explore suggests YouTube search terms while you type, with a **Cari …** row
+  for the typed text itself; picking a suggestion runs that search.
+- The empty Explore page has **New releases**, with every album and music video
+  YouTube published recently, and **Charts**, with the video charts and top
+  artists of the chosen country. The country picker lists every region YouTube
+  offers plus Global, and the labels follow the app language.
 - A YouTube playlist, album, or artist page has a Share button and Save, which
   copies every continuation page into a new local playlist.
 - The queue reorders by touching and holding a song in Next in queue or Continue
@@ -53,6 +59,9 @@ and versions follow [Semantic Versioning](https://semver.org/).
 
 ### Changed
 
+- The floating dock hides the navigation row while a search query is being
+  typed, so the suggestions and the mini player fit above the keyboard on short
+  screens.
 - The sleep timer adds −1 and +1-minute steps while running and a custom minute
   field, next to the existing presets and end-of-song mode.
 - Room is version 5: playlist songs carry a saved position, so the order
