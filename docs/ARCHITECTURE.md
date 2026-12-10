@@ -18,6 +18,7 @@ MusicApplication (lazy singletons)
                     ├── SearchSuggestions (debounced autocomplete)
                     ├── ArtistSetup (genre artist suggestions + paging)
                     ├── SongCredits (credits sheet state)
+                    ├── Recap (song_stats totals)
                     ├── PersonalHomeCoordinator (rows, seeds, taste caches)
                     └── PlaybackCoordinator (player + queue)
                           ├── MediaController → PlaybackService (two ExoPlayers)
@@ -25,6 +26,13 @@ MusicApplication (lazy singletons)
                           ├── Room DAOs (favorites, history, stats, playlists, offline)
                           └── QueueStore (JSON snapshot in filesDir)
 ```
+
+`PlaybackWidgetProvider` paints the 4 × 2 home screen widget from a
+`RemoteViews` layout and the last snapshot in preferences. `PlaybackService`
+refreshes it on song and play-state changes and receives the widget's previous,
+play/pause, and next as service intents, because a broadcast receiver may not
+bind a media controller. The widget therefore drives the same session as the
+notification instead of starting a second one.
 
 `MainScreen` owns the three-tab shell (`Beranda`, `Jelajahi`, `Koleksi`) and the
 full-screen player, settings, setup wizard, and artist/genre picker overlays. The
@@ -51,6 +59,7 @@ above the keyboard on a 320 dp screen. Tab bodies live in `ui/tabs/`; shared car
 | Download sizes on the device | `MainViewModel` | `offlineStorage` rescanned after each download or removal |
 | Genre artist suggestions and paging | `ArtistSetup` | Delegated by `MainViewModel`; live YouTube data only |
 | Song credits sheet and its request | `SongCredits` | Delegated by `MainViewModel`; resolves a missing credits id by search |
+| Listening recap totals | `Recap` | Reads `song_stats` aggregates when Settings opens the screen |
 | Song row actions (radio, share, artist, album, credits) | `LocalSongActions` | Provided once in `MainScreen`; every `SongRow`, player menu, and queue row reads it |
 | Playback, queue, radio, transitions, stats session | `PlaybackCoordinator` | Single writer for `PlayerUiState` |
 | Settings fields in `PlayerUiState` | `MainViewModel` | Written through `PlaybackCoordinator.updateState` |

@@ -147,6 +147,7 @@ class MainViewModel(application: Application) : AndroidViewModel(application) {
         onStatus = { _statusMessage.value = it }
     )
     val libraryCollection = LibraryCollection(app.database.libraryDao(), viewModelScope)
+    val recap = Recap(songStatsDao, viewModelScope)
     private val creditsController = SongCredits(
         innerTube = innerTube,
         scope = viewModelScope,

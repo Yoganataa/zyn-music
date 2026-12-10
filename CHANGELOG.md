@@ -62,6 +62,13 @@ and versions follow [Semantic Versioning](https://semver.org/).
 - Playlist headers show the song count and total duration, and a YouTube
   playlist opened from search has a Download action that fetches every
   remaining page before queueing the songs.
+- A 4 × 2 home screen widget shows the cover, title, and artist with previous,
+  play/pause, and next. It follows the session while the app is in the
+  background, keeps the last song in preferences so it paints before the
+  service connects, and opens the app when nothing is playing.
+- **Settings → Listening recap** shows all-time listening time, plays, songs
+  heard, and the ten most played songs and artists, built only from the
+  `song_stats` table on the device.
 
 ### Changed
 

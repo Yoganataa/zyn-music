@@ -38,6 +38,7 @@ import androidx.compose.material.icons.automirrored.filled.ArrowBack
 import androidx.compose.material.icons.automirrored.filled.KeyboardArrowRight
 import androidx.compose.material.icons.automirrored.filled.OpenInNew
 import androidx.compose.material.icons.filled.AutoAwesome
+import androidx.compose.material.icons.filled.Insights
 import androidx.compose.material.icons.filled.Category
 import androidx.compose.material.icons.filled.Close
 import androidx.compose.material.icons.filled.Equalizer
@@ -128,6 +129,7 @@ fun SettingsScreen(
     onToggleDynamicColor: (Boolean) -> Unit,
     onClearImageCache: () -> Unit,
     onCheckUpdate: () -> Unit,
+    onOpenRecap: () -> Unit,
     onClose: () -> Unit
 ) {
     BackHandler(onBack = onClose)
@@ -320,6 +322,12 @@ fun SettingsScreen(
 
                 SettingsSectionLabel(stringResource(R.string.settings_section_personalization))
                 SettingsGroup {
+                    ChoiceRow(
+                        icon = Icons.Default.Insights,
+                        title = stringResource(R.string.settings_recap_title),
+                        subtitle = stringResource(R.string.settings_recap_subtitle),
+                        onClick = onOpenRecap
+                    )
                     SwitchRow(
                         icon = Icons.Default.AutoAwesome,
                         title = stringResource(R.string.settings_personal_title),
@@ -743,7 +751,7 @@ private fun ChoiceRow(
     icon: ImageVector,
     title: String,
     subtitle: String? = null,
-    value: String,
+    value: String = "",
     enabled: Boolean = true,
     warning: String? = null,
     onClick: () -> Unit
@@ -773,7 +781,7 @@ private fun ChoiceRow(
                     color = MaterialTheme.colorScheme.onSurfaceVariant
                 )
             }
-            if (stacked) {
+            if (stacked && value.isNotEmpty()) {
                 Spacer(Modifier.height(4.dp))
                 Text(
                     text = value,
@@ -791,7 +799,7 @@ private fun ChoiceRow(
                 )
             }
         }
-        if (!stacked) {
+        if (!stacked && value.isNotEmpty()) {
             Text(
                 text = value,
                 style = MaterialTheme.typography.bodyMedium,
@@ -1083,7 +1091,7 @@ private fun LinkRow(
                 )
             }
         }
-        if (!stacked) {
+        if (!stacked && value.isNotEmpty()) {
             Text(
                 text = value,
                 style = MaterialTheme.typography.bodySmall,

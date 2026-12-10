@@ -117,6 +117,7 @@ import me.yoganata.zyn.ui.sheets.GenrePickerSheet
 import me.yoganata.zyn.ui.sheets.OfflineManagerSheet
 import me.yoganata.zyn.ui.sheets.OnboardingSheet
 import me.yoganata.zyn.ui.sheets.PlayerScreen
+import me.yoganata.zyn.ui.sheets.RecapScreen
 import me.yoganata.zyn.ui.sheets.SettingsScreen
 import me.yoganata.zyn.ui.sheets.UpdateSheet
 import me.yoganata.zyn.ui.theme.LocalCoverQuality
@@ -144,6 +145,7 @@ private val BottomContentGap = 12.dp
 
 @Composable
 fun MainScreen(viewModel: MainViewModel) {
+    val recap by viewModel.recap.state.collectAsState()
     val homeSongs by viewModel.homeSongs.collectAsState()
     val homeChips by viewModel.homeChips.collectAsState()
     val selectedChip by viewModel.selectedChip.collectAsState()
@@ -226,6 +228,7 @@ fun MainScreen(viewModel: MainViewModel) {
     var showSettings by remember { mutableStateOf(false) }
     var showSleepTimer by remember { mutableStateOf(false) }
     var showOfflineManager by remember { mutableStateOf(false) }
+    var showRecap by remember { mutableStateOf(false) }
     var songForPlaylistDialog by remember { mutableStateOf<Song?>(null) }
     var showNewPlaylistDialog by remember { mutableStateOf(false) }
 
@@ -268,6 +271,10 @@ fun MainScreen(viewModel: MainViewModel) {
 
     LaunchedEffect(showSettings) {
         if (showSettings) viewModel.refreshImageCacheSize()
+    }
+
+    LaunchedEffect(showRecap) {
+        if (showRecap) viewModel.recap.load()
     }
 
     LaunchedEffect(playlistRemoval) {
@@ -679,7 +686,21 @@ fun MainScreen(viewModel: MainViewModel) {
                     onToggleDynamicColor = viewModel::setDynamicColorEnabled,
                     onClearImageCache = viewModel::clearImageCache,
                     onCheckUpdate = viewModel::checkForUpdates,
+                    onOpenRecap = { showRecap = true },
                     onClose = { showSettings = false }
+                )
+            }
+
+            AnimatedVisibility(
+                visible = showRecap,
+                enter = fadeIn(motion.spec(motion.medium)) +
+                    slideInVertically(motion.spec(motion.medium)) { it / 8 },
+                exit = fadeOut(motion.spec(motion.short)) +
+                    slideOutVertically(motion.spec(motion.short)) { it / 8 }
+            ) {
+                RecapScreen(
+                    state = recap,
+                    onClose = { showRecap = false }
                 )
             }
 

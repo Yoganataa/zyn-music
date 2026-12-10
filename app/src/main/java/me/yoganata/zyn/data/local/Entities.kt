@@ -13,6 +13,7 @@ import androidx.room.Query
 import androidx.room.Relation
 import androidx.room.Transaction
 import kotlinx.coroutines.flow.Flow
+import me.yoganata.zyn.data.model.ArtistPlayStat
 import me.yoganata.zyn.data.model.PlayStat
 import me.yoganata.zyn.data.model.Song
 
@@ -229,6 +230,26 @@ interface SongStatsDao {
 
     @Query("SELECT COALESCE(SUM(playCount), 0) FROM song_stats")
     suspend fun totalPlays(): Int
+
+    @Query("SELECT COALESCE(SUM(totalPlayedMs), 0) FROM song_stats")
+    suspend fun totalPlayedMs(): Long
+
+    @Query("SELECT COUNT(*) FROM song_stats WHERE playCount > 0")
+    suspend fun playedSongCount(): Int
+
+    @Query(
+        """
+        SELECT artist AS name,
+               SUM(playCount) AS plays,
+               SUM(totalPlayedMs) AS totalPlayedMs
+        FROM song_stats
+        WHERE playCount > 0
+        GROUP BY artist
+        ORDER BY plays DESC, totalPlayedMs DESC
+        LIMIT :limit
+        """
+    )
+    suspend fun topArtists(limit: Int): List<ArtistPlayStat>
 
     @Query("UPDATE song_stats SET totalPlayedMs = totalPlayedMs + :deltaMs WHERE videoId = :videoId")
     suspend fun addPlayedTime(videoId: String, deltaMs: Long)

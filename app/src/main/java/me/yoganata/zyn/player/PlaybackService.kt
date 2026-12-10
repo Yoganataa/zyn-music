@@ -30,6 +30,7 @@ import kotlinx.coroutines.cancel
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.launch
 import me.yoganata.zyn.data.local.AppPreferences
+import me.yoganata.zyn.widget.PlaybackWidgetProvider
 import java.util.Locale
 
 /**
@@ -92,6 +93,23 @@ class PlaybackService : MediaSessionService() {
             .setCallback(SessionCallback())
             .build()
         applyNotificationButtons()
+        sessionPlayer.addListener(widgetListener)
+        PlaybackWidgetProvider.refresh(this, sessionPlayer)
+    }
+
+    /** Keeps the home screen widget on the same song and play state as the session. */
+    private val widgetListener = object : Player.Listener {
+        override fun onIsPlayingChanged(isPlaying: Boolean) {
+            PlaybackWidgetProvider.refresh(this@PlaybackService, sessionPlayer)
+        }
+
+        override fun onMediaItemTransition(mediaItem: MediaItem?, reason: Int) {
+            PlaybackWidgetProvider.refresh(this@PlaybackService, sessionPlayer)
+        }
+
+        override fun onMediaMetadataChanged(mediaMetadata: androidx.media3.common.MediaMetadata) {
+            PlaybackWidgetProvider.refresh(this@PlaybackService, sessionPlayer)
+        }
     }
 
     /** Rebuilds the notification buttons with the current favorite and repeat state. */
@@ -387,13 +405,34 @@ class PlaybackService : MediaSessionService() {
      */
     private fun dispatch(command: PlaybackCommandBus.Command) {
         if (PlaybackCommandBus.send(command)) return
-        if (command == PlaybackCommandBus.Command.PREVIOUS) {
-            mediaSession?.player?.seekTo(0L)
+        when (command) {
+            PlaybackCommandBus.Command.PREVIOUS -> mediaSession?.player?.seekTo(0L)
+            PlaybackCommandBus.Command.NEXT -> mediaSession?.player?.seekToNextMediaItem()
+            else -> Unit
         }
     }
 
     override fun onGetSession(controllerInfo: MediaSession.ControllerInfo): MediaSession? {
         return mediaSession
+    }
+
+    /**
+     * Widget transport arrives as a service intent because a broadcast receiver
+     * may not bind a controller. Playback runs inside this service, so the
+     * command lands on the same player and queue the notification uses.
+     */
+    override fun onStartCommand(intent: Intent?, flags: Int, startId: Int): Int {
+        when (intent?.action) {
+            ACTION_WIDGET_PLAY_PAUSE -> {
+                val player = mediaSession?.player
+                if (player != null && player.mediaItemCount > 0) {
+                    if (player.isPlaying) player.pause() else player.play()
+                }
+            }
+            ACTION_WIDGET_NEXT -> dispatch(PlaybackCommandBus.Command.NEXT)
+            ACTION_WIDGET_PREVIOUS -> dispatch(PlaybackCommandBus.Command.PREVIOUS)
+        }
+        return super.onStartCommand(intent, flags, startId)
     }
 
     override fun onTaskRemoved(rootIntent: Intent?) {
@@ -404,6 +443,7 @@ class PlaybackService : MediaSessionService() {
     }
 
     override fun onDestroy() {
+        if (::sessionPlayer.isInitialized) sessionPlayer.removeListener(widgetListener)
         crossfadeJob?.cancel()
         mediaSession?.release()
         mediaSession = null
@@ -431,6 +471,11 @@ class PlaybackService : MediaSessionService() {
         const val ACTION_TOGGLE_FAVORITE = "me.yoganata.zyn.NOTIFICATION_FAVORITE"
         const val ACTION_CYCLE_REPEAT = "me.yoganata.zyn.NOTIFICATION_REPEAT"
         const val ACTION_UPDATE_NOTIFICATION = "me.yoganata.zyn.NOTIFICATION_STATE"
+
+        /** Home screen widget transport, delivered to the service. */
+        const val ACTION_WIDGET_PLAY_PAUSE = "me.yoganata.zyn.WIDGET_PLAY_PAUSE"
+        const val ACTION_WIDGET_NEXT = "me.yoganata.zyn.WIDGET_NEXT"
+        const val ACTION_WIDGET_PREVIOUS = "me.yoganata.zyn.WIDGET_PREVIOUS"
 
         const val EXTRA_NOTIFICATION_FAVORITE = "notification_favorite"
         const val EXTRA_NOTIFICATION_REPEAT = "notification_repeat"

@@ -90,6 +90,38 @@ class AppPreferences(context: Context) {
     /** Once-per-process hardware budget; no prefs key and no migration. */
     val deviceProfile: DeviceProfile by lazy { DeviceProfile.detect(appContext) }
 
+    /** Last song shown in the home screen widget so it paints before the service connects. */
+    var widgetTitle: String
+        get() = prefs.getString(KEY_WIDGET_TITLE, "").orEmpty()
+        set(value) = prefs.edit().putString(KEY_WIDGET_TITLE, value).apply()
+
+    var widgetArtist: String
+        get() = prefs.getString(KEY_WIDGET_ARTIST, "").orEmpty()
+        set(value) = prefs.edit().putString(KEY_WIDGET_ARTIST, value).apply()
+
+    var widgetArtwork: String
+        get() = prefs.getString(KEY_WIDGET_ARTWORK, "").orEmpty()
+        set(value) = prefs.edit().putString(KEY_WIDGET_ARTWORK, value).apply()
+
+    var widgetPlaying: Boolean
+        get() = prefs.getBoolean(KEY_WIDGET_PLAYING, false)
+        set(value) = prefs.edit().putBoolean(KEY_WIDGET_PLAYING, value).apply()
+
+    /** One write for a widget refresh instead of four preference edits. */
+    fun saveWidgetSnapshot(
+        title: String,
+        artist: String,
+        artwork: String,
+        playing: Boolean
+    ) {
+        prefs.edit()
+            .putString(KEY_WIDGET_TITLE, title)
+            .putString(KEY_WIDGET_ARTIST, artist)
+            .putString(KEY_WIDGET_ARTWORK, artwork)
+            .putBoolean(KEY_WIDGET_PLAYING, playing)
+            .apply()
+    }
+
     /** True on the Low tier or when Android marks the device low-RAM. */
     val isLowRamDevice: Boolean
         get() = deviceProfile.tier == DeviceTier.LOW
@@ -232,5 +264,9 @@ class AppPreferences(context: Context) {
         private const val KEY_KARAOKE = "karaoke_enabled"
         private const val KEY_LAST_UPDATE_CHECK = "last_update_check"
         private const val KEY_DISMISSED_UPDATE = "dismissed_update"
+        private const val KEY_WIDGET_TITLE = "widget_title"
+        private const val KEY_WIDGET_ARTIST = "widget_artist"
+        private const val KEY_WIDGET_ARTWORK = "widget_artwork"
+        private const val KEY_WIDGET_PLAYING = "widget_playing"
     }
 }

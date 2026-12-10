@@ -153,6 +153,30 @@
     <string name="bulk_saved_failed">%1$d lagu tersimpan, %2$d gagal</string>
     <string name="bulk_saved">%1$d lagu baru tersimpan offline</string>
 
+    <!-- Home screen widget -->
+    <string name="widget_name">Pemutar musik</string>
+    <string name="widget_empty_title">Belum ada lagu</string>
+    <string name="widget_empty_artist">Buka aplikasi untuk memutar</string>
+    <string name="widget_play">Putar</string>
+    <string name="widget_pause">Jeda</string>
+    <string name="widget_previous">Sebelumnya</string>
+    <string name="widget_next">Berikutnya</string>
+
+    <!-- Listening recap -->
+    <string name="recap_title">Rekap</string>
+    <string name="recap_listen_time">Waktu mendengarkan</string>
+    <string name="recap_plays">Pemutaran</string>
+    <string name="recap_songs">Lagu didengar</string>
+    <string name="recap_top_songs">Lagu teratas</string>
+    <string name="recap_top_artists">Artis teratas</string>
+    <string name="recap_empty_title">Belum ada rekap</string>
+    <string name="recap_empty_text">Putar beberapa lagu dan waktu dengar, lagu teratas, serta artis teratas akan muncul di sini.</string>
+    <string name="settings_recap_title">Rekap mendengarkan</string>
+    <string name="settings_recap_subtitle">Waktu dengar, lagu dan artis teratas.</string>
+    <plurals name="recap_play_count">
+        <item quantity="other">%1$d kali</item>
+    </plurals>
+
     <!-- Accessibility descriptions -->
     <string name="content_settings">Pengaturan</string>
     <string name="content_clear_search">Hapus</string>

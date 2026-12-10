@@ -77,6 +77,14 @@ Both pickers can be reopened later from Settings.
 - Radio fills the queue with related songs. Starting a new song resets the
   radio chain from that song.
 
+## Home screen widget
+
+Long-press an empty spot on the home screen, choose **Widgets**, find **Zyn**,
+and place the **Music player** 4 × 2 widget. It shows the current cover, title,
+and artist with previous, play/pause, and next. The buttons drive the same
+session as the notification, follow song changes while the app is in the
+background, and open the app when nothing is loaded.
+
 ## Lyrics
 
 Open the player and choose **Lyrics**. Zyn looks the song up on LRCLIB:
@@ -182,6 +190,14 @@ artist" apply immediately and can be undone.
 
 See [Architecture](ARCHITECTURE.md#data-and-remote) for the exact seed mix and
 cache lifetimes.
+
+## Listening recap
+
+**Settings → Listening recap** totals the plays stored on the device: all-time
+listening time, plays, songs heard, and the ten most played songs and artists.
+The numbers come from local stats, so they work offline. **Clear
+personalization** in Settings removes them together with hidden songs and
+artists; favorites and playlists stay.
 
 ## When something goes wrong
 

@@ -154,6 +154,31 @@
     <string name="bulk_saved_failed">%1$d songs saved, %2$d failed</string>
     <string name="bulk_saved">%1$d new songs saved offline</string>
 
+    <!-- Home screen widget -->
+    <string name="widget_name">Music player</string>
+    <string name="widget_empty_title">Nothing playing</string>
+    <string name="widget_empty_artist">Open the app to play</string>
+    <string name="widget_play">Play</string>
+    <string name="widget_pause">Pause</string>
+    <string name="widget_previous">Previous</string>
+    <string name="widget_next">Next</string>
+
+    <!-- Listening recap -->
+    <string name="recap_title">Recap</string>
+    <string name="recap_listen_time">Listening time</string>
+    <string name="recap_plays">Plays</string>
+    <string name="recap_songs">Songs heard</string>
+    <string name="recap_top_songs">Top songs</string>
+    <string name="recap_top_artists">Top artists</string>
+    <string name="recap_empty_title">No recap yet</string>
+    <string name="recap_empty_text">Play a few songs and your listening time, top songs, and top artists will show up here.</string>
+    <string name="settings_recap_title">Listening recap</string>
+    <string name="settings_recap_subtitle">Listening time, top songs and artists.</string>
+    <plurals name="recap_play_count">
+        <item quantity="one">%1$d play</item>
+        <item quantity="other">%1$d plays</item>
+    </plurals>
+
     <!-- Accessibility descriptions -->
     <string name="content_settings">Settings</string>
     <string name="content_clear_search">Clear</string>

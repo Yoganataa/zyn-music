@@ -27,6 +27,12 @@ enum class DiscoveryLevel {
  * @property explicitPlayCount Starts chosen by the user (not radio autoplay).
  * @property radioPlayCount Starts that came from the radio chain.
  */
+data class ArtistPlayStat(
+    val name: String,
+    val plays: Int,
+    val totalPlayedMs: Long
+)
+
 data class PlayStat(
     val song: Song,
     val playCount: Int,
