@@ -103,6 +103,7 @@ import me.yoganata.zyn.ui.LocalBottomContentPadding
 import me.yoganata.zyn.ui.MainViewModel
 import me.yoganata.zyn.ui.UpdateUiState
 import me.yoganata.zyn.ui.ExploreSearch
+import me.yoganata.zyn.ui.CollectionSortOrder
 import me.yoganata.zyn.ui.SECTION_HUB
 import me.yoganata.zyn.ui.SECTION_PLAYLISTS
 import me.yoganata.zyn.ui.SECTION_FAVORITES
@@ -110,6 +111,10 @@ import me.yoganata.zyn.ui.SECTION_OFFLINE
 import me.yoganata.zyn.ui.SECTION_HISTORY
 import me.yoganata.zyn.ui.SECTION_ALBUMS
 import me.yoganata.zyn.ui.SECTION_ARTISTS
+import me.yoganata.zyn.ui.sortAlbums
+import me.yoganata.zyn.ui.sortArtists
+import me.yoganata.zyn.ui.sortPlaylists
+import me.yoganata.zyn.ui.sortSongs
 import me.yoganata.zyn.ui.components.BrandHeader
 import me.yoganata.zyn.ui.sheets.AppBottomSheet
 import me.yoganata.zyn.ui.sheets.PlaylistDetailDialogs
@@ -295,7 +300,8 @@ private fun CollectionSection(
             isPlaying = isPlaying,
             onDownloadAll = viewModel::downloadAllSongs,
             onBack = onBack,
-            onAddToPlaylist = onAddToPlaylist
+            onAddToPlaylist = onAddToPlaylist,
+            sortable = true
         )
         SECTION_OFFLINE -> SongCollectionDetailSection(
             viewModel = viewModel,
@@ -408,7 +414,8 @@ private fun SongCollectionDetailSection(
     onDownloadAll: ((List<Song>) -> Unit)?,
     onBack: () -> Unit,
     onAddToPlaylist: (Song) -> Unit,
-    onManage: (() -> Unit)? = null
+    onManage: (() -> Unit)? = null,
+    sortable: Boolean = false
 ) {
     SongCollectionDetail(
         title = title,
@@ -430,7 +437,8 @@ private fun SongCollectionDetailSection(
         onAddToPlaylist = onAddToPlaylist,
         onPlayNext = viewModel::playNextInQueue,
         onAddToQueue = viewModel::addToQueue,
-        onManage = onManage
+        onManage = onManage,
+        sortable = sortable
     )
 }
 
@@ -481,12 +489,19 @@ private fun PlaylistListContent(
 ) {
     val bottomPadding = LocalBottomContentPadding.current
     var pendingDelete by remember { mutableStateOf<PlaylistWithSongs?>(null) }
+    var sortIndex by rememberSaveable { mutableIntStateOf(0) }
+    val sortOrder = CollectionSortOrder.entries[sortIndex]
+    val sortedPlaylists = remember(playlists, sortIndex) {
+        sortPlaylists(playlists, CollectionSortOrder.entries[sortIndex])
+    }
     Column(modifier = Modifier.fillMaxSize()) {
         DetailHeader(
             title = stringResource(R.string.tab_playlists),
             subtitle = pluralStringResource(R.plurals.collection_playlist_count, playlists.size, playlists.size),
             onBack = onBack,
-            onAdd = onNewPlaylist
+            onAdd = onNewPlaylist,
+            sortOrder = sortOrder,
+            onSortChange = { sortIndex = it.ordinal }
         )
         if (playlists.isEmpty()) {
             Column(
@@ -513,7 +528,7 @@ private fun PlaylistListContent(
                 cacheWindow = LazyLayoutCacheWindow(ahead = 240.dp, behind = 80.dp)
             ) {
                 items(
-                    items = playlists,
+                    items = sortedPlaylists,
                     key = { it.playlist.playlistId }
                 ) { playlist ->
                     PlaylistRow(
@@ -1142,9 +1157,16 @@ private fun SongCollectionDetail(
     onAddToPlaylist: (Song) -> Unit,
     onPlayNext: (Song) -> Unit,
     onAddToQueue: (Song) -> Unit,
-    onManage: (() -> Unit)? = null
+    onManage: (() -> Unit)? = null,
+    sortable: Boolean = false
 ) {
-    val visibleSongs = remember(songs) { songs.distinctBy { it.videoId } }
+    var sortIndex by rememberSaveable { mutableIntStateOf(0) }
+    val visibleSongs = remember(songs, sortIndex) {
+        sortSongs(
+            songs.distinctBy { it.videoId },
+            CollectionSortOrder.entries[sortIndex]
+        )
+    }
     val totalSeconds = remember(visibleSongs) { visibleSongs.sumOf { it.durationSec } }
 
     Column(modifier = Modifier.fillMaxSize()) {
@@ -1152,7 +1174,13 @@ private fun SongCollectionDetail(
             title = title,
             subtitle = playlistStatsText(visibleSongs.size, totalSeconds),
             onBack = onBack,
-            onManage = onManage
+            onManage = onManage,
+            sortOrder = if (sortable) CollectionSortOrder.entries[sortIndex] else null,
+            onSortChange = if (sortable) {
+                { sortIndex = it.ordinal }
+            } else {
+                null
+            }
         )
         DetailActionRow(
             playEnabled = visibleSongs.isNotEmpty(),
@@ -1274,7 +1302,9 @@ internal fun DetailHeader(
     subtitle: String,
     onBack: () -> Unit,
     onAdd: (() -> Unit)? = null,
-    onManage: (() -> Unit)? = null
+    onManage: (() -> Unit)? = null,
+    sortOrder: CollectionSortOrder? = null,
+    onSortChange: ((CollectionSortOrder) -> Unit)? = null
 ) {
     Row(
         modifier = Modifier
@@ -1300,6 +1330,44 @@ internal fun DetailHeader(
                 style = MaterialTheme.typography.bodySmall,
                 color = MaterialTheme.colorScheme.onSurfaceVariant
             )
+        }
+        if (sortOrder != null && onSortChange != null) {
+            var sortExpanded by remember { mutableStateOf(false) }
+            Box {
+                IconButton(
+                    onClick = { sortExpanded = true },
+                    modifier = Modifier.size(44.dp)
+                ) {
+                    Icon(
+                        imageVector = Icons.Default.Sort,
+                        contentDescription = stringResource(R.string.content_sort),
+                        tint = MaterialTheme.colorScheme.onSurfaceVariant
+                    )
+                }
+                DropdownMenu(
+                    expanded = sortExpanded,
+                    onDismissRequest = { sortExpanded = false }
+                ) {
+                    CollectionSortOrder.entries.forEach { order ->
+                        DropdownMenuItem(
+                            text = { Text(stringResource(order.labelRes)) },
+                            leadingIcon = {
+                                if (order == sortOrder) {
+                                    Icon(
+                                        imageVector = Icons.Default.Check,
+                                        contentDescription = null,
+                                        modifier = Modifier.size(20.dp)
+                                    )
+                                }
+                            },
+                            onClick = {
+                                sortExpanded = false
+                                onSortChange(order)
+                            }
+                        )
+                    }
+                }
+            }
         }
         if (onManage != null) {
             IconButton(onClick = onManage, modifier = Modifier.size(44.dp)) {

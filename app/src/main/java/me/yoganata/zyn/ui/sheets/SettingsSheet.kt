@@ -3,6 +3,8 @@ package me.yoganata.zyn.ui.sheets
 import android.content.Context
 import android.content.Intent
 import android.net.Uri
+import androidx.activity.compose.rememberLauncherForActivityResult
+import androidx.activity.result.contract.ActivityResultContracts
 import android.os.Build
 import android.util.Log
 import android.widget.Toast
@@ -38,7 +40,9 @@ import androidx.compose.material.icons.automirrored.filled.ArrowBack
 import androidx.compose.material.icons.automirrored.filled.KeyboardArrowRight
 import androidx.compose.material.icons.automirrored.filled.OpenInNew
 import androidx.compose.material.icons.filled.AutoAwesome
+import androidx.compose.material.icons.filled.Backup
 import androidx.compose.material.icons.filled.Insights
+import androidx.compose.material.icons.filled.Restore
 import androidx.compose.material.icons.filled.Category
 import androidx.compose.material.icons.filled.Close
 import androidx.compose.material.icons.filled.Equalizer
@@ -86,6 +90,9 @@ import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.dp
 import me.yoganata.zyn.BuildConfig
+import java.text.SimpleDateFormat
+import java.util.Date
+import java.util.Locale
 import me.yoganata.zyn.R
 import me.yoganata.zyn.data.local.AppLanguage
 import me.yoganata.zyn.data.local.AudioQuality
@@ -130,6 +137,8 @@ fun SettingsScreen(
     onClearImageCache: () -> Unit,
     onCheckUpdate: () -> Unit,
     onOpenRecap: () -> Unit,
+    onBackupLibrary: (Uri) -> Unit,
+    onRestoreLibrary: (Uri) -> Unit,
     onClose: () -> Unit
 ) {
     BackHandler(onBack = onClose)
@@ -146,6 +155,14 @@ fun SettingsScreen(
     val donationUrl = stringResource(R.string.settings_donation_url)
     val linkError = stringResource(R.string.error_open_link)
     val openLink: (String) -> Unit = { url -> openExternalLink(context, url, linkError) }
+    val backupDate = remember { SimpleDateFormat("yyyy-MM-dd", Locale.US).format(Date()) }
+    val backupFileName = stringResource(R.string.backup_file_name, backupDate)
+    val exportBackup = rememberLauncherForActivityResult(
+        ActivityResultContracts.CreateDocument("application/json")
+    ) { uri -> if (uri != null) onBackupLibrary(uri) }
+    val restoreBackup = rememberLauncherForActivityResult(
+        ActivityResultContracts.OpenDocument()
+    ) { uri -> if (uri != null) onRestoreLibrary(uri) }
 
     val transitionLabel = when (state.transitionMode) {
         TransitionMode.GAPLESS -> stringResource(R.string.transition_gapless)
@@ -319,6 +336,22 @@ fun SettingsScreen(
                     imageCacheMaxBytes = imageCacheMaxBytes,
                     onClear = onClearImageCache
                 )
+
+                SettingsSectionLabel(stringResource(R.string.settings_section_backup))
+                SettingsGroup {
+                    ChoiceRow(
+                        icon = Icons.Default.Backup,
+                        title = stringResource(R.string.backup_export_title),
+                        subtitle = stringResource(R.string.backup_export_subtitle),
+                        onClick = { exportBackup.launch(backupFileName) }
+                    )
+                    ChoiceRow(
+                        icon = Icons.Default.Restore,
+                        title = stringResource(R.string.backup_restore_title),
+                        subtitle = stringResource(R.string.backup_restore_subtitle),
+                        onClick = { restoreBackup.launch(arrayOf("*/*")) }
+                    )
+                }
 
                 SettingsSectionLabel(stringResource(R.string.settings_section_personalization))
                 SettingsGroup {

@@ -57,6 +57,7 @@ above the keyboard on a 320 dp screen. Tab bodies live in `ui/tabs/`; shared car
 | Local playlist CRUD, saved order, removal undo | `LocalPlaylists` | Delegated by `MainViewModel`; writes positions in one transaction |
 | Offline download progress, bulk queue, active list | `OfflineDownloads` | Delegated by `MainViewModel`; stops with the process |
 | Download sizes on the device | `MainViewModel` | `offlineStorage` rescanned after each download or removal |
+| Backup export and restore | `BackupController` | Runs in `viewModelScope`; restore merges in one Room transaction |
 | Genre artist suggestions and paging | `ArtistSetup` | Delegated by `MainViewModel`; live YouTube data only |
 | Song credits sheet and its request | `SongCredits` | Delegated by `MainViewModel`; resolves a missing credits id by search |
 | Listening recap totals | `Recap` | Reads `song_stats` aggregates when Settings opens the screen |
@@ -165,6 +166,15 @@ the handoff. Do not move playback into the ViewModel or the UI.
   removal instead of one message per song.
 - Local playlists have no stored cover; `PlaylistMosaic` builds the collage from
   the songs already loaded, so an empty playlist shows the music-note fallback.
+- `BackupController` writes one JSON file (format 1, `app: "zyn"`) with
+  favorites, playlists, history, stats, hidden recommendations, saved albums,
+  and followed artists. `BackupJson` is pure and unit-tested. Restore merges by
+  missing primary key and by maximum for stats, inside one Room transaction, so
+  it never deletes a row and a repeated restore adds nothing; offline audio is
+  not in the file. The export and the restore both stay in `viewModelScope`.
+- Collection sorting lives in `ui/CollectionSort.kt` and reorders the visible
+  list only. The selected order is `rememberSaveable` in each list, not
+  persisted in preferences.
 - Explore uses YouTube's `FEmusic_moods_and_genres` grid and the regional
   `FEmusic_charts` playlist instead of a trending search.
 - Explore's typed query asks `music/get_search_suggestions` after a 220 ms

@@ -18,7 +18,11 @@ import androidx.compose.foundation.lazy.layout.LazyLayoutCacheWindow
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.mutableIntStateOf
 import androidx.compose.runtime.remember
+import androidx.compose.runtime.saveable.rememberSaveable
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.res.pluralStringResource
@@ -30,7 +34,10 @@ import me.yoganata.zyn.R
 import me.yoganata.zyn.data.local.LibraryAlbumEntity
 import me.yoganata.zyn.data.local.LibraryArtistEntity
 import me.yoganata.zyn.data.model.PlaylistSummary
+import me.yoganata.zyn.ui.CollectionSortOrder
 import me.yoganata.zyn.ui.LocalBottomContentPadding
+import me.yoganata.zyn.ui.sortAlbums
+import me.yoganata.zyn.ui.sortArtists
 import me.yoganata.zyn.ui.components.SectionEmptyState
 import me.yoganata.zyn.ui.components.SongThumbnail
 import me.yoganata.zyn.util.Formatters
@@ -42,13 +49,19 @@ internal fun LibraryAlbumList(
     onOpenAlbum: (LibraryAlbumEntity) -> Unit
 ) {
     val bottomPadding = LocalBottomContentPadding.current
+    var sortIndex by rememberSaveable { mutableIntStateOf(0) }
+    val sortedAlbums = remember(albums, sortIndex) {
+        sortAlbums(albums, CollectionSortOrder.entries[sortIndex])
+    }
     Column(modifier = Modifier.fillMaxSize()) {
         DetailHeader(
             title = stringResource(R.string.tab_albums),
             subtitle = pluralStringResource(R.plurals.library_album_count, albums.size, albums.size),
-            onBack = onBack
+            onBack = onBack,
+            sortOrder = CollectionSortOrder.entries[sortIndex],
+            onSortChange = { sortIndex = it.ordinal }
         )
-        if (albums.isEmpty()) {
+        if (sortedAlbums.isEmpty()) {
             Box(modifier = Modifier.fillMaxSize()) {
                 SectionEmptyState(stringResource(R.string.library_empty_albums))
             }
@@ -58,7 +71,7 @@ internal fun LibraryAlbumList(
                 contentPadding = PaddingValues(bottom = bottomPadding),
                 cacheWindow = LazyLayoutCacheWindow(ahead = 240.dp, behind = 80.dp)
             ) {
-                items(items = albums.chunked(2), key = { row -> row.joinToString("|") { it.browseId } }) { row ->
+                items(items = sortedAlbums.chunked(2), key = { row -> row.joinToString("|") { it.browseId } }) { row ->
                     Row(
                         modifier = Modifier
                             .fillMaxWidth()
@@ -122,13 +135,19 @@ internal fun LibraryArtistList(
     onOpenArtist: (LibraryArtistEntity) -> Unit
 ) {
     val bottomPadding = LocalBottomContentPadding.current
+    var sortIndex by rememberSaveable { mutableIntStateOf(0) }
+    val sortedArtists = remember(artists, sortIndex) {
+        sortArtists(artists, CollectionSortOrder.entries[sortIndex])
+    }
     Column(modifier = Modifier.fillMaxSize()) {
         DetailHeader(
             title = stringResource(R.string.tab_artists),
             subtitle = pluralStringResource(R.plurals.library_artist_count, artists.size, artists.size),
-            onBack = onBack
+            onBack = onBack,
+            sortOrder = CollectionSortOrder.entries[sortIndex],
+            onSortChange = { sortIndex = it.ordinal }
         )
-        if (artists.isEmpty()) {
+        if (sortedArtists.isEmpty()) {
             Box(modifier = Modifier.fillMaxSize()) {
                 SectionEmptyState(stringResource(R.string.library_empty_artists))
             }
@@ -138,7 +157,7 @@ internal fun LibraryArtistList(
                 contentPadding = PaddingValues(bottom = bottomPadding),
                 cacheWindow = LazyLayoutCacheWindow(ahead = 240.dp, behind = 80.dp)
             ) {
-                items(items = artists.chunked(2), key = { row -> row.joinToString("|") { it.browseId } }) { row ->
+                items(items = sortedArtists.chunked(2), key = { row -> row.joinToString("|") { it.browseId } }) { row ->
                     Row(
                         modifier = Modifier
                             .fillMaxWidth()

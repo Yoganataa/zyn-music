@@ -182,6 +182,10 @@ interface FavoriteDao {
     @Insert(onConflict = OnConflictStrategy.REPLACE)
     suspend fun insert(entity: FavoriteEntity)
 
+    /** Backup restore: keep the row that is already on this device. */
+    @Insert(onConflict = OnConflictStrategy.IGNORE)
+    suspend fun insertAll(entities: List<FavoriteEntity>)
+
     @Query("DELETE FROM favorites WHERE videoId = :videoId")
     suspend fun delete(videoId: String)
 
@@ -195,8 +199,15 @@ interface HistoryDao {
     @Query("SELECT * FROM history ORDER BY playedAt DESC LIMIT 50")
     fun observeRecent(): Flow<List<HistoryEntity>>
 
+    @Query("SELECT * FROM history ORDER BY playedAt DESC")
+    suspend fun getAll(): List<HistoryEntity>
+
     @Insert(onConflict = OnConflictStrategy.REPLACE)
     suspend fun insert(entity: HistoryEntity)
+
+    /** Backup restore: keep the row that is already on this device. */
+    @Insert(onConflict = OnConflictStrategy.IGNORE)
+    suspend fun insertAll(entities: List<HistoryEntity>)
 
     @Query("DELETE FROM history WHERE videoId NOT IN (SELECT videoId FROM history ORDER BY playedAt DESC LIMIT 50)")
     suspend fun trimOld()
@@ -233,6 +244,12 @@ interface SongStatsDao {
 
     @Query("SELECT COALESCE(SUM(totalPlayedMs), 0) FROM song_stats")
     suspend fun totalPlayedMs(): Long
+
+    @Query("SELECT * FROM song_stats")
+    suspend fun all(): List<SongStatsEntity>
+
+    @Insert(onConflict = OnConflictStrategy.REPLACE)
+    suspend fun upsertAll(entities: List<SongStatsEntity>)
 
     @Query("SELECT COUNT(*) FROM song_stats WHERE playCount > 0")
     suspend fun playedSongCount(): Int
@@ -291,6 +308,13 @@ interface PlaylistDao {
     @Query("SELECT * FROM playlists ORDER BY createdAt DESC")
     fun observeAllWithSongs(): Flow<List<PlaylistWithSongs>>
 
+    @Transaction
+    @Query("SELECT * FROM playlists ORDER BY createdAt DESC")
+    suspend fun getAllWithSongs(): List<PlaylistWithSongs>
+
+    @Query("SELECT * FROM playlists WHERE name = :name ORDER BY playlistId LIMIT 1")
+    suspend fun findByName(name: String): PlaylistEntity?
+
     @Insert
     suspend fun createPlaylist(playlist: PlaylistEntity): Long
 
@@ -302,6 +326,10 @@ interface PlaylistDao {
 
     @Insert(onConflict = OnConflictStrategy.REPLACE)
     suspend fun addSongToPlaylist(entry: PlaylistSongEntity)
+
+    /** Backup restore: missing songs only, so existing order stays untouched. */
+    @Insert(onConflict = OnConflictStrategy.IGNORE)
+    suspend fun addSongs(entries: List<PlaylistSongEntity>)
 
     /** Append position for a new song, so it lands at the end. */
     @Query("SELECT COALESCE(MAX(position), -1) + 1 FROM playlist_songs WHERE playlistId = :playlistId")
@@ -347,8 +375,14 @@ interface LibraryDao {
     @Query("SELECT * FROM library_albums ORDER BY addedAt DESC")
     fun observeAlbums(): Flow<List<LibraryAlbumEntity>>
 
+    @Query("SELECT * FROM library_albums ORDER BY addedAt DESC")
+    suspend fun getAllAlbums(): List<LibraryAlbumEntity>
+
     @Query("SELECT * FROM library_artists ORDER BY addedAt DESC")
     fun observeArtists(): Flow<List<LibraryArtistEntity>>
+
+    @Query("SELECT * FROM library_artists ORDER BY addedAt DESC")
+    suspend fun getAllArtists(): List<LibraryArtistEntity>
 
     @Insert(onConflict = OnConflictStrategy.REPLACE)
     suspend fun saveAlbum(entity: LibraryAlbumEntity)

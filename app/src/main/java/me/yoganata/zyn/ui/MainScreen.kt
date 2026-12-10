@@ -557,13 +557,6 @@ fun MainScreen(viewModel: MainViewModel) {
                 }
             }
 
-            SnackbarHost(
-                hostState = snackbarHostState,
-                modifier = Modifier
-                    .align(Alignment.BottomCenter)
-                    .padding(bottom = contentBottomPadding)
-            )
-
             BackHandler(
                 enabled = selectedTab != TAB_HOME ||
                     remotePlaylist != null ||
@@ -687,6 +680,8 @@ fun MainScreen(viewModel: MainViewModel) {
                     onClearImageCache = viewModel::clearImageCache,
                     onCheckUpdate = viewModel::checkForUpdates,
                     onOpenRecap = { showRecap = true },
+                    onBackupLibrary = viewModel::exportBackup,
+                    onRestoreLibrary = viewModel::importBackup,
                     onClose = { showSettings = false }
                 )
             }
@@ -852,6 +847,14 @@ fun MainScreen(viewModel: MainViewModel) {
                     onIgnoreVersion = viewModel::ignoreUpdateVersion
                 )
             }
+
+            SnackbarHost(
+                hostState = snackbarHostState,
+                modifier = Modifier
+                    .align(Alignment.BottomCenter)
+                    .padding(bottom = contentBottomPadding)
+            )
+
         }
     }
 }

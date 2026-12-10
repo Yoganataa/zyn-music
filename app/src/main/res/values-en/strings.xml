@@ -179,6 +179,21 @@
         <item quantity="other">%1$d plays</item>
     </plurals>
 
+    <!-- Backup and collection sorting -->
+    <string name="settings_section_backup">Backup</string>
+    <string name="backup_export_title">Back up library</string>
+    <string name="backup_export_subtitle">Save favorites, playlists, history, stats, albums, and artists to one file.</string>
+    <string name="backup_restore_title">Restore backup</string>
+    <string name="backup_restore_subtitle">Add the contents of a Zyn backup file. Existing data is kept.</string>
+    <string name="backup_export_done">Backup saved</string>
+    <string name="backup_export_failed">Could not save the backup</string>
+    <string name="backup_restore_done">Backup restored · Songs: %1$d · Playlists: %2$d</string>
+    <string name="backup_restore_failed">That file is not a Zyn backup</string>
+    <string name="backup_file_name">zyn-backup-%1$s.json</string>
+    <string name="content_sort">Sort</string>
+    <string name="sort_recent">Recently added</string>
+    <string name="sort_name">Name (A–Z)</string>
+
     <!-- Accessibility descriptions -->
     <string name="content_settings">Settings</string>
     <string name="content_clear_search">Clear</string>

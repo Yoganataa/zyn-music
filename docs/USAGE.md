@@ -112,6 +112,20 @@ Lyrics need a network connection. An offline download does not include lyrics.
 
 Playback of downloaded songs does not need a network connection.
 
+## Backup and restore
+
+**Settings → Backup** saves the library to one JSON file picked with the system
+file picker, and restores from a file the same way. A backup carries favorites,
+playlists, history, listening stats, hidden recommendations, saved albums, and
+followed artists. It does not carry offline audio, so download those again after
+a reinstall. The file is plain text: keep it somewhere you trust.
+
+Restore merges instead of replacing. Favorites, history, stats, saved albums,
+artists, and playlists on the device stay; a playlist with the same name only
+gains the songs it is missing, and stats keep the larger counts. Restoring the
+same file twice therefore adds nothing. The snackbar reports how many songs and
+playlists were new.
+
 ## Favorites, playlists, history
 
 - Tap the heart on a row to add a favorite. Favorites are under
@@ -129,6 +143,9 @@ Playback of downloaded songs does not need a network connection.
   the saved order.
 - Playlist headers show the song count and total duration; **Putar** pauses or
   resumes when that playlist is already playing.
+- The playlists, favorites, albums, and artists lists have a sort icon in the
+  header. Switch between **Recently added** and **Name (A–Z)**; the choice
+  applies to that list until you leave it.
 - A YouTube playlist, album, or artist page opened from search has **Simpan**,
   which copies every song into a new local playlist, and a share button. The
   header search filters the songs already loaded on that page. An album or

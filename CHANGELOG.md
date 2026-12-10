@@ -69,9 +69,18 @@ and versions follow [Semantic Versioning](https://semver.org/).
 - **Settings → Listening recap** shows all-time listening time, plays, songs
   heard, and the ten most played songs and artists, built only from the
   `song_stats` table on the device.
+- **Settings → Backup** saves favorites, playlists, history, listening stats,
+  hidden recommendations, saved albums, and followed artists to one JSON file,
+  and restores it through the system file picker. Restore merges, so the library
+  already on the device is kept and restoring the same file twice adds nothing.
+  Offline audio stays out of the file.
+- Collection lists for playlists, favorites, saved albums, and followed artists
+  have a sort menu with **Recently added** and **Name (A–Z)**.
 
 ### Changed
 
+- Status messages now draw above full-screen overlays, so a saved backup, a
+  restored library, and a download result stay visible while Settings is open.
 - The floating dock hides the navigation row while a search query is being
   typed, so the suggestions and the mini player fit above the keyboard on short
   screens.

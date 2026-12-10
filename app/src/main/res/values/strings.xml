@@ -177,6 +177,21 @@
         <item quantity="other">%1$d kali</item>
     </plurals>
 
+    <!-- Backup and collection sorting -->
+    <string name="settings_section_backup">Cadangan</string>
+    <string name="backup_export_title">Cadangkan koleksi</string>
+    <string name="backup_export_subtitle">Simpan favorit, playlist, riwayat, statistik, album, dan artis ke satu file.</string>
+    <string name="backup_restore_title">Pulihkan cadangan</string>
+    <string name="backup_restore_subtitle">Tambahkan isi file cadangan Zyn. Data yang sudah ada tetap aman.</string>
+    <string name="backup_export_done">Cadangan tersimpan</string>
+    <string name="backup_export_failed">Cadangan gagal disimpan</string>
+    <string name="backup_restore_done">Cadangan dipulihkan · Lagu: %1$d · Playlist: %2$d</string>
+    <string name="backup_restore_failed">File cadangan tidak dikenali</string>
+    <string name="backup_file_name">zyn-backup-%1$s.json</string>
+    <string name="content_sort">Urutkan</string>
+    <string name="sort_recent">Terbaru</string>
+    <string name="sort_name">Nama (A–Z)</string>
+
     <!-- Accessibility descriptions -->
     <string name="content_settings">Pengaturan</string>
     <string name="content_clear_search">Hapus</string>

@@ -1,6 +1,7 @@
 package me.yoganata.zyn.ui
 
 import android.app.Application
+import android.net.Uri
 import android.util.Log
 import androidx.compose.runtime.Immutable
 import androidx.lifecycle.AndroidViewModel
@@ -119,6 +120,7 @@ class MainViewModel(application: Application) : AndroidViewModel(application) {
     private val playlistDao = app.database.playlistDao()
     private val offlineDao = app.database.offlineDao()
     private val offlineManager = app.offlineManager
+    private val backup = BackupController(app, app.database, viewModelScope) { _statusMessage.value = it }
     private val statsRecorder = app.statsRecorder
     private val personalHome = PersonalHomeCoordinator(app, prefs, innerTube, deviceProfile)
     private val artistSearch = ArtistSearch(innerTube, viewModelScope) { app.hasNetwork() }
@@ -1329,6 +1331,10 @@ class MainViewModel(application: Application) : AndroidViewModel(application) {
 
     /** Downloads every song in [songs] sequentially for offline mode. */
     fun downloadAllSongs(songs: List<Song>) = offlineDownloads.downloadAll(songs)
+
+    fun exportBackup(uri: Uri) = backup.export(uri)
+
+    fun importBackup(uri: Uri) = backup.restore(uri)
 
     fun clearStatusMessage() {
         _statusMessage.value = null
