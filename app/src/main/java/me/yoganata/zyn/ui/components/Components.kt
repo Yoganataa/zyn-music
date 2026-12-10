@@ -22,6 +22,8 @@ import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.filled.PlaylistAdd
 import androidx.compose.material.icons.automirrored.filled.QueueMusic
 import androidx.compose.material.icons.filled.Check
+import androidx.compose.material.icons.filled.Close
+import androidx.compose.material.icons.filled.DeleteOutline
 import androidx.compose.material.icons.filled.Download
 import androidx.compose.material.icons.filled.Favorite
 import androidx.compose.material.icons.filled.FavoriteBorder
@@ -29,6 +31,7 @@ import androidx.compose.material.icons.filled.MoreVert
 import androidx.compose.material.icons.filled.MusicNote
 import androidx.compose.material.icons.filled.PersonOff
 import androidx.compose.material.icons.filled.PlayArrow
+import androidx.compose.material.icons.filled.Search
 import androidx.compose.material.icons.filled.SkipNext
 import androidx.compose.material.icons.filled.ThumbDown
 import androidx.compose.material3.CircularProgressIndicator
@@ -37,6 +40,7 @@ import androidx.compose.material3.DropdownMenuItem
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
 import androidx.compose.material3.MaterialTheme
+import androidx.compose.material3.OutlinedTextField
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
@@ -175,6 +179,7 @@ fun SongRow(
     onAddPlaylistClick: () -> Unit,
     onPlayNextClick: (() -> Unit)? = null,
     onAddToQueueClick: (() -> Unit)? = null,
+    onRemoveFromPlaylist: (() -> Unit)? = null,
     onDislikeClick: (() -> Unit)? = null,
     onHideArtistClick: (() -> Unit)? = null,
     downloadProgress: Float? = null,
@@ -322,6 +327,16 @@ fun SongRow(
                         }
                     )
                 }
+                if (onRemoveFromPlaylist != null) {
+                    DropdownMenuItem(
+                        text = { Text(stringResource(R.string.playlist_remove_song)) },
+                        leadingIcon = { Icon(Icons.Default.DeleteOutline, contentDescription = null) },
+                        onClick = {
+                            showMenu = false
+                            onRemoveFromPlaylist()
+                        }
+                    )
+                }
             }
         }
     }
@@ -404,4 +419,36 @@ fun SectionEmptyState(message: String) {
             textAlign = TextAlign.Center
         )
     }
+}
+
+/**
+ * One-line search field used inside a playlist or collection header. The close
+ * button clears the filter and closes the field at once.
+ */
+@Composable
+fun InlineSearchField(
+    query: String,
+    placeholder: String,
+    onQueryChange: (String) -> Unit,
+    onClose: () -> Unit,
+    modifier: Modifier = Modifier
+) {
+    OutlinedTextField(
+        value = query,
+        onValueChange = onQueryChange,
+        placeholder = { Text(placeholder) },
+        singleLine = true,
+        leadingIcon = { Icon(Icons.Default.Search, contentDescription = null) },
+        trailingIcon = {
+            IconButton(onClick = onClose) {
+                Icon(
+                    imageVector = Icons.Default.Close,
+                    contentDescription = stringResource(R.string.content_clear_search)
+                )
+            }
+        },
+        modifier = modifier
+            .fillMaxWidth()
+            .padding(horizontal = 20.dp, vertical = 4.dp)
+    )
 }

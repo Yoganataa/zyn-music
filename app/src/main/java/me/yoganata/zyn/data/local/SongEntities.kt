@@ -77,6 +77,7 @@ fun Song.toHistoryEntity(playedAt: Long = System.currentTimeMillis()): HistoryEn
 /** Maps a [Song] into a playlist membership row. */
 fun Song.toPlaylistSongEntity(
     playlistId: Long,
+    position: Int = 0,
     addedAt: Long = System.currentTimeMillis()
 ): PlaylistSongEntity = PlaylistSongEntity(
     playlistId = playlistId,
@@ -85,5 +86,6 @@ fun Song.toPlaylistSongEntity(
     artist = artist,
     thumbnailUrl = thumbnailUrl,
     durationSec = durationSec,
-    addedAt = addedAt
+    addedAt = addedAt,
+    position = position
 )

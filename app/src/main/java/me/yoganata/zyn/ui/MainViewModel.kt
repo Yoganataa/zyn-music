@@ -32,11 +32,9 @@ import me.yoganata.zyn.data.local.CoverQuality
 import me.yoganata.zyn.data.local.DeviceProfile
 import me.yoganata.zyn.data.local.HiddenRecommendationEntity
 import me.yoganata.zyn.data.local.HiddenRecommendationType
-import me.yoganata.zyn.data.local.PlaylistEntity
 import me.yoganata.zyn.data.local.PlaylistWithSongs
 import me.yoganata.zyn.data.local.TransitionMode
 import me.yoganata.zyn.data.local.toFavoriteEntity
-import me.yoganata.zyn.data.local.toPlaylistSongEntity
 import me.yoganata.zyn.data.local.toSong
 import me.yoganata.zyn.data.model.ArtistSuggestion
 import me.yoganata.zyn.data.model.ArtistSuggestions
@@ -136,6 +134,12 @@ class MainViewModel(application: Application) : AndroidViewModel(application) {
         hasNetwork = { app.hasNetwork() },
         onStatus = { _statusMessage.value = it }
     )
+    private val localPlaylists = LocalPlaylists(
+        database = app.database,
+        dao = playlistDao,
+        scope = viewModelScope,
+        onStatus = { _statusMessage.value = it }
+    )
 
     private val _isLoading = MutableStateFlow(false)
     val isLoading: StateFlow<Boolean> = _isLoading.asStateFlow()
@@ -179,6 +183,12 @@ class MainViewModel(application: Application) : AndroidViewModel(application) {
     val explorePlaylists: StateFlow<List<PlaylistSummary>> = exploreSearch.playlists
     val exploreFeatured: StateFlow<List<PlaylistSummary>> = exploreSearch.featured
     val exploreFilter: StateFlow<ExploreSearch.Filter> = exploreSearch.filter
+
+    private val _recentSearches = MutableStateFlow(prefs.recentSearches)
+    val recentSearches: StateFlow<List<String>> = _recentSearches.asStateFlow()
+
+    /** Last song removed from a local playlist, for the snackbar's Undo. */
+    val playlistRemoval: StateFlow<PlaylistRemoval?> = localPlaylists.removal
     val isSearching: StateFlow<Boolean> = exploreSearch.isLoading
     val isLoadingMoreSearch: StateFlow<Boolean> = exploreSearch.isLoadingMore
     val canLoadMoreSearch: StateFlow<Boolean> = exploreSearch.canLoadMore
@@ -313,10 +323,14 @@ class MainViewModel(application: Application) : AndroidViewModel(application) {
         .stateIn(viewModelScope, SharingStarted.WhileSubscribed(5_000), emptySet())
 
     /** Offline download progress per `videoId` (0f–1f) for list indicators. */
-    private val _downloadProgress = MutableStateFlow<Map<String, Float>>(emptyMap())
-    val downloadProgress: StateFlow<Map<String, Float>> = _downloadProgress.asStateFlow()
-
-    private var downloadAllJob: Job? = null
+    private val offlineDownloads = OfflineDownloads(
+        manager = offlineManager,
+        scope = viewModelScope,
+        offlineIds = offlineIds,
+        targetBitrate = { playback.state.value.audioQuality.targetBps },
+        onStatus = { _statusMessage.value = it }
+    )
+    val downloadProgress: StateFlow<Map<String, Float>> = offlineDownloads.progress
 
     init {
         loadHomeQuickPicks()
@@ -979,8 +993,29 @@ class MainViewModel(application: Application) : AndroidViewModel(application) {
 
     /** Searches through InnerTube; a blank query returns to Explore's default view. */
     fun search(query: String) {
+        val term = query.trim()
+        if (term.isNotEmpty()) {
+            val next = (listOf(term) + _recentSearches.value.filterNot {
+                it.equals(term, ignoreCase = true)
+            }).take(8)
+            _recentSearches.value = next
+            prefs.recentSearches = next
+        }
         exploreSearch.search(query)
         if (query.isBlank()) loadExplore()
+    }
+
+    /** Drops the saved search terms shown under the Explore search field. */
+    fun clearRecentSearches() {
+        _recentSearches.value = emptyList()
+        prefs.recentSearches = emptyList()
+    }
+
+    /** Removes one saved search term. */
+    fun removeRecentSearch(term: String) {
+        val next = _recentSearches.value.filterNot { it.equals(term, ignoreCase = true) }
+        _recentSearches.value = next
+        prefs.recentSearches = next
     }
 
     fun setSearchFilter(filter: ExploreSearch.Filter) = exploreSearch.setFilter(filter)
@@ -1021,6 +1056,32 @@ class MainViewModel(application: Application) : AndroidViewModel(application) {
                 } else {
                     playback.playAll(songs, summary.title, sourceKey = sourceKey)
                 }
+            } finally {
+                exploreSearch.setPreparingPlaylist(false)
+            }
+        }
+    }
+
+    /**
+     * Saves the open remote playlist, album, or artist as a local playlist.
+     * Pulls the remaining pages first so the copy is complete.
+     */
+    fun saveRemoteCollectionToLibrary() {
+        if (exploreSearch.isPreparingPlaylist.value) return
+        val summary = exploreSearch.remotePlaylist.value?.summary ?: return
+        if (playlists.value.any { it.playlist.name.equals(summary.title, ignoreCase = true) }) {
+            _statusMessage.value = UiMessage(
+                R.string.playlist_already_in_library,
+                listOf(summary.title)
+            )
+            return
+        }
+        viewModelScope.launch {
+            exploreSearch.setPreparingPlaylist(true)
+            try {
+                val songs = exploreSearch.completePlaylistSongs()
+                if (songs.isEmpty()) return@launch
+                localPlaylists.saveCollection(summary.title, songs)
             } finally {
                 exploreSearch.setPreparingPlaylist(false)
             }
@@ -1291,105 +1352,39 @@ class MainViewModel(application: Application) : AndroidViewModel(application) {
     }
 
     /** Creates a new local playlist and optionally inserts [initialSong]. */
-    fun createPlaylist(name: String, initialSong: Song? = null) {
-        if (name.isBlank()) return
-        viewModelScope.launch {
-            val id = playlistDao.createPlaylist(PlaylistEntity(name = name.trim()))
-            initialSong?.let { song ->
-                playlistDao.addSongToPlaylist(song.toPlaylistSongEntity(id))
-            }
-            _statusMessage.value = UiMessage(R.string.playlist_created, listOf(name.trim()))
-        }
-    }
+    fun createPlaylist(name: String, initialSong: Song? = null) =
+        localPlaylists.create(name, initialSong)
 
-    /** Adds [song] to playlist [playlistId]. */
-    fun addSongToPlaylist(playlistId: Long, song: Song) {
-        viewModelScope.launch {
-            playlistDao.addSongToPlaylist(song.toPlaylistSongEntity(playlistId))
-            _statusMessage.value = UiMessage(R.string.playlist_song_added)
-        }
-    }
+    /** Adds [song] to playlist [playlistId], at the end of the current order. */
+    fun addSongToPlaylist(playlistId: Long, song: Song) =
+        localPlaylists.add(playlistId, song)
+
+    /** Renames a local playlist. */
+    fun renamePlaylist(playlistId: Long, name: String) =
+        localPlaylists.rename(playlistId, name)
+
+    /** Persists a new song order for a local playlist. */
+    fun reorderPlaylist(playlistId: Long, videoIds: List<String>) =
+        localPlaylists.reorder(playlistId, videoIds)
+
+    /** Removes [song] and keeps it for the snackbar Undo. */
+    fun removeSongFromPlaylist(playlistId: Long, song: Song, position: Int) =
+        localPlaylists.removeSong(playlistId, song, position)
+
+    /** Puts the last removed song back into its playlist. */
+    fun undoPlaylistRemoval() = localPlaylists.undoRemoval()
+
+    /** Clears the pending playlist removal once the snackbar has gone. */
+    fun clearPlaylistRemoval() = localPlaylists.clearRemoval()
 
     /** Deletes the local playlist with [playlistId]. */
-    fun deletePlaylist(playlistId: Long) {
-        viewModelScope.launch {
-            playlistDao.deletePlaylistSongs(playlistId)
-            playlistDao.deletePlaylist(playlistId)
-        }
-    }
-
-    /**
-     * Stores download progress in steps of at least 2% so the UI does not
-     * recompose hundreds of times per song during a fast download.
-     */
-    private fun updateDownloadProgress(videoId: String, progress: Float) {
-        val current = _downloadProgress.value[videoId]
-        if (current != null && progress < 1f && progress - current < 0.02f) return
-        _downloadProgress.update { it + (videoId to progress) }
-    }
+    fun deletePlaylist(playlistId: Long) = localPlaylists.delete(playlistId)
 
     /** Downloads or removes [song] from offline storage. */
-    fun toggleOfflineDownload(song: Song) {
-        if (song.videoId in _downloadProgress.value) return
-        val willDownload = song.videoId !in offlineIds.value
-        if (willDownload) {
-            _downloadProgress.update { it + (song.videoId to 0f) }
-        }
-        viewModelScope.launch {
-            try {
-                if (willDownload) {
-                    offlineManager.downloadSong(
-                        song = song,
-                        targetBitrateBps = playback.state.value.audioQuality.targetBps
-                    ) { progress ->
-                        updateDownloadProgress(song.videoId, progress)
-                    }
-                    _statusMessage.value = UiMessage(R.string.offline_saved)
-                } else {
-                    offlineManager.removeOffline(song.videoId)
-                    _statusMessage.value = UiMessage(R.string.offline_removed)
-                }
-            } catch (e: CancellationException) {
-                throw e
-            } catch (e: Exception) {
-                Log.w("Zyn", "Download failed", e)
-                _statusMessage.value = UiMessage(R.string.error_download)
-            } finally {
-                if (willDownload) _downloadProgress.update { it - song.videoId }
-            }
-        }
-    }
+    fun toggleOfflineDownload(song: Song) = offlineDownloads.toggle(song)
 
     /** Downloads every song in [songs] sequentially for offline mode. */
-    fun downloadAllSongs(songs: List<Song>) {
-        if (songs.isEmpty() || downloadAllJob?.isActive == true) return
-        downloadAllJob = viewModelScope.launch {
-            val bitrate = playback.state.value.audioQuality.targetBps
-            var saved = 0
-            var failed = 0
-            for (song in songs) {
-                if (song.videoId in offlineIds.value || song.videoId in _downloadProgress.value) continue
-                _downloadProgress.update { it + (song.videoId to 0f) }
-                try {
-                    offlineManager.downloadSong(song, bitrate) { progress ->
-                        updateDownloadProgress(song.videoId, progress)
-                    }
-                    saved++
-                } catch (e: CancellationException) {
-                    throw e
-                } catch (_: Exception) {
-                    failed++
-                } finally {
-                    _downloadProgress.update { it - song.videoId }
-                }
-            }
-            _statusMessage.value = when {
-                saved == 0 && failed == 0 -> UiMessage(R.string.bulk_all_saved)
-                failed > 0 -> UiMessage(R.string.bulk_saved_failed, listOf(saved, failed))
-                else -> UiMessage(R.string.bulk_saved, listOf(saved))
-            }
-        }
-    }
+    fun downloadAllSongs(songs: List<Song>) = offlineDownloads.downloadAll(songs)
 
     fun clearStatusMessage() {
         _statusMessage.value = null
@@ -1489,7 +1484,7 @@ class MainViewModel(application: Application) : AndroidViewModel(application) {
 
     override fun onCleared() {
         playback.release()
-        downloadAllJob?.cancel()
+        offlineDownloads.cancelBulk()
         super.onCleared()
     }
 }

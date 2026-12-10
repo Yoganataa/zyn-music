@@ -9,6 +9,17 @@ and versions follow [Semantic Versioning](https://semver.org/).
 
 ### Added
 
+- Local playlists open with Search, Rename, Sort, Share, Edit order, and Delete
+  actions. Rows swipe left or use the row menu to remove with Undo, edit order
+  drags a handle and saves the new order, and sort rewrites the saved order.
+- The add-to-playlist sheet has one field that filters the destination list and
+  names a new playlist from the same text.
+- Explore remembers the last eight search terms and shows them under the empty
+  search field, with a clear action for each.
+- A YouTube playlist, album, or artist page has a Share button and Save, which
+  copies every continuation page into a new local playlist.
+- The queue reorders by touching and holding a song in Next in queue or Continue
+  playing; each row keeps one menu for move up, move down, and remove.
 - Explore search has Semua, Lagu, Video, Album, Artis, Playlist, and Pilihan
   chips. Every chip follows YouTube's continuation token, album results open by
   browse id, and artist results run a song search for the artist's name. The
@@ -28,6 +39,10 @@ and versions follow [Semantic Versioning](https://semver.org/).
 
 ### Changed
 
+- The sleep timer adds −1 and +1-minute steps while running and a custom minute
+  field, next to the existing presets and end-of-song mode.
+- Room is version 4: playlist songs carry a saved position, so the order
+  survives sorting, dragging, and adding songs.
 - Tapping a song starts its list from that song and replaces the queue; tapping
   the song that is already playing toggles play/pause. Add to queue and Play
   next remain the actions that keep the current queue.
@@ -44,6 +59,8 @@ and versions follow [Semantic Versioning](https://semver.org/).
 
 ### Fixed
 
+- Album pages reuse the album cover for track rows, so the list, a saved copy,
+  and the player show artwork instead of a blank square.
 - Playlist search uses the community-playlist filter, so results match the
   query instead of returning unrelated editorial mixes.
 - Remote playlist pages show each song's duration from the list's fixed

@@ -150,6 +150,7 @@ fun MainScreen(viewModel: MainViewModel) {
     val explorePlaylists by viewModel.explorePlaylists.collectAsState()
     val exploreFeatured by viewModel.exploreFeatured.collectAsState()
     val exploreFilter by viewModel.exploreFilter.collectAsState()
+    val recentSearches by viewModel.recentSearches.collectAsState()
     val isLoadingMoreSearch by viewModel.isLoadingMoreSearch.collectAsState()
     val canLoadMoreSearch by viewModel.canLoadMoreSearch.collectAsState()
     val remotePlaylist by viewModel.remotePlaylist.collectAsState()
@@ -190,6 +191,7 @@ fun MainScreen(viewModel: MainViewModel) {
     val isSearchingArtist by viewModel.isSearchingArtist.collectAsState()
     val hiddenArtists by viewModel.hiddenArtists.collectAsState()
     val hiddenUndo by viewModel.hiddenUndo.collectAsState()
+    val playlistRemoval by viewModel.playlistRemoval.collectAsState()
     val updateState by viewModel.updateState.collectAsState()
     val availableUpdate by viewModel.availableUpdate.collectAsState()
     val updateSheetVisible by viewModel.updateSheetVisible.collectAsState()
@@ -248,6 +250,21 @@ fun MainScreen(viewModel: MainViewModel) {
 
     LaunchedEffect(showSettings) {
         if (showSettings) viewModel.refreshImageCacheSize()
+    }
+
+    LaunchedEffect(playlistRemoval) {
+        if (playlistRemoval == null) return@LaunchedEffect
+        val result = snackbarHostState.showSnackbar(
+            message = resources.getString(R.string.playlist_song_removed),
+            actionLabel = resources.getString(R.string.action_undo),
+            withDismissAction = true,
+            duration = SnackbarDuration.Short
+        )
+        if (result == SnackbarResult.ActionPerformed) {
+            viewModel.undoPlaylistRemoval()
+        } else {
+            viewModel.clearPlaylistRemoval()
+        }
     }
 
     val motion = when {
@@ -342,6 +359,7 @@ fun MainScreen(viewModel: MainViewModel) {
                                     artists = exploreArtists,
                                     searchPlaylists = explorePlaylists,
                                     featuredPlaylists = exploreFeatured,
+                                    recentSearches = recentSearches,
                                     query = exploreQuery,
                                     submittedQuery = submittedQuery,
                                     isLoading = isSearching,
@@ -376,6 +394,8 @@ fun MainScreen(viewModel: MainViewModel) {
                                     onCloseRemotePlaylist = viewModel::closeRemotePlaylist,
                                     onLoadMoreRemotePlaylist = viewModel::loadMoreRemotePlaylist,
                                     onPlayRemotePlaylist = viewModel::playRemotePlaylist,
+                                    onClearRecentSearches = viewModel::clearRecentSearches,
+                                    onRemoveRecentSearch = viewModel::removeRecentSearch,
                                     onSelectGenre = viewModel::selectExploreGenre,
                                     onOpenSettings = { showSettings = true },
                                     onAddToPlaylist = { songForPlaylistDialog = it },

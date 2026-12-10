@@ -167,6 +167,11 @@ class AppPreferences(context: Context) {
         get() = readStringList(KEY_FAVORITE_GENRES)
         set(value) = writeStringList(KEY_FAVORITE_GENRES, value)
 
+    /** Last submitted searches, newest first; shown on the empty Explore screen. */
+    var recentSearches: List<String>
+        get() = readStringList(KEY_RECENT_SEARCHES)
+        set(value) = writeStringList(KEY_RECENT_SEARCHES, value.take(8))
+
     /** True after the user completes the first-run device and setup flow. */
     var onboardingDone: Boolean
         get() = prefs.getBoolean(KEY_ONBOARDING_DONE, false)
@@ -221,6 +226,7 @@ class AppPreferences(context: Context) {
         private const val KEY_DISCOVERY = "discovery_level"
         private const val KEY_FAVORITE_ARTISTS = "favorite_artists"
         private const val KEY_FAVORITE_GENRES = "favorite_genres"
+        private const val KEY_RECENT_SEARCHES = "recent_searches"
         private const val KEY_ONBOARDING_DONE = "onboarding_done"
         private const val KEY_DYNAMIC_COLOR = "dynamic_color"
         private const val KEY_KARAOKE = "karaoke_enabled"

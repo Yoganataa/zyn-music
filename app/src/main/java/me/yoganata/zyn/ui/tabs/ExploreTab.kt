@@ -4,25 +4,41 @@ import androidx.compose.animation.AnimatedContent
 import androidx.compose.animation.fadeIn
 import androidx.compose.animation.fadeOut
 import androidx.compose.animation.togetherWith
+import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.PaddingValues
+import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.size
+import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.LazyRow
 import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.lazy.layout.LazyLayoutCacheWindow
 import androidx.compose.foundation.lazy.rememberLazyListState
+import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.filled.Close
+import androidx.compose.material.icons.filled.History
+import androidx.compose.material3.Icon
+import androidx.compose.material3.IconButton
 import androidx.compose.material3.LinearProgressIndicator
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
+import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.remember
+import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.res.stringResource
+import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import me.yoganata.zyn.R
 import me.yoganata.zyn.data.model.CollectionSummary
@@ -56,6 +72,7 @@ internal fun ExploreTab(
     artists: List<CollectionSummary>,
     searchPlaylists: List<PlaylistSummary>,
     featuredPlaylists: List<PlaylistSummary>,
+    recentSearches: List<String>,
     query: String,
     submittedQuery: String,
     isLoading: Boolean,
@@ -87,6 +104,8 @@ internal fun ExploreTab(
     onCloseRemotePlaylist: () -> Unit,
     onLoadMoreRemotePlaylist: () -> Unit,
     onPlayRemotePlaylist: (Boolean) -> Unit,
+    onClearRecentSearches: () -> Unit,
+    onRemoveRecentSearch: (String) -> Unit,
     onSelectGenre: (HomeChip) -> Unit,
     onOpenSettings: () -> Unit,
     onAddToPlaylist: (Song) -> Unit
@@ -173,6 +192,16 @@ internal fun ExploreTab(
                 onSearch = onSearch
             )
         }
+        if (query.isBlank() && recentSearches.isNotEmpty()) {
+            item(key = "explore_recent_searches") {
+                RecentSearches(
+                    terms = recentSearches,
+                    onPick = onSearch,
+                    onRemove = onRemoveRecentSearch,
+                    onClear = onClearRecentSearches
+                )
+            }
+        }
         if (genres.isNotEmpty()) {
             item(key = "explore_genres") {
                 LazyRow(
@@ -239,6 +268,62 @@ internal fun ExploreTab(
                         fadeOutSpec = motion.spec(motion.short)
                     )
                 )
+            }
+        }
+    }
+}
+
+/** Recent search terms, shown only while the field is empty. */
+@Composable
+private fun RecentSearches(
+    terms: List<String>,
+    onPick: (String) -> Unit,
+    onRemove: (String) -> Unit,
+    onClear: () -> Unit
+) {
+    Column(modifier = Modifier.fillMaxWidth().padding(horizontal = 20.dp)) {
+        Row(verticalAlignment = Alignment.CenterVertically) {
+            Text(
+                text = stringResource(R.string.search_recent_title),
+                style = MaterialTheme.typography.labelLarge,
+                color = MaterialTheme.colorScheme.onSurfaceVariant,
+                modifier = Modifier.weight(1f)
+            )
+            TextButton(onClick = onClear) {
+                Text(stringResource(R.string.search_recent_clear))
+            }
+        }
+        terms.take(6).forEach { term ->
+            Row(
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .clip(RoundedCornerShape(12.dp))
+                    .clickable { onPick(term) }
+                    .padding(start = 4.dp, top = 6.dp, bottom = 6.dp),
+                verticalAlignment = Alignment.CenterVertically
+            ) {
+                Icon(
+                    imageVector = Icons.Default.History,
+                    contentDescription = null,
+                    tint = MaterialTheme.colorScheme.onSurfaceVariant,
+                    modifier = Modifier.size(18.dp)
+                )
+                Spacer(Modifier.width(10.dp))
+                Text(
+                    text = term,
+                    style = MaterialTheme.typography.bodyMedium,
+                    maxLines = 1,
+                    overflow = TextOverflow.Ellipsis,
+                    modifier = Modifier.weight(1f)
+                )
+                IconButton(onClick = { onRemove(term) }, modifier = Modifier.size(32.dp)) {
+                    Icon(
+                        imageVector = Icons.Default.Close,
+                        contentDescription = stringResource(R.string.search_recent_remove),
+                        tint = MaterialTheme.colorScheme.onSurfaceVariant,
+                        modifier = Modifier.size(16.dp)
+                    )
+                }
             }
         }
     }

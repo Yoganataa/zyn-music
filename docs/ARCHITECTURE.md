@@ -39,6 +39,8 @@ clear above it. Tab bodies live in `ui/tabs/`; shared cards and rows live in
 | Screen, selected tab, section | `MainScreen` | Compose `rememberSaveable`, no ViewModel round trip |
 | Home feed, chips, Explore chart, personal rows | `MainViewModel` | Network + cache work, hidden feedback; row assembly in `PersonalHomeCoordinator` |
 | Explore search, filter, continuations, remote playlist | `ExploreSearch` | Delegated by `MainViewModel`; keeps the ViewModel under the file budget |
+| Local playlist CRUD, saved order, removal undo | `LocalPlaylists` | Delegated by `MainViewModel`; writes positions in one transaction |
+| Offline download progress, bulk queue | `OfflineDownloads` | Delegated by `MainViewModel`; stops with the process |
 | Playback, queue, radio, transitions, stats session | `PlaybackCoordinator` | Single writer for `PlayerUiState` |
 | Settings fields in `PlayerUiState` | `MainViewModel` | Written through `PlaybackCoordinator.updateState` |
 | Favorites, history, playlists, offline metadata | Room | Observed as `StateFlow` from DAOs |
@@ -94,10 +96,12 @@ the handoff. Do not move playback into the ViewModel or the UI.
 
 ## Data and remote
 
-- Room is version 3 with migrations `1→2` and `2→3`. Song metadata is duplicated
-  across entities by design; `SongEntities.kt` owns the `Song → entity` mappers.
-  New entity fields need a version bump and a migration, never destructive
-  fallback on an existing install.
+- Room is version 4 with migrations `1→2`, `2→3`, and `3→4`. Song metadata is
+  duplicated across entities by design; `SongEntities.kt` owns the
+  `Song → entity` mappers. New entity fields need a version bump and a
+  migration, never destructive fallback on an existing install. Playlist
+  membership rows carry a `position` column: read them through
+  `PlaylistWithSongs.orderedSongs()`, because Room does not order a `@Relation`.
 - `InnerTubeClient` is the remote boundary: WEB_REMIX for browse/search, VISIONOS
   for playback, LRCLIB for lyrics. `InnerTubeParser` is pure and unit-tested.
   Playback must not use ANDROID_VR; it returns `LOGIN_REQUIRED`.

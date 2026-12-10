@@ -33,12 +33,42 @@
     <string name="duration_minutes">%1$d mnt</string>
     <string name="playlist_already_contains">Sudah ada</string>
     <string name="playlist_delete">Hapus playlist</string>
+    <string name="playlist_reorder">Ubah urutan</string>
+    <string name="playlist_reorder_done">Selesai</string>
+    <string name="playlist_reorder_handle">Seret untuk memindahkan</string>
+    <string name="playlist_rename">Ganti nama</string>
+    <string name="playlist_share">Bagikan</string>
+    <string name="content_share">Bagikan</string>
+    <string name="playlist_sort">Urutkan</string>
+    <string name="playlist_save_to_library">Simpan</string>
+    <string name="playlist_saved_to_library">Playlist &quot;%1$s&quot; disimpan ke koleksi</string>
+    <string name="playlist_already_in_library">Playlist &quot;%1$s&quot; sudah ada di koleksi</string>
+    <string name="playlist_sort_title">Judul (A–Z)</string>
+    <string name="playlist_sort_artist">Artis (A–Z)</string>
+    <string name="playlist_sort_shortest">Durasi terpendek</string>
+    <string name="playlist_sort_newest">Terbaru ditambahkan</string>
+    <string name="playlist_sort_oldest">Paling lama ditambahkan</string>
+    <string name="playlist_search">Cari di playlist</string>
+    <string name="playlist_search_hint">Cari lagu di playlist…</string>
+    <string name="playlist_search_no_match">Tidak ada lagu yang cocok</string>
+    <string name="playlist_remove_song">Hapus dari playlist</string>
+    <string name="playlist_delete_confirm_title">Hapus playlist?</string>
+    <string name="playlist_delete_confirm_text">Playlist &quot;%1$s&quot; dan isinya akan dihapus dari perangkat ini.</string>
+    <string name="dialog_rename_playlist_title">Ganti nama playlist</string>
+    <string name="dialog_save">Simpan</string>
+    <string name="action_undo">Urungkan</string>
+    <plurals name="playlist_search_count">
+        <item quantity="one">%1$d lagu cocok</item>
+        <item quantity="other">%1$d lagu cocok</item>
+    </plurals>
     <string name="dialog_new_playlist_title">Playlist Lokal Baru</string>
     <string name="dialog_playlist_name_hint">Nama playlist…</string>
     <string name="dialog_create">Buat</string>
     <string name="dialog_cancel">Batal</string>
     <string name="dialog_save_song_title">Simpan \"%1$s\"</string>
-    <string name="dialog_new_playlist_hint">Atau buat playlist baru…</string>
+    <string name="dialog_playlist_search_hint">Cari playlist…</string>
+    <string name="dialog_new_playlist_action">Buat playlist baru…</string>
+    <string name="dialog_create_playlist_with">Buat playlist &quot;%1$s&quot;</string>
     <string name="dialog_create_save">Buat &amp; Simpan</string>
     <string name="dialog_close">Tutup</string>
 
@@ -91,6 +121,8 @@
     <string name="sleep_timer_done">Sleep timer selesai, musik dijeda.</string>
     <string name="playlist_created">Playlist \"%1$s\" dibuat</string>
     <string name="playlist_song_added">Ditambahkan ke playlist</string>
+    <string name="playlist_song_removed">Dihapus dari playlist</string>
+    <string name="playlist_renamed">Playlist diganti nama menjadi \"%1$s\"</string>
     <string name="offline_saved">Tersimpan untuk mode offline</string>
     <string name="offline_removed">Dihapus dari offline</string>
     <string name="bulk_all_saved">Semua lagu sudah tersimpan offline</string>
@@ -157,6 +189,9 @@
     <string name="search_playlist_empty">Playlist ini tidak punya lagu</string>
     <string name="search_playlist_preparing">Menyiapkan semua lagu…</string>
     <string name="search_retry">Coba lagi</string>
+    <string name="search_recent_title">Pencarian terakhir</string>
+    <string name="search_recent_clear">Hapus</string>
+    <string name="search_recent_remove">Hapus pencarian</string>
     <string name="collection_subtitle">Musik tersimpan di perangkatmu</string>
     <plurals name="collection_playlist_count">
         <item quantity="one">%1$d playlist</item>
@@ -192,12 +227,18 @@
     <string name="player_timer_off">Mati</string>
     <string name="sleep_timer_presets">Pilih durasi</string>
     <string name="sleep_timer_minutes">%1$d menit</string>
+    <string name="sleep_timer_minus_one">−1 menit</string>
+    <string name="sleep_timer_plus_one">+1 menit</string>
+    <string name="sleep_timer_custom">Atur sendiri</string>
+    <string name="sleep_timer_custom_hint">Menit</string>
+    <string name="sleep_timer_set">Atur</string>
     <string name="sleep_timer_minutes_left">Aktif · %1$d menit lagi</string>
     <string name="sleep_timer_end_of_song">Akhir lagu ini</string>
     <string name="sleep_timer_end_of_song_desc">Berhenti setelah lagu ini selesai.</string>
     <string name="sleep_timer_clear">Matikan</string>
     <string name="sleep_timer_close">Tutup</string>
     <string name="player_move_up">Naikkan</string>
+    <string name="player_move_down">Turunkan</string>
 
     <!-- New settings -->
     <string name="settings_section_quick">Pengaturan cepat</string>

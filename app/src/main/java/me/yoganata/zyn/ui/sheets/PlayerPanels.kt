@@ -2,6 +2,8 @@ package me.yoganata.zyn.ui.sheets
 
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
+import androidx.compose.foundation.combinedClickable
+import androidx.compose.foundation.gestures.detectDragGesturesAfterLongPress
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.BoxWithConstraints
@@ -25,8 +27,12 @@ import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.filled.Close
+import androidx.compose.material.icons.filled.KeyboardArrowDown
 import androidx.compose.material.icons.filled.KeyboardArrowUp
+import androidx.compose.material.icons.filled.MoreVert
 import androidx.compose.material3.CircularProgressIndicator
+import androidx.compose.material3.DropdownMenu
+import androidx.compose.material3.DropdownMenuItem
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
 import androidx.compose.material3.MaterialTheme
@@ -34,8 +40,12 @@ import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableFloatStateOf
+import androidx.compose.runtime.mutableIntStateOf
 import androidx.compose.runtime.mutableLongStateOf
+import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
+import androidx.compose.runtime.rememberUpdatedState
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
@@ -43,7 +53,11 @@ import androidx.compose.ui.draw.clip
 import androidx.compose.ui.draw.drawWithContent
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.drawscope.clipRect
+import androidx.compose.ui.hapticfeedback.HapticFeedbackType
+import androidx.compose.ui.input.pointer.pointerInput
+import androidx.compose.ui.layout.onSizeChanged
 import androidx.compose.ui.platform.LocalDensity
+import androidx.compose.ui.platform.LocalHapticFeedback
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextAlign
@@ -136,7 +150,6 @@ private fun QueuePanel(
                 QueueRow(
                     song = state.queue[index],
                     isCurrent = false,
-                    canRemove = false,
                     onClick = { onJumpQueue(index) }
                 )
             }
@@ -149,7 +162,6 @@ private fun QueuePanel(
                 QueueRow(
                     song = state.queue[index],
                     isCurrent = true,
-                    canRemove = false,
                     onClick = {}
                 )
             }
@@ -158,19 +170,14 @@ private fun QueuePanel(
             item(key = "header_manual") {
                 QueueSectionLabel(stringResource(R.string.player_queue_user))
             }
-            items(sections.manualQueue, key = { "manual_$it" }) { index ->
-                QueueRow(
-                    song = state.queue[index],
-                    isCurrent = false,
-                    canRemove = true,
-                    onClick = { onJumpQueue(index) },
-                    onRemove = { onRemoveQueue(listOf(index)) },
-                    onMoveUp = if (sections.manualQueue.first() != index) {
-                        { onMoveQueue(index, index - 1) }
-                    } else null,
-                    onMoveDown = if (sections.manualQueue.last() != index) {
-                        { onMoveQueue(index, index + 1) }
-                    } else null
+            items(sections.manualQueue, key = { "manual_${state.queue[it].videoId}" }) { index ->
+                QueueMovableRow(
+                    state = state,
+                    index = index,
+                    sectionIndices = sections.manualQueue,
+                    onJumpQueue = onJumpQueue,
+                    onRemoveQueue = onRemoveQueue,
+                    onMoveQueue = onMoveQueue
                 )
             }
         }
@@ -183,19 +190,14 @@ private fun QueuePanel(
                     }
                 )
             }
-            items(sections.continueQueue, key = { "continue_$it" }) { index ->
-                QueueRow(
-                    song = state.queue[index],
-                    isCurrent = false,
-                    canRemove = true,
-                    onClick = { onJumpQueue(index) },
-                    onRemove = { onRemoveQueue(listOf(index)) },
-                    onMoveUp = if (sections.continueQueue.first() != index) {
-                        { onMoveQueue(index, index - 1) }
-                    } else null,
-                    onMoveDown = if (sections.continueQueue.last() != index) {
-                        { onMoveQueue(index, index + 1) }
-                    } else null
+            items(sections.continueQueue, key = { "continue_${state.queue[it].videoId}" }) { index ->
+                QueueMovableRow(
+                    state = state,
+                    index = index,
+                    sectionIndices = sections.continueQueue,
+                    onJumpQueue = onJumpQueue,
+                    onRemoveQueue = onRemoveQueue,
+                    onMoveQueue = onMoveQueue
                 )
             }
         }
@@ -210,7 +212,6 @@ private fun QueuePanel(
                 QueueRow(
                     song = state.queue[index],
                     isCurrent = false,
-                    canRemove = true,
                     onClick = { onJumpQueue(index) },
                     onRemove = { onRemoveQueue(listOf(index)) }
                 )
@@ -249,24 +250,108 @@ private fun QueueSectionLabel(text: String, subtitle: String? = null) {
     }
 }
 
+/** A row of the Next-in-queue or Continue-playing block; dragging moves it. */
+@Composable
+private fun QueueMovableRow(
+    state: PlayerUiState,
+    index: Int,
+    sectionIndices: List<Int>,
+    onJumpQueue: (Int) -> Unit,
+    onRemoveQueue: (Collection<Int>) -> Unit,
+    onMoveQueue: (Int, Int) -> Unit
+) {
+    val song = state.queue.getOrNull(index) ?: return
+    val first = sectionIndices.firstOrNull() ?: return
+    val last = sectionIndices.lastOrNull() ?: return
+    QueueRow(
+        song = song,
+        isCurrent = false,
+        onClick = { onJumpQueue(index) },
+        onRemove = { onRemoveQueue(listOf(index)) },
+        onMoveUp = if (first != index) {
+            { onMoveQueue(index, index - 1) }
+        } else {
+            null
+        },
+        onMoveDown = if (last != index) {
+            { onMoveQueue(index, index + 1) }
+        } else {
+            null
+        },
+        onDragBy = { steps ->
+            val from = state.queue.indexOfFirst { it.videoId == song.videoId }
+            if (from >= 0) {
+                val target = (from + steps).coerceIn(first, last)
+                if (target != from) onMoveQueue(from, target)
+            }
+        }
+    )
+}
+
 @Composable
 private fun QueueRow(
     song: Song,
     isCurrent: Boolean,
-    canRemove: Boolean,
     onClick: () -> Unit,
     onRemove: (() -> Unit)? = null,
     onMoveUp: (() -> Unit)? = null,
-    onMoveDown: (() -> Unit)? = null
+    onMoveDown: (() -> Unit)? = null,
+    onDragBy: ((Int) -> Unit)? = null,
+    onDragFinished: (() -> Unit)? = null
 ) {
+    var dragging by remember { mutableStateOf(false) }
+    var rowHeight by remember { mutableIntStateOf(0) }
+    var remainder by remember { mutableFloatStateOf(0f) }
+    val dragCallback = rememberUpdatedState(onDragBy)
+    val dragFinishedCallback = rememberUpdatedState(onDragFinished)
+    val haptics = LocalHapticFeedback.current
+    val dragModifier = if (onDragBy != null) {
+        Modifier.pointerInput(song.videoId) {
+            detectDragGesturesAfterLongPress(
+                onDragStart = {
+                    dragging = true
+                    remainder = 0f
+                    haptics.performHapticFeedback(HapticFeedbackType.LongPress)
+                },
+                onDragCancel = {
+                    dragging = false
+                    remainder = 0f
+                    dragFinishedCallback.value?.invoke()
+                },
+                onDragEnd = {
+                    dragging = false
+                    remainder = 0f
+                    dragFinishedCallback.value?.invoke()
+                },
+                onDrag = { change, amount ->
+                    change.consume()
+                    remainder += amount.y
+                    if (rowHeight > 0) {
+                        val steps = (remainder / rowHeight).toInt()
+                        if (steps != 0) {
+                            dragCallback.value?.invoke(steps)
+                            remainder -= steps * rowHeight
+                        }
+                    }
+                }
+            )
+        }
+    } else {
+        Modifier
+    }
     Row(
         modifier = Modifier
             .fillMaxWidth()
+            .onSizeChanged { rowHeight = it.height }
             .clip(RoundedCornerShape(12.dp))
-            .clickable(onClick = onClick)
+            .combinedClickable(onClick = onClick, onLongClick = {})
+            .then(dragModifier)
             .background(
-                if (isCurrent) AppColors.SurfaceStrong
-                else Color.Transparent
+                when {
+                    dragging -> MaterialTheme.colorScheme.surfaceVariant
+                    isCurrent -> AppColors.SurfaceStrong
+                    else -> Color.Transparent
+                }
             )
             .padding(horizontal = 6.dp, vertical = 6.dp),
         verticalAlignment = Alignment.CenterVertically
@@ -290,23 +375,69 @@ private fun QueueRow(
                 overflow = TextOverflow.Ellipsis
             )
         }
-        if (onMoveUp != null) {
-            IconButton(onClick = onMoveUp, modifier = Modifier.size(30.dp)) {
-                Icon(
-                    Icons.Default.KeyboardArrowUp,
-                    contentDescription = stringResource(R.string.player_move_up),
-                    tint = MaterialTheme.colorScheme.onSurfaceVariant,
-                    modifier = Modifier.size(18.dp)
+        if (onMoveUp != null || onMoveDown != null || onRemove != null) {
+            QueueRowMenu(
+                onRemove = onRemove,
+                onMoveUp = onMoveUp,
+                onMoveDown = onMoveDown
+            )
+        }
+    }
+}
+
+/** Per-row actions; keeping them in a menu leaves room for long titles. */
+@Composable
+private fun QueueRowMenu(
+    onRemove: (() -> Unit)?,
+    onMoveUp: (() -> Unit)?,
+    onMoveDown: (() -> Unit)?
+) {
+    var showMenu by remember { mutableStateOf(false) }
+    Box {
+        IconButton(onClick = { showMenu = true }, modifier = Modifier.size(32.dp)) {
+            Icon(
+                imageVector = Icons.Default.MoreVert,
+                contentDescription = stringResource(R.string.player_more),
+                tint = MaterialTheme.colorScheme.onSurfaceVariant,
+                modifier = Modifier.size(18.dp)
+            )
+        }
+        DropdownMenu(
+            expanded = showMenu,
+            onDismissRequest = { showMenu = false }
+        ) {
+            if (onMoveUp != null) {
+                DropdownMenuItem(
+                    text = { Text(stringResource(R.string.player_move_up)) },
+                    leadingIcon = {
+                        Icon(Icons.Default.KeyboardArrowUp, contentDescription = null)
+                    },
+                    onClick = {
+                        showMenu = false
+                        onMoveUp()
+                    }
                 )
             }
-        }
-        if (canRemove && onRemove != null) {
-            IconButton(onClick = onRemove, modifier = Modifier.size(30.dp)) {
-                Icon(
-                    Icons.Default.Close,
-                    contentDescription = stringResource(R.string.player_remove_queue),
-                    tint = MaterialTheme.colorScheme.onSurfaceVariant,
-                    modifier = Modifier.size(18.dp)
+            if (onMoveDown != null) {
+                DropdownMenuItem(
+                    text = { Text(stringResource(R.string.player_move_down)) },
+                    leadingIcon = {
+                        Icon(Icons.Default.KeyboardArrowDown, contentDescription = null)
+                    },
+                    onClick = {
+                        showMenu = false
+                        onMoveDown()
+                    }
+                )
+            }
+            if (onRemove != null) {
+                DropdownMenuItem(
+                    text = { Text(stringResource(R.string.player_remove_queue)) },
+                    leadingIcon = { Icon(Icons.Default.Close, contentDescription = null) },
+                    onClick = {
+                        showMenu = false
+                        onRemove()
+                    }
                 )
             }
         }

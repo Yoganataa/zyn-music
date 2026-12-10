@@ -28,6 +28,7 @@ import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.filled.ArrowBack
 import androidx.compose.material.icons.automirrored.filled.KeyboardArrowRight
 import androidx.compose.material.icons.filled.Close
+import androidx.compose.material.icons.filled.Share
 import androidx.compose.material.icons.outlined.Search
 import androidx.compose.material3.CircularProgressIndicator
 import androidx.compose.material3.Icon
@@ -39,11 +40,16 @@ import androidx.compose.material3.OutlinedTextFieldDefaults
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
+import androidx.compose.runtime.saveable.rememberSaveable
+import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.LocalSoftwareKeyboardController
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.font.FontWeight
@@ -62,6 +68,7 @@ import me.yoganata.zyn.ui.UpdateUiState
 import me.yoganata.zyn.ui.components.BrandHeader
 import me.yoganata.zyn.ui.components.FilterPill
 import me.yoganata.zyn.ui.components.InlineEmptyState
+import me.yoganata.zyn.ui.components.InlineSearchField
 import me.yoganata.zyn.ui.components.LoadMoreFooter
 import me.yoganata.zyn.ui.components.SectionEmptyState
 import me.yoganata.zyn.ui.components.SectionHeader
@@ -775,6 +782,86 @@ private fun ExploreRemoteDetail(
     )
 }
 
+/** Back row, cover, title, author, and stats for an open remote collection. */
+@Composable
+private fun RemoteCollectionHeader(
+    state: ExploreSearch.RemotePlaylistState,
+    coverUrl: String,
+    searchOpen: Boolean,
+    onBack: () -> Unit,
+    onToggleSearch: () -> Unit,
+    onShare: () -> Unit
+) {
+    val totalSeconds = remember(state.songs) { state.songs.sumOf { it.durationSec } }
+    Row(
+        modifier = Modifier
+            .fillMaxWidth()
+            .padding(horizontal = 4.dp, vertical = 4.dp),
+        verticalAlignment = Alignment.CenterVertically
+    ) {
+        IconButton(onClick = onBack, modifier = Modifier.size(48.dp)) {
+            Icon(
+                imageVector = Icons.AutoMirrored.Filled.ArrowBack,
+                contentDescription = stringResource(R.string.content_back)
+            )
+        }
+        Text(
+            text = stringResource(
+                when (state.kind) {
+                    ExploreSearch.RemoteKind.PLAYLIST -> R.string.search_filter_playlists
+                    ExploreSearch.RemoteKind.ALBUM -> R.string.search_filter_albums
+                    ExploreSearch.RemoteKind.ARTIST -> R.string.search_filter_artists
+                }
+            ),
+            style = MaterialTheme.typography.titleMedium
+        )
+        Spacer(Modifier.weight(1f))
+        IconButton(onClick = onToggleSearch, modifier = Modifier.size(48.dp)) {
+            Icon(
+                imageVector = if (searchOpen) Icons.Default.Close else Icons.Outlined.Search,
+                contentDescription = stringResource(R.string.playlist_search),
+                tint = MaterialTheme.colorScheme.onSurfaceVariant
+            )
+        }
+        IconButton(onClick = onShare, modifier = Modifier.size(48.dp)) {
+            Icon(
+                imageVector = Icons.Default.Share,
+                contentDescription = stringResource(R.string.content_share),
+                tint = MaterialTheme.colorScheme.onSurfaceVariant
+            )
+        }
+    }
+    Row(
+        modifier = Modifier
+            .fillMaxWidth()
+            .padding(horizontal = 20.dp, vertical = 4.dp),
+        verticalAlignment = Alignment.CenterVertically
+    ) {
+        SongThumbnail(
+            url = coverUrl,
+            size = 108.dp,
+            decodeSizePx = 226,
+            cornerRadius = 16.dp
+        )
+        Spacer(Modifier.width(16.dp))
+        Column(modifier = Modifier.weight(1f)) {
+            Text(
+                text = state.summary.title,
+                style = MaterialTheme.typography.titleLarge,
+                maxLines = 3,
+                overflow = TextOverflow.Ellipsis
+            )
+            Spacer(Modifier.height(4.dp))
+            SongSubtitleText(text = state.summary.author)
+            Text(
+                text = playlistStatsText(state.songs.size, totalSeconds),
+                style = MaterialTheme.typography.bodySmall,
+                color = MaterialTheme.colorScheme.onSurfaceVariant
+            )
+        }
+    }
+}
+
 @Composable
 private fun RemotePlaylistDetail(
     viewModel: MainViewModel,
@@ -793,7 +880,9 @@ private fun RemotePlaylistDetail(
     onAddToPlaylist: (Song) -> Unit
 ) {
     val songs = state.songs
-    val totalSeconds = remember(songs) { songs.sumOf { it.durationSec } }
+    val context = LocalContext.current
+    var searchOpen by rememberSaveable { mutableStateOf(false) }
+    var query by rememberSaveable { mutableStateOf("") }
     val sourceKey = when (state.kind) {
         ExploreSearch.RemoteKind.ARTIST -> QueueSourceKey.remoteArtist(state.summary.browseId)
         else -> QueueSourceKey.remotePlaylist(state.summary.browseId)
@@ -803,57 +892,27 @@ private fun RemotePlaylistDetail(
         Formatters.thumbnailUrlFor(state.summary.thumbnailUrl, 226)
     }
     Column(modifier = Modifier.fillMaxSize()) {
-        Row(
-            modifier = Modifier
-                .fillMaxWidth()
-                .padding(horizontal = 4.dp, vertical = 4.dp),
-            verticalAlignment = Alignment.CenterVertically
-        ) {
-            IconButton(onClick = onBack, modifier = Modifier.size(48.dp)) {
-                Icon(
-                    imageVector = Icons.AutoMirrored.Filled.ArrowBack,
-                    contentDescription = stringResource(R.string.content_back)
-                )
-            }
-            Text(
-                text = stringResource(
-                    when (state.kind) {
-                        ExploreSearch.RemoteKind.PLAYLIST -> R.string.search_filter_playlists
-                        ExploreSearch.RemoteKind.ALBUM -> R.string.search_filter_albums
-                        ExploreSearch.RemoteKind.ARTIST -> R.string.search_filter_artists
-                    }
-                ),
-                style = MaterialTheme.typography.titleMedium
+        RemoteCollectionHeader(
+            state = state,
+            coverUrl = coverUrl,
+            searchOpen = searchOpen,
+            onBack = onBack,
+            onToggleSearch = {
+                searchOpen = !searchOpen
+                if (!searchOpen) query = ""
+            },
+            onShare = { shareRemoteCollection(context, state.summary, state.kind) }
+        )
+        if (searchOpen) {
+            InlineSearchField(
+                query = query,
+                placeholder = stringResource(R.string.playlist_search_hint),
+                onQueryChange = { query = it },
+                onClose = {
+                    searchOpen = false
+                    query = ""
+                }
             )
-        }
-        Row(
-            modifier = Modifier
-                .fillMaxWidth()
-                .padding(horizontal = 20.dp, vertical = 4.dp),
-            verticalAlignment = Alignment.CenterVertically
-        ) {
-            SongThumbnail(
-                url = coverUrl,
-                size = 108.dp,
-                decodeSizePx = 226,
-                cornerRadius = 16.dp
-            )
-            Spacer(Modifier.width(16.dp))
-            Column(modifier = Modifier.weight(1f)) {
-                Text(
-                    text = state.summary.title,
-                    style = MaterialTheme.typography.titleLarge,
-                    maxLines = 3,
-                    overflow = TextOverflow.Ellipsis
-                )
-                Spacer(Modifier.height(4.dp))
-                SongSubtitleText(text = state.summary.author)
-                Text(
-                    text = playlistStatsText(songs.size, totalSeconds),
-                    style = MaterialTheme.typography.bodySmall,
-                    color = MaterialTheme.colorScheme.onSurfaceVariant
-                )
-            }
         }
         DetailActionRow(
             playEnabled = songs.isNotEmpty() && !state.isLoading && !isPreparing,
@@ -866,7 +925,13 @@ private fun RemotePlaylistDetail(
             } else {
                 null
             },
-            downloadEnabled = !isPreparing
+            downloadEnabled = !isPreparing,
+            onSaveAll = if (songs.isNotEmpty()) {
+                { viewModel.saveRemoteCollectionToLibrary() }
+            } else {
+                null
+            },
+            saveEnabled = !isPreparing
         )
         if (isPreparing) {
             LinearProgressIndicator(
@@ -886,6 +951,7 @@ private fun RemotePlaylistDetail(
         RemotePlaylistSongs(
             viewModel = viewModel,
             state = state,
+            query = query,
             currentSongId = currentSongId,
             favoriteIds = favoriteIds,
             offlineIds = offlineIds,
@@ -904,6 +970,7 @@ private fun RemotePlaylistDetail(
 private fun RemotePlaylistSongs(
     viewModel: MainViewModel,
     state: ExploreSearch.RemotePlaylistState,
+    query: String,
     currentSongId: String?,
     favoriteIds: Set<String>,
     offlineIds: Set<String>,
@@ -914,6 +981,17 @@ private fun RemotePlaylistSongs(
     modifier: Modifier = Modifier
 ) {
     val songs = state.songs
+    val visible = remember(songs, query) {
+        val term = query.trim()
+        if (term.isEmpty()) {
+            songs
+        } else {
+            songs.filter {
+                it.title.contains(term, ignoreCase = true) ||
+                    it.artist.contains(term, ignoreCase = true)
+            }
+        }
+    }
     val sourceKey = when (state.kind) {
         ExploreSearch.RemoteKind.ARTIST -> QueueSourceKey.remoteArtist(state.summary.browseId)
         else -> QueueSourceKey.remotePlaylist(state.summary.browseId)
@@ -945,15 +1023,23 @@ private fun RemotePlaylistSongs(
                 Text(stringResource(R.string.search_retry))
             }
         }
-        songs.isEmpty() -> Box(modifier = modifier) {
-            SectionEmptyState(stringResource(R.string.search_playlist_empty))
+        visible.isEmpty() -> Box(modifier = modifier) {
+            SectionEmptyState(
+                stringResource(
+                    if (songs.isEmpty()) {
+                        R.string.search_playlist_empty
+                    } else {
+                        R.string.playlist_search_no_match
+                    }
+                )
+            )
         }
         else -> LazyColumn(
             modifier = modifier,
             contentPadding = PaddingValues(bottom = bottomPadding),
             cacheWindow = LazyLayoutCacheWindow(ahead = 320.dp, behind = 120.dp)
         ) {
-            items(items = songs, key = { it.videoId }) { song ->
+            items(items = visible, key = { it.videoId }) { song ->
                 SongRow(
                     song = song,
                     isCurrent = song.videoId == currentSongId,
@@ -962,7 +1048,7 @@ private fun RemotePlaylistSongs(
                     onPlayClick = {
                         viewModel.playSongFromList(
                             song,
-                            songs,
+                            visible,
                             state.summary.title,
                             sourceKey
                         )
@@ -986,4 +1072,27 @@ private fun RemotePlaylistSongs(
             }
         }
     }
+}
+
+/** Shares the open remote collection with its closest YouTube Music link. */
+private fun shareRemoteCollection(
+    context: android.content.Context,
+    summary: PlaylistSummary,
+    kind: ExploreSearch.RemoteKind
+) {
+    val link = when (kind) {
+        ExploreSearch.RemoteKind.PLAYLIST ->
+            "https://music.youtube.com/playlist?list=${summary.browseId.removePrefix("VL")}"
+        ExploreSearch.RemoteKind.ALBUM,
+        ExploreSearch.RemoteKind.ARTIST ->
+            "https://music.youtube.com/search?q=${android.net.Uri.encode(summary.title)}"
+    }
+    val send = android.content.Intent(android.content.Intent.ACTION_SEND).apply {
+        type = "text/plain"
+        putExtra(
+            android.content.Intent.EXTRA_TEXT,
+            "${summary.title}\n$link"
+        )
+    }
+    context.startActivity(android.content.Intent.createChooser(send, null))
 }

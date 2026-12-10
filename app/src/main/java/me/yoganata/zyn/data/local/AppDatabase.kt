@@ -21,7 +21,7 @@ import androidx.sqlite.db.SupportSQLiteDatabase
         PlaylistSongEntity::class,
         OfflineSongEntity::class
     ],
-    version = 3,
+    version = 4,
     exportSchema = false
 )
 abstract class AppDatabase : RoomDatabase() {
@@ -110,6 +110,32 @@ abstract class AppDatabase : RoomDatabase() {
             }
         }
 
+        /**
+         * Migration 3 → 4: gives playlist songs an explicit order so a
+         * playlist can be dragged, sorted, and appended predictably. Existing
+         * rows keep their old insertion order as the starting position.
+         */
+        val MIGRATION_3_4 = object : Migration(3, 4) {
+            override fun migrate(db: SupportSQLiteDatabase) {
+                db.execSQL(
+                    "ALTER TABLE `playlist_songs` ADD COLUMN `position` INTEGER NOT NULL DEFAULT 0"
+                )
+                db.execSQL(
+                    """
+                    UPDATE `playlist_songs` SET `position` = (
+                        SELECT COUNT(*) FROM `playlist_songs` AS p
+                        WHERE p.`playlistId` = `playlist_songs`.`playlistId`
+                          AND (
+                              p.`addedAt` < `playlist_songs`.`addedAt`
+                              OR (p.`addedAt` = `playlist_songs`.`addedAt`
+                                  AND p.`videoId` < `playlist_songs`.`videoId`)
+                          )
+                    )
+                    """.trimIndent()
+                )
+            }
+        }
+
         /** Returns the [AppDatabase] singleton in a thread-safe way. */
         fun getInstance(context: Context): AppDatabase {
             return INSTANCE ?: synchronized(this) {
@@ -118,7 +144,7 @@ abstract class AppDatabase : RoomDatabase() {
                     AppDatabase::class.java,
                     "zyn_local.db"
                 )
-                    .addMigrations(MIGRATION_1_2, MIGRATION_2_3)
+                    .addMigrations(MIGRATION_1_2, MIGRATION_2_3, MIGRATION_3_4)
                     .build()
                     .also { INSTANCE = it }
             }

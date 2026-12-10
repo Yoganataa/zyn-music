@@ -354,7 +354,15 @@ class ExploreSearch(
             } else {
                 page.songs
             }
-            songs to null
+            // Album track rows carry no artwork of their own; use the album cover
+            // so the list, the saved playlist, and the player hero stay in color.
+            songs.map { song ->
+                if (song.thumbnailUrl.isBlank()) {
+                    song.copy(thumbnailUrl = summary.thumbnailUrl)
+                } else {
+                    song
+                }
+            } to null
         }
         RemoteKind.ARTIST -> {
             val page = innerTube.searchSongPage(summary.title, token)

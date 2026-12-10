@@ -47,10 +47,13 @@ Both pickers can be reopened later from Settings.
   **Play next**, **Add to queue**, reorder, and remove with undo. The panel has
   five sections: **History**, **Now playing**, **Next in queue**,
   **Continue playing**, and **Autoplay**. It opens at Now playing; scroll up to
-  see the songs that already played.
+  see the songs that already played. Each row's menu moves it up or down or
+  removes it, and touching and holding a song in Next in queue or Continue
+  playing lets you drag it to a new place.
 - The sleep timer opens a sheet with 1, 5, 10, 15, 25, 30, 45, and 60-minute
-  presets, **Akhir lagu ini**, and **Matikan**. The header shows the remaining
-  minutes or the end-of-song mode.
+  presets, **−1 menit** and **+1 menit** steps while a timer runs, a custom
+  minute field, **Akhir lagu ini**, and **Matikan**. The header shows the
+  remaining minutes or the end-of-song mode.
 - **Play next** and **Add to queue** both land in **Next in queue**. The rest of
   the source list stays under **Continue playing**, and radio songs sit under
   **Autoplay**.
@@ -90,13 +93,22 @@ Playback of downloaded songs does not need a network connection.
 
 - Tap the heart on a row to add a favorite. Favorites are under
   **Collection → Favorites**.
-- Use the row menu to add a song to a local playlist. The destination list opens
-  in a bottom sheet; playlists that already contain the song show a check and
-  cannot be picked twice, and **Create** opens the name dialog. Playlists are
-  under **Collection → Playlists**. A playlist row opens on tap; its overflow
-  menu has **Hapus playlist**.
+- Use the row menu to add a song to a local playlist. The destination sheet has
+  one field: type to filter the playlists, or type a new name and pick **Buat
+  playlist** to create it with the song inside. Playlists that already contain
+  the song show a check and cannot be picked twice. Playlists are under
+  **Collection → Playlists**.
+- A playlist header opens search, rename, sort, share, edit order, and delete.
+  Swipe a row left or use its menu to remove it, then tap **Urungkan** to put
+  it back. In edit order, drag the handle on a row to move it; sort rewrites
+  the saved order.
 - Playlist headers show the song count and total duration; **Putar** pauses or
   resumes when that playlist is already playing.
+- A YouTube playlist, album, or artist page opened from search has **Simpan**,
+  which copies every song into a new local playlist, and a share button. The
+  header search filters the songs already loaded on that page.
+- Explore remembers your last eight search terms and lists them under the empty
+  search field; tap one to repeat it, or clear one with its ×.
 - **Collection → History** keeps the 50 most recent songs.
 
 ## Settings

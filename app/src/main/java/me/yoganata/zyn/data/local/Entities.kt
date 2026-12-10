@@ -96,7 +96,8 @@ data class PlaylistSongEntity(
     val artist: String,
     val thumbnailUrl: String,
     val durationSec: Long,
-    val addedAt: Long = System.currentTimeMillis()
+    val addedAt: Long = System.currentTimeMillis(),
+    @ColumnInfo(defaultValue = "0") val position: Int = 0
 )
 
 /** Room entity for songs downloaded to internal storage. */
@@ -124,6 +125,11 @@ data class PlaylistWithSongs(
 
 fun FavoriteEntity.toSong(): Song = Song(videoId, title, artist, thumbnailUrl, durationSec)
 fun HistoryEntity.toSong(): Song = Song(videoId, title, artist, thumbnailUrl, durationSec)
+
+/** Playlist songs in the order the user arranged, not Room's row order. */
+fun PlaylistWithSongs.orderedSongs(): List<PlaylistSongEntity> =
+    songs.sortedWith(compareBy({ it.position }, { it.addedAt }))
+
 fun PlaylistSongEntity.toSong(): Song = Song(videoId, title, artist, thumbnailUrl, durationSec)
 fun OfflineSongEntity.toSong(): Song = Song(videoId, title, artist, thumbnailUrl, durationSec)
 fun SongStatsEntity.toSong(): Song = Song(videoId, title, artist, thumbnailUrl, durationSec)
@@ -255,6 +261,18 @@ interface PlaylistDao {
 
     @Insert(onConflict = OnConflictStrategy.REPLACE)
     suspend fun addSongToPlaylist(entry: PlaylistSongEntity)
+
+    /** Append position for a new song, so it lands at the end. */
+    @Query("SELECT COALESCE(MAX(position), -1) + 1 FROM playlist_songs WHERE playlistId = :playlistId")
+    suspend fun nextPosition(playlistId: Long): Int
+
+    @Query(
+        "UPDATE playlist_songs SET position = :position WHERE playlistId = :playlistId AND videoId = :videoId"
+    )
+    suspend fun updatePosition(playlistId: Long, videoId: String, position: Int)
+
+    @Query("UPDATE playlists SET name = :name WHERE playlistId = :playlistId")
+    suspend fun renamePlaylist(playlistId: Long, name: String)
 
     @Query("DELETE FROM playlist_songs WHERE playlistId = :playlistId AND videoId = :videoId")
     suspend fun removeSongFromPlaylist(playlistId: Long, videoId: String)

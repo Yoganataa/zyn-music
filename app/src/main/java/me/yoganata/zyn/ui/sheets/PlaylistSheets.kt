@@ -13,8 +13,9 @@ import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.items
 import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.filled.Add
 import androidx.compose.material.icons.filled.Check
-import androidx.compose.material3.Button
+import androidx.compose.material.icons.outlined.Search
 import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.OutlinedTextField
@@ -36,9 +37,9 @@ import me.yoganata.zyn.data.local.PlaylistWithSongs
 import me.yoganata.zyn.data.model.Song
 
 /**
- * Playlist picker for a song. The list scrolls on its own, and the new-playlist
- * field stays at the bottom so a 320 dp phone can still reach it with the
- * keyboard open.
+ * Playlist picker for a song. The field both filters the list and names a new
+ * playlist, like YouTube Music, and the list scrolls on its own so a 320 dp
+ * phone can still reach everything with the keyboard open.
  */
 @Composable
 internal fun AddToPlaylistSheet(
@@ -48,71 +49,46 @@ internal fun AddToPlaylistSheet(
     onPickPlaylist: (Long) -> Unit,
     onCreateNew: (String) -> Unit
 ) {
-    var newName by remember { mutableStateOf("") }
+    var filter by remember { mutableStateOf("") }
+    var showCreate by remember { mutableStateOf(false) }
+    val term = filter.trim()
+    val visible = remember(playlists, term) {
+        if (term.isEmpty()) {
+            // Recently touched playlists first, like YouTube Music's suggested list.
+            playlists.sortedByDescending { playlist ->
+                playlist.songs.maxOfOrNull { it.addedAt } ?: playlist.playlist.createdAt
+            }
+        } else {
+            playlists.filter { it.playlist.name.contains(term, ignoreCase = true) }
+        }
+    }
+    val exactMatch = playlists.any { it.playlist.name.equals(term, ignoreCase = true) }
     AppBottomSheet(onDismissRequest = onDismiss) {
         SheetHeader(
             title = stringResource(R.string.dialog_save_song_title, song.title),
             subtitle = song.artist
         )
         Spacer(Modifier.height(8.dp))
-        if (playlists.isNotEmpty()) {
-            LazyColumn(modifier = Modifier.heightIn(max = 260.dp)) {
-                items(items = playlists, key = { it.playlist.playlistId }) { playlist ->
-                    val alreadyContains = playlist.songs.any { it.videoId == song.videoId }
-                    Row(
-                        modifier = Modifier
-                            .fillMaxWidth()
-                            .clickable(enabled = !alreadyContains) {
-                                onPickPlaylist(playlist.playlist.playlistId)
-                            }
-                            .padding(vertical = 12.dp),
-                        verticalAlignment = Alignment.CenterVertically
-                    ) {
-                        Text(
-                            text = playlist.playlist.name,
-                            style = MaterialTheme.typography.bodyLarge,
-                            maxLines = 1,
-                            overflow = TextOverflow.Ellipsis,
-                            modifier = Modifier.weight(1f)
-                        )
-                        Spacer(Modifier.width(12.dp))
-                        if (alreadyContains) {
-                            Icon(
-                                Icons.Default.Check,
-                                contentDescription = null,
-                                tint = MaterialTheme.colorScheme.primary,
-                                modifier = Modifier.size(18.dp)
-                            )
-                            Spacer(Modifier.width(4.dp))
-                            Text(
-                                text = stringResource(R.string.playlist_already_contains),
-                                style = MaterialTheme.typography.bodySmall,
-                                color = MaterialTheme.colorScheme.primary
-                            )
-                        } else {
-                            Text(
-                                text = pluralStringResource(
-                                    R.plurals.playlist_song_count,
-                                    playlist.songs.size,
-                                    playlist.songs.size
-                                ),
-                                style = MaterialTheme.typography.bodySmall,
-                                color = MaterialTheme.colorScheme.onSurfaceVariant
-                            )
-                        }
-                    }
-                }
-            }
-            Spacer(Modifier.height(8.dp))
-        }
         OutlinedTextField(
-            value = newName,
-            onValueChange = { newName = it },
-            placeholder = { Text(stringResource(R.string.dialog_new_playlist_hint)) },
+            value = filter,
+            onValueChange = { filter = it },
+            placeholder = { Text(stringResource(R.string.dialog_playlist_search_hint)) },
             singleLine = true,
+            leadingIcon = {
+                Icon(Icons.Outlined.Search, contentDescription = null, modifier = Modifier.size(18.dp))
+            },
             modifier = Modifier.fillMaxWidth()
         )
-        Spacer(Modifier.height(8.dp))
+        Spacer(Modifier.height(4.dp))
+        PlaylistPickerList(
+            term = term,
+            exactMatch = exactMatch,
+            visible = visible,
+            song = song,
+            onShowCreate = { showCreate = true },
+            onCreateNew = onCreateNew,
+            onPickPlaylist = onPickPlaylist
+        )
         Row(
             modifier = Modifier.fillMaxWidth(),
             verticalAlignment = Alignment.CenterVertically
@@ -120,13 +96,118 @@ internal fun AddToPlaylistSheet(
             TextButton(onClick = onDismiss) {
                 Text(stringResource(R.string.dialog_close))
             }
-            Spacer(Modifier.weight(1f))
-            Button(
-                onClick = { onCreateNew(newName) },
-                enabled = newName.isNotBlank()
-            ) {
-                Text(stringResource(R.string.dialog_create_save))
+        }
+    }
+    if (showCreate) {
+        CreatePlaylistDialog(
+            onDismiss = { showCreate = false },
+            onCreate = { name ->
+                showCreate = false
+                onCreateNew(name)
+            }
+        )
+    }
+}
+
+/** The scrolling playlist list inside [AddToPlaylistSheet]. */
+@Composable
+private fun PlaylistPickerList(
+    term: String,
+    exactMatch: Boolean,
+    visible: List<PlaylistWithSongs>,
+    song: Song,
+    onShowCreate: () -> Unit,
+    onCreateNew: (String) -> Unit,
+    onPickPlaylist: (Long) -> Unit
+) {
+    LazyColumn(modifier = Modifier.heightIn(max = 260.dp)) {
+        if (term.isEmpty()) {
+            item(key = "create_playlist") {
+                PickerActionRow(
+                    label = stringResource(R.string.dialog_new_playlist_action),
+                    onClick = onShowCreate
+                )
             }
         }
+        if (term.isNotEmpty() && !exactMatch) {
+            item(key = "create_new") {
+                PickerActionRow(
+                    label = stringResource(R.string.dialog_create_playlist_with, term),
+                    onClick = { onCreateNew(term) }
+                )
+            }
+        }
+        items(items = visible, key = { it.playlist.playlistId }) { playlist ->
+            val alreadyContains = playlist.songs.any { it.videoId == song.videoId }
+            Row(
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .clickable(enabled = !alreadyContains) {
+                        onPickPlaylist(playlist.playlist.playlistId)
+                    }
+                    .padding(vertical = 12.dp),
+                verticalAlignment = Alignment.CenterVertically
+            ) {
+                Text(
+                    text = playlist.playlist.name,
+                    style = MaterialTheme.typography.bodyLarge,
+                    maxLines = 1,
+                    overflow = TextOverflow.Ellipsis,
+                    modifier = Modifier.weight(1f)
+                )
+                Spacer(Modifier.width(12.dp))
+                if (alreadyContains) {
+                    Icon(
+                        Icons.Default.Check,
+                        contentDescription = null,
+                        tint = MaterialTheme.colorScheme.primary,
+                        modifier = Modifier.size(18.dp)
+                    )
+                    Spacer(Modifier.width(4.dp))
+                    Text(
+                        text = stringResource(R.string.playlist_already_contains),
+                        style = MaterialTheme.typography.bodySmall,
+                        color = MaterialTheme.colorScheme.primary
+                    )
+                } else {
+                    Text(
+                        text = pluralStringResource(
+                            R.plurals.playlist_song_count,
+                            playlist.songs.size,
+                            playlist.songs.size
+                        ),
+                        style = MaterialTheme.typography.bodySmall,
+                        color = MaterialTheme.colorScheme.onSurfaceVariant
+                    )
+                }
+            }
+        }
+    }
+}
+
+/** A "new playlist" row with the plus icon, shared by both create entries. */
+@Composable
+private fun PickerActionRow(label: String, onClick: () -> Unit) {
+    Row(
+        modifier = Modifier
+            .fillMaxWidth()
+            .clickable(onClick = onClick)
+            .padding(vertical = 12.dp),
+        verticalAlignment = Alignment.CenterVertically
+    ) {
+        Icon(
+            Icons.Default.Add,
+            contentDescription = null,
+            tint = MaterialTheme.colorScheme.primary,
+            modifier = Modifier.size(20.dp)
+        )
+        Spacer(Modifier.width(12.dp))
+        Text(
+            text = label,
+            style = MaterialTheme.typography.bodyLarge,
+            color = MaterialTheme.colorScheme.primary,
+            maxLines = 1,
+            overflow = TextOverflow.Ellipsis
+        )
     }
 }

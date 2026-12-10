@@ -4,6 +4,7 @@ import androidx.compose.animation.core.Animatable
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
+import androidx.compose.foundation.gestures.detectDragGestures
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
@@ -14,6 +15,7 @@ import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
@@ -25,16 +27,25 @@ import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.filled.ArrowBack
 import androidx.compose.material.icons.automirrored.filled.QueueMusic
 import androidx.compose.material.icons.filled.Add
+import androidx.compose.material.icons.filled.Check
 import androidx.compose.material.icons.filled.DeleteOutline
 import androidx.compose.material.icons.filled.Download
 import androidx.compose.material.icons.filled.DownloadDone
+import androidx.compose.material.icons.filled.DragHandle
+import androidx.compose.material.icons.filled.Edit
 import androidx.compose.material.icons.filled.Favorite
 import androidx.compose.material.icons.filled.History
+import androidx.compose.material.icons.filled.LibraryAdd
 import androidx.compose.material.icons.automirrored.filled.KeyboardArrowRight
 import androidx.compose.material.icons.filled.MoreVert
 import androidx.compose.material.icons.filled.Pause
 import androidx.compose.material.icons.filled.PlayArrow
+import androidx.compose.material.icons.filled.Search
+import androidx.compose.material.icons.filled.Share
 import androidx.compose.material.icons.filled.Shuffle
+import androidx.compose.material.icons.filled.Sort
+import androidx.compose.material.icons.filled.Close
+import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.Button
 import androidx.compose.material3.DropdownMenu
 import androidx.compose.material3.DropdownMenuItem
@@ -42,35 +53,50 @@ import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.OutlinedButton
+import androidx.compose.material3.SwipeToDismissBox
+import androidx.compose.material3.SwipeToDismissBoxValue
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
+import androidx.compose.material3.rememberSwipeToDismissBoxState
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableFloatStateOf
 import androidx.compose.runtime.mutableIntStateOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
-import androidx.compose.runtime.setValue
+import androidx.compose.runtime.rememberUpdatedState
+import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.saveable.rememberSaveableStateHolder
+import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.input.pointer.pointerInput
+import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.LocalDensity
+import androidx.compose.ui.platform.LocalHapticFeedback
+import androidx.compose.ui.hapticfeedback.HapticFeedbackType
 import androidx.compose.ui.res.pluralStringResource
 import androidx.compose.ui.res.stringResource
+import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import me.yoganata.zyn.R
+import me.yoganata.zyn.data.local.PlaylistSongEntity
 import me.yoganata.zyn.data.local.PlaylistWithSongs
+import me.yoganata.zyn.data.local.orderedSongs
 import me.yoganata.zyn.data.local.toSong
 import me.yoganata.zyn.data.model.Song
 import me.yoganata.zyn.player.QueueSourceKey
+import me.yoganata.zyn.ui.components.InlineSearchField
 import me.yoganata.zyn.ui.components.SectionEmptyState
 import me.yoganata.zyn.ui.components.SongListState
 import me.yoganata.zyn.ui.components.SongRow
+import me.yoganata.zyn.ui.components.SongThumbnail
 import me.yoganata.zyn.ui.components.playlistStatsText
 import me.yoganata.zyn.ui.components.SectionHeader
 import me.yoganata.zyn.ui.theme.LocalMotion
@@ -83,6 +109,9 @@ import me.yoganata.zyn.ui.SECTION_FAVORITES
 import me.yoganata.zyn.ui.SECTION_OFFLINE
 import me.yoganata.zyn.ui.SECTION_HISTORY
 import me.yoganata.zyn.ui.components.BrandHeader
+import me.yoganata.zyn.ui.sheets.AppBottomSheet
+import me.yoganata.zyn.ui.sheets.PlaylistDetailDialogs
+import me.yoganata.zyn.ui.sheets.SheetHeader
 
 @Composable
 internal fun CollectionTab(
@@ -164,6 +193,19 @@ internal fun CollectionTab(
                         onDelete = {
                             viewModel.deletePlaylist(active.playlist.playlistId)
                             onSelectPlaylist(-1L)
+                        },
+                        onRename = { name ->
+                            viewModel.renamePlaylist(active.playlist.playlistId, name)
+                        },
+                        onReorder = { ids ->
+                            viewModel.reorderPlaylist(active.playlist.playlistId, ids)
+                        },
+                        onRemoveSong = { song, position ->
+                            viewModel.removeSongFromPlaylist(
+                                active.playlist.playlistId,
+                                song,
+                                position
+                            )
                         }
                     )
                 }
@@ -443,6 +485,7 @@ private fun PlaylistListContent(
     onDeletePlaylist: (Long) -> Unit
 ) {
     val bottomPadding = LocalBottomContentPadding.current
+    var pendingDelete by remember { mutableStateOf<PlaylistWithSongs?>(null) }
     Column(modifier = Modifier.fillMaxSize()) {
         DetailHeader(
             title = stringResource(R.string.tab_playlists),
@@ -481,12 +524,41 @@ private fun PlaylistListContent(
                     PlaylistRow(
                         playlist = playlist,
                         onClick = { onOpenPlaylist(playlist.playlist.playlistId) },
-                        onDelete = { onDeletePlaylist(playlist.playlist.playlistId) },
+                        onDelete = { pendingDelete = playlist },
                         modifier = Modifier.padding(horizontal = 20.dp, vertical = 4.dp)
                     )
                 }
             }
         }
+    }
+    pendingDelete?.let { playlist ->
+        AlertDialog(
+            onDismissRequest = { pendingDelete = null },
+            title = { Text(stringResource(R.string.playlist_delete_confirm_title)) },
+            text = {
+                Text(
+                    stringResource(
+                        R.string.playlist_delete_confirm_text,
+                        playlist.playlist.name
+                    )
+                )
+            },
+            confirmButton = {
+                TextButton(
+                    onClick = {
+                        pendingDelete = null
+                        onDeletePlaylist(playlist.playlist.playlistId)
+                    }
+                ) {
+                    Text(stringResource(R.string.playlist_delete))
+                }
+            },
+            dismissButton = {
+                TextButton(onClick = { pendingDelete = null }) {
+                    Text(stringResource(R.string.dialog_cancel))
+                }
+            }
+        )
     }
 }
 
@@ -506,43 +578,521 @@ private fun PlaylistDetailContent(
     onAddToPlaylist: (Song) -> Unit,
     onPlayNext: (Song) -> Unit,
     onAddToQueue: (Song) -> Unit,
-    onDelete: () -> Unit
+    onDelete: () -> Unit,
+    onRename: (String) -> Unit,
+    onReorder: (List<String>) -> Unit,
+    onRemoveSong: (Song, Int) -> Unit
 ) {
-    val songs = remember(playlist.songs) { playlist.songs.map { it.toSong() } }
+    val ordered = remember(playlist.songs) { playlist.orderedSongs() }
+    val songs = remember(ordered) { ordered.map { it.toSong() } }
     val totalSeconds = remember(songs) { songs.sumOf { it.durationSec } }
-
+    var searchOpen by rememberSaveable { mutableStateOf(false) }
+    var query by rememberSaveable { mutableStateOf("") }
+    var reorderMode by rememberSaveable { mutableStateOf(false) }
+    var showSort by remember { mutableStateOf(false) }
+    var showRename by remember { mutableStateOf(false) }
+    var confirmDelete by remember { mutableStateOf(false) }
+    val visible = remember(songs, query) {
+        val term = query.trim()
+        if (term.isEmpty()) {
+            songs
+        } else {
+            songs.filter {
+                it.title.contains(term, ignoreCase = true) ||
+                    it.artist.contains(term, ignoreCase = true)
+            }
+        }
+    }
+    val context = LocalContext.current
     Column(modifier = Modifier.fillMaxSize()) {
-        DetailHeader(
-            title = playlist.playlist.name,
-            subtitle = playlistStatsText(songs.size, totalSeconds),
-            onBack = onBack,
-            onDelete = onDelete
-        )
-        DetailActionRow(
-            playEnabled = songs.isNotEmpty(),
+        PlaylistDetailTop(
+            playlistName = playlist.playlist.name,
+            songs = songs,
+            visible = visible,
+            query = query,
+            totalSeconds = totalSeconds,
+            searchOpen = searchOpen,
+            reorderMode = reorderMode,
             isActiveQueue = isActiveQueue,
             isPlaying = isPlaying,
+            onBack = onBack,
+            onToggleSearch = {
+                searchOpen = !searchOpen
+                if (!searchOpen) query = ""
+            },
+            onDoneReorder = { reorderMode = false },
+            onRename = {
+                showRename = true
+                searchOpen = false
+                query = ""
+            },
+            onSort = { showSort = true },
+            onShare = {
+                sharePlaylist(context, playlist.playlist.name, songs)
+                searchOpen = false
+                query = ""
+            },
+            onReorderMode = {
+                reorderMode = true
+                searchOpen = false
+                query = ""
+            },
+            onDelete = { confirmDelete = true },
+            onQueryChange = { query = it },
+            onCloseSearch = {
+                searchOpen = false
+                query = ""
+            },
             onPlayAll = { onPlayAll(songs) },
             onShuffleAll = { onPlayAllShuffled(songs) },
-            onDownloadAll = if (songs.isNotEmpty()) {
-                { onDownloadAll(songs) }
-            } else {
-                null
-            }
+            onDownloadAll = { onDownloadAll(songs) }
         )
-        SongListContent(
-            songs = songs,
-            state = state,
-            emptyText = stringResource(R.string.empty_playlist),
-            onPlaySong = { song -> onPlaySong(song, songs) },
-            onToggleFavorite = onToggleFavorite,
-            onToggleOffline = onToggleOffline,
-            onAddToPlaylist = onAddToPlaylist,
-            onPlayNext = onPlayNext,
-            onAddToQueue = onAddToQueue,
-            modifier = Modifier.weight(1f)
+        if (reorderMode) {
+            ReorderablePlaylistSongs(
+                songs = songs,
+                state = state,
+                onReorder = { next -> onReorder(next.map { it.videoId }) },
+                modifier = Modifier.weight(1f)
+            )
+        } else {
+            PlaylistSongList(
+                songs = visible,
+                state = state,
+                emptyText = if (songs.isEmpty()) {
+                    stringResource(R.string.empty_playlist)
+                } else {
+                    stringResource(R.string.playlist_search_no_match)
+                },
+                onPlaySong = { song -> onPlaySong(song, visible) },
+                onToggleFavorite = onToggleFavorite,
+                onToggleOffline = onToggleOffline,
+                onAddToPlaylist = onAddToPlaylist,
+                onPlayNext = onPlayNext,
+                onAddToQueue = onAddToQueue,
+                onRemoveSong = { song ->
+                    onRemoveSong(song, ordered.indexOfFirst { it.videoId == song.videoId })
+                },
+                modifier = Modifier.weight(1f)
+            )
+        }
+    }
+    if (showSort || showRename || confirmDelete) {
+        PlaylistDetailDialogs(
+            playlistName = playlist.playlist.name,
+            ordered = ordered,
+            showSort = showSort,
+            showRename = showRename,
+            confirmDelete = confirmDelete,
+            onSort = { ids ->
+                onReorder(ids)
+                showSort = false
+            },
+            onRename = { name ->
+                onRename(name)
+                showRename = false
+            },
+            onDelete = {
+                confirmDelete = false
+                onDelete()
+            },
+            onDismissSort = { showSort = false },
+            onDismissRename = { showRename = false },
+            onDismissDelete = { confirmDelete = false }
         )
     }
+}
+
+/** Header, search field, and action row of one local playlist. */
+@Composable
+private fun PlaylistDetailTop(
+    playlistName: String,
+    songs: List<Song>,
+    visible: List<Song>,
+    query: String,
+    totalSeconds: Long,
+    searchOpen: Boolean,
+    reorderMode: Boolean,
+    isActiveQueue: Boolean,
+    isPlaying: Boolean,
+    onBack: () -> Unit,
+    onToggleSearch: () -> Unit,
+    onDoneReorder: () -> Unit,
+    onRename: () -> Unit,
+    onSort: () -> Unit,
+    onShare: () -> Unit,
+    onReorderMode: () -> Unit,
+    onDelete: () -> Unit,
+    onQueryChange: (String) -> Unit,
+    onCloseSearch: () -> Unit,
+    onPlayAll: () -> Unit,
+    onShuffleAll: () -> Unit,
+    onDownloadAll: () -> Unit
+) {
+    PlaylistDetailHeader(
+        title = playlistName,
+        subtitle = if (query.isBlank()) {
+            playlistStatsText(songs.size, totalSeconds)
+        } else {
+            pluralStringResource(R.plurals.playlist_search_count, visible.size, visible.size)
+        },
+        searchOpen = searchOpen && !reorderMode,
+        reorderMode = reorderMode,
+        onBack = onBack,
+        onToggleSearch = onToggleSearch,
+        onDoneReorder = onDoneReorder,
+        onRename = onRename,
+        onSort = onSort,
+        onShare = onShare,
+        onReorderMode = onReorderMode,
+        onDelete = onDelete
+    )
+    if (searchOpen && !reorderMode) {
+        InlineSearchField(
+            query = query,
+            placeholder = stringResource(R.string.playlist_search_hint),
+            onQueryChange = onQueryChange,
+            onClose = onCloseSearch
+        )
+    }
+    DetailActionRow(
+        playEnabled = songs.isNotEmpty(),
+        isActiveQueue = isActiveQueue,
+        isPlaying = isPlaying,
+        onPlayAll = onPlayAll,
+        onShuffleAll = onShuffleAll,
+        onDownloadAll = if (songs.isNotEmpty()) onDownloadAll else null
+    )
+}
+
+/** Playlist header with search, rename, sort, share, reorder, and delete. */
+@Composable
+private fun PlaylistDetailHeader(
+    title: String,
+    subtitle: String,
+    searchOpen: Boolean,
+    reorderMode: Boolean,
+    onBack: () -> Unit,
+    onToggleSearch: () -> Unit,
+    onDoneReorder: () -> Unit,
+    onRename: () -> Unit,
+    onSort: () -> Unit,
+    onShare: () -> Unit,
+    onReorderMode: () -> Unit,
+    onDelete: () -> Unit
+) {
+    var showMenu by remember { mutableStateOf(false) }
+    Row(
+        modifier = Modifier
+            .fillMaxWidth()
+            .padding(horizontal = 8.dp, vertical = 4.dp),
+        verticalAlignment = Alignment.CenterVertically
+    ) {
+        IconButton(onClick = onBack, modifier = Modifier.size(48.dp)) {
+            Icon(
+                imageVector = Icons.AutoMirrored.Filled.ArrowBack,
+                contentDescription = stringResource(R.string.content_back)
+            )
+        }
+        Column(modifier = Modifier.weight(1f)) {
+            Text(
+                text = title,
+                style = MaterialTheme.typography.titleLarge,
+                maxLines = 2,
+                overflow = TextOverflow.Ellipsis
+            )
+            Text(
+                text = subtitle,
+                style = MaterialTheme.typography.bodySmall,
+                color = MaterialTheme.colorScheme.onSurfaceVariant
+            )
+        }
+        if (reorderMode) {
+            TextButton(onClick = onDoneReorder) {
+                Text(stringResource(R.string.playlist_reorder_done))
+            }
+        } else {
+            IconButton(onClick = onToggleSearch, modifier = Modifier.size(44.dp)) {
+                Icon(
+                    imageVector = if (searchOpen) Icons.Default.Close else Icons.Default.Search,
+                    contentDescription = stringResource(R.string.playlist_search),
+                    tint = MaterialTheme.colorScheme.onSurfaceVariant
+                )
+            }
+            Box {
+                IconButton(onClick = { showMenu = true }, modifier = Modifier.size(44.dp)) {
+                    Icon(
+                        imageVector = Icons.Default.MoreVert,
+                        contentDescription = stringResource(R.string.player_more),
+                        tint = MaterialTheme.colorScheme.onSurfaceVariant
+                    )
+                }
+                DropdownMenu(
+                    expanded = showMenu,
+                    onDismissRequest = { showMenu = false }
+                ) {
+                    PlaylistMenuItem(
+                        label = stringResource(R.string.playlist_reorder),
+                        icon = Icons.Default.DragHandle,
+                        onClick = {
+                            showMenu = false
+                            onReorderMode()
+                        }
+                    )
+                    PlaylistMenuItem(
+                        label = stringResource(R.string.playlist_rename),
+                        icon = Icons.Default.Edit,
+                        onClick = {
+                            showMenu = false
+                            onRename()
+                        }
+                    )
+                    PlaylistMenuItem(
+                        label = stringResource(R.string.playlist_sort),
+                        icon = Icons.Default.Sort,
+                        onClick = {
+                            showMenu = false
+                            onSort()
+                        }
+                    )
+                    PlaylistMenuItem(
+                        label = stringResource(R.string.playlist_share),
+                        icon = Icons.Default.Share,
+                        onClick = {
+                            showMenu = false
+                            onShare()
+                        }
+                    )
+                    PlaylistMenuItem(
+                        label = stringResource(R.string.playlist_delete),
+                        icon = Icons.Default.DeleteOutline,
+                        onClick = {
+                            showMenu = false
+                            onDelete()
+                        }
+                    )
+                }
+            }
+        }
+    }
+}
+
+@Composable
+private fun PlaylistMenuItem(
+    label: String,
+    icon: androidx.compose.ui.graphics.vector.ImageVector,
+    onClick: () -> Unit
+) {
+    DropdownMenuItem(
+        text = { Text(label) },
+        leadingIcon = { Icon(icon, contentDescription = null, modifier = Modifier.size(20.dp)) },
+        onClick = onClick
+    )
+}
+
+/** Playlist rows with search filtering and swipe-to-remove with Undo. */
+@Composable
+private fun PlaylistSongList(
+    songs: List<Song>,
+    state: SongListState,
+    emptyText: String,
+    onPlaySong: (Song) -> Unit,
+    onToggleFavorite: (Song) -> Unit,
+    onToggleOffline: (Song) -> Unit,
+    onAddToPlaylist: (Song) -> Unit,
+    onPlayNext: (Song) -> Unit,
+    onAddToQueue: (Song) -> Unit,
+    onRemoveSong: (Song) -> Unit,
+    modifier: Modifier = Modifier
+) {
+    val bottomPadding = LocalBottomContentPadding.current
+    if (songs.isEmpty()) {
+        Box(modifier = modifier.fillMaxSize()) {
+            SectionEmptyState(emptyText)
+        }
+        return
+    }
+    LazyColumn(
+        modifier = modifier.fillMaxSize(),
+        contentPadding = PaddingValues(bottom = bottomPadding),
+        cacheWindow = LazyLayoutCacheWindow(ahead = 320.dp, behind = 120.dp)
+    ) {
+        items(items = songs, key = { it.videoId }) { song ->
+            val dismissState = rememberSwipeToDismissBoxState(
+                confirmValueChange = { value ->
+                    if (value == SwipeToDismissBoxValue.EndToStart) {
+                        onRemoveSong(song)
+                        true
+                    } else {
+                        false
+                    }
+                }
+            )
+            SwipeToDismissBox(
+                state = dismissState,
+                enableDismissFromStartToEnd = false,
+                backgroundContent = {
+                    Box(
+                        modifier = Modifier
+                            .fillMaxSize()
+                            .clip(RoundedCornerShape(16.dp))
+                            .background(MaterialTheme.colorScheme.errorContainer)
+                            .padding(horizontal = 20.dp),
+                        contentAlignment = Alignment.CenterEnd
+                    ) {
+                        Icon(
+                            imageVector = Icons.Default.DeleteOutline,
+                            contentDescription = stringResource(R.string.playlist_remove_song),
+                            tint = MaterialTheme.colorScheme.onErrorContainer
+                        )
+                    }
+                }
+            ) {
+                SongRow(
+                    song = song,
+                    isCurrent = song.videoId == state.currentSongId,
+                    isFavorite = song.videoId in state.favoriteIds,
+                    isOffline = song.videoId in state.offlineIds,
+                    onPlayClick = { onPlaySong(song) },
+                    onFavoriteClick = { onToggleFavorite(song) },
+                    onOfflineClick = { onToggleOffline(song) },
+                    onAddPlaylistClick = { onAddToPlaylist(song) },
+                    onPlayNextClick = { onPlayNext(song) },
+                    onAddToQueueClick = { onAddToQueue(song) },
+                    onRemoveFromPlaylist = { onRemoveSong(song) },
+                    downloadProgress = state.downloadProgress[song.videoId]
+                )
+            }
+        }
+    }
+}
+
+private val ReorderRowHeight = 60.dp
+
+/** A simple fixed-height row with a drag handle; the finger moves it live. */
+@Composable
+private fun ReorderablePlaylistSongs(
+    songs: List<Song>,
+    state: SongListState,
+    onReorder: (List<Song>) -> Unit,
+    modifier: Modifier = Modifier
+) {
+    var local by remember(songs) { mutableStateOf(songs) }
+    val commit = rememberUpdatedState(onReorder)
+    val rowHeightPx = with(LocalDensity.current) { ReorderRowHeight.toPx() }
+    LazyColumn(
+        modifier = modifier.fillMaxSize(),
+        contentPadding = PaddingValues(bottom = LocalBottomContentPadding.current),
+        cacheWindow = LazyLayoutCacheWindow(ahead = 240.dp, behind = 80.dp)
+    ) {
+        items(items = local, key = { it.videoId }) { song ->
+            ReorderSongRow(
+                song = song,
+                isCurrent = song.videoId == state.currentSongId,
+                rowHeightPx = rowHeightPx,
+                onMoveBy = { steps ->
+                    val from = local.indexOfFirst { it.videoId == song.videoId }
+                    if (from >= 0) {
+                        val to = (from + steps).coerceIn(0, local.lastIndex)
+                        if (to != from) {
+                            local = local.toMutableList().apply { add(to, removeAt(from)) }
+                        }
+                    }
+                },
+                onDragEnd = { commit.value(local) }
+            )
+        }
+    }
+}
+
+@Composable
+private fun ReorderSongRow(
+    song: Song,
+    isCurrent: Boolean,
+    rowHeightPx: Float,
+    onMoveBy: (Int) -> Unit,
+    onDragEnd: () -> Unit
+) {
+    val moveBy = rememberUpdatedState(onMoveBy)
+    val endDrag = rememberUpdatedState(onDragEnd)
+    val haptics = LocalHapticFeedback.current
+    Row(
+        modifier = Modifier
+            .fillMaxWidth()
+            .height(ReorderRowHeight)
+            .padding(horizontal = 12.dp, vertical = 4.dp),
+        verticalAlignment = Alignment.CenterVertically
+    ) {
+        SongThumbnail(url = song.thumbnailUrl, size = 40.dp, cornerRadius = 8.dp)
+        Spacer(Modifier.width(10.dp))
+        Column(modifier = Modifier.weight(1f)) {
+            Text(
+                text = song.title,
+                style = MaterialTheme.typography.bodyMedium,
+                color = if (isCurrent) MaterialTheme.colorScheme.primary
+                else MaterialTheme.colorScheme.onBackground,
+                maxLines = 1,
+                overflow = TextOverflow.Ellipsis
+            )
+            Text(
+                text = song.artist,
+                style = MaterialTheme.typography.bodySmall,
+                color = MaterialTheme.colorScheme.onSurfaceVariant,
+                maxLines = 1,
+                overflow = TextOverflow.Ellipsis
+            )
+        }
+        Icon(
+            imageVector = Icons.Default.DragHandle,
+            contentDescription = stringResource(R.string.playlist_reorder_handle),
+            tint = MaterialTheme.colorScheme.onSurfaceVariant,
+            modifier = Modifier
+                .size(44.dp)
+                .pointerInput(song.videoId) {
+                    var remainder = 0f
+                    detectDragGestures(
+                        onDragStart = {
+                            haptics.performHapticFeedback(HapticFeedbackType.LongPress)
+                        },
+                        onDragCancel = {
+                            remainder = 0f
+                            endDrag.value()
+                        },
+                        onDragEnd = {
+                            remainder = 0f
+                            endDrag.value()
+                        },
+                        onDrag = { change, amount ->
+                            change.consume()
+                            remainder += amount.y
+                            val steps = (remainder / rowHeightPx).toInt()
+                            if (steps != 0) {
+                                moveBy.value(steps)
+                                remainder -= steps * rowHeightPx
+                            }
+                        }
+                    )
+                }
+        )
+    }
+}
+
+/** Shares the playlist as a readable list with YouTube Music links. */
+private fun sharePlaylist(context: android.content.Context, name: String, songs: List<Song>) {
+    if (songs.isEmpty()) return
+    val text = buildString {
+        append(name)
+        append("\n\n")
+        songs.forEach { song ->
+            append(song.title).append(" — ").append(song.artist).append('\n')
+            append("https://music.youtube.com/watch?v=").append(song.videoId)
+            append("\n\n")
+        }
+    }
+    val send = android.content.Intent(android.content.Intent.ACTION_SEND).apply {
+        type = "text/plain"
+        putExtra(android.content.Intent.EXTRA_TEXT, text.trim())
+    }
+    context.startActivity(android.content.Intent.createChooser(send, null))
 }
 
 @Composable
@@ -701,8 +1251,7 @@ private fun DetailHeader(
     title: String,
     subtitle: String,
     onBack: () -> Unit,
-    onAdd: (() -> Unit)? = null,
-    onDelete: (() -> Unit)? = null
+    onAdd: (() -> Unit)? = null
 ) {
     Row(
         modifier = Modifier
@@ -738,15 +1287,6 @@ private fun DetailHeader(
                 )
             }
         }
-        if (onDelete != null) {
-            IconButton(onClick = onDelete, modifier = Modifier.size(44.dp)) {
-                Icon(
-                    imageVector = Icons.Default.DeleteOutline,
-                    contentDescription = stringResource(R.string.content_delete),
-                    tint = MaterialTheme.colorScheme.onSurfaceVariant
-                )
-            }
-        }
     }
 }
 
@@ -758,7 +1298,9 @@ internal fun DetailActionRow(
     onDownloadAll: (() -> Unit)?,
     isActiveQueue: Boolean = false,
     isPlaying: Boolean = false,
-    downloadEnabled: Boolean = true
+    downloadEnabled: Boolean = true,
+    onSaveAll: (() -> Unit)? = null,
+    saveEnabled: Boolean = true
 ) {
     FlowRow(
         modifier = Modifier
@@ -804,6 +1346,21 @@ internal fun DetailActionRow(
             )
             Spacer(Modifier.width(6.dp))
             Text(stringResource(R.string.collection_shuffle))
+        }
+        if (onSaveAll != null) {
+            OutlinedButton(
+                onClick = onSaveAll,
+                enabled = saveEnabled,
+                shape = RoundedCornerShape(50)
+            ) {
+                Icon(
+                    imageVector = Icons.Default.LibraryAdd,
+                    contentDescription = null,
+                    modifier = Modifier.size(18.dp)
+                )
+                Spacer(Modifier.width(6.dp))
+                Text(stringResource(R.string.playlist_save_to_library))
+            }
         }
         if (onDownloadAll != null) {
             OutlinedButton(
