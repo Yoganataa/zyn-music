@@ -28,6 +28,9 @@
         <item quantity="other">%1$d songs</item>
     </plurals>
     <string name="playlist_download_all">Download</string>
+    <string name="duration_hours_minutes">%1$d h %2$d min</string>
+    <string name="duration_hours">%1$d h</string>
+    <string name="duration_minutes">%1$d min</string>
     <string name="playlist_already_contains">Already added</string>
     <string name="playlist_delete">Delete playlist</string>
     <string name="dialog_new_playlist_title">New Local Playlist</string>
@@ -157,6 +160,8 @@
         <item quantity="other">%1$d playlists</item>
     </plurals>
     <string name="collection_play_all">Play all</string>
+    <string name="collection_pause">Pause</string>
+    <string name="collection_resume">Resume</string>
     <string name="collection_shuffle">Shuffle</string>
     <string name="collection_no_playlists">No local playlists yet</string>
 

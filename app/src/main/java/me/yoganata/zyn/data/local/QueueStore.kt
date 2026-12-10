@@ -16,7 +16,8 @@ import java.io.File
  * Version 2 adds [origins] and [sourceLabel] so Up Next/Radio grouping and the
  * "Played from" label remain correct after restore. Version 3 adds
  * [historyIds] and [shuffleBaseIds] so Previous, the History section, and the
- * shuffle order survive process death.
+ * shuffle order survive process death. Version 4 adds [sourceKey] so a playlist
+ * Play button still toggles the restored queue.
  */
 data class QueueSnapshot(
     val songs: List<Song>,
@@ -28,7 +29,8 @@ data class QueueSnapshot(
     val sourceLabel: String?,
     val savedAt: Long,
     val historyIds: List<String> = emptyList(),
-    val shuffleBaseIds: List<String> = emptyList()
+    val shuffleBaseIds: List<String> = emptyList(),
+    val sourceKey: String? = null
 )
 
 /**
@@ -77,7 +79,7 @@ class QueueStore(context: Context) {
  */
 internal object QueueSnapshotCodec {
 
-    private const val VERSION = 3
+    private const val VERSION = 4
 
     fun encode(snapshot: QueueSnapshot): String = JSONObject().apply {
         put("version", VERSION)
@@ -93,6 +95,7 @@ internal object QueueSnapshotCodec {
         put("repeat", snapshot.repeatOption.name)
         put("shuffle", snapshot.shuffleEnabled)
         snapshot.sourceLabel?.let { put("sourceLabel", it) }
+        snapshot.sourceKey?.let { put("sourceKey", it) }
         put(
             "historyIds",
             JSONArray().apply {
@@ -175,7 +178,12 @@ internal object QueueSnapshotCodec {
             sourceLabel = json.optString("sourceLabel").takeIf { it.isNotBlank() },
             savedAt = json.optLong("savedAt", 0L),
             historyIds = historyIds,
-            shuffleBaseIds = shuffleBaseIds
+            shuffleBaseIds = shuffleBaseIds,
+            sourceKey = if (version >= 4) {
+                json.optString("sourceKey").takeIf { it.isNotBlank() }
+            } else {
+                null
+            }
         )
     }.getOrNull()
 }

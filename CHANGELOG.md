@@ -20,6 +20,9 @@ and versions follow [Semantic Versioning](https://semver.org/).
   contain it.
 - A playlist header has Play and Shuffle actions, and playlist rows show a
   chevron with delete moved to the row menu.
+- Playlist headers show the song count and total duration, and a YouTube
+  playlist opened from search has a Download action that fetches every
+  remaining page before queueing the songs.
 
 ### Changed
 
@@ -27,7 +30,9 @@ and versions follow [Semantic Versioning](https://semver.org/).
   the song that is already playing toggles play/pause. Add to queue and Play
   next remain the actions that keep the current queue.
 - Play starts a playlist or collection in source order and turns shuffle off.
-  Shuffle builds a new shuffled queue with a random first song.
+  When that list is already playing, Play now pauses or resumes it and the
+  button shows Pause or Resume instead of restarting from the first song.
+  Shuffle still builds a new shuffled queue with a random first song.
 - The artist picker also adds the lead artists from each genre's song search,
   because YouTube's artist filter often ends after one page. Thin genres such
   as Indonesian Pop now show more of their artists; rows without a profile

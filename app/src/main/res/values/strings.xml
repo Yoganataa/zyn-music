@@ -28,6 +28,9 @@
         <item quantity="other">%1$d lagu</item>
     </plurals>
     <string name="playlist_download_all">Unduh</string>
+    <string name="duration_hours_minutes">%1$d j %2$d mnt</string>
+    <string name="duration_hours">%1$d j</string>
+    <string name="duration_minutes">%1$d mnt</string>
     <string name="playlist_already_contains">Sudah ada</string>
     <string name="playlist_delete">Hapus playlist</string>
     <string name="dialog_new_playlist_title">Playlist Lokal Baru</string>
@@ -156,6 +159,8 @@
         <item quantity="other">%1$d playlist</item>
     </plurals>
     <string name="collection_play_all">Putar semua</string>
+    <string name="collection_pause">Jeda</string>
+    <string name="collection_resume">Lanjutkan</string>
     <string name="collection_shuffle">Acak</string>
     <string name="collection_no_playlists">Belum ada playlist lokal</string>
 

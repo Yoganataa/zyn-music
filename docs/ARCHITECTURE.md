@@ -75,8 +75,10 @@ fields.
   tail, and `shuffleBaseOrder` restores the source order on unshuffle. Next is a
   forward step through that order; it never draws a fresh random index.
 - Queue snapshots and restore. Saves are bounded and written by `appScope` so a
-  process death does not lose the queue. The v3 snapshot carries origins,
-  `sourceLabel`, the played history, and the shuffle base order.
+  process death does not lose the queue. The v4 snapshot carries origins,
+  `sourceLabel`, `sourceKey`, the played history, and the shuffle base order.
+  The key is the stable queue identity (`QueueSourceKey`) that lets a playlist's
+  Play button toggle a restored queue instead of restarting it.
 - Gapless prefetch and crossfade commands. The service performs the player swap;
   the coordinator decides when to prepare and start it.
 - The listening session used by `StatsRecorder` (`explicit` vs radio origin).

@@ -44,7 +44,6 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.platform.LocalSoftwareKeyboardController
-import androidx.compose.ui.res.pluralStringResource
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.input.ImeAction
@@ -53,6 +52,7 @@ import androidx.compose.ui.unit.dp
 import me.yoganata.zyn.R
 import me.yoganata.zyn.data.model.PlaylistSummary
 import me.yoganata.zyn.data.model.Song
+import me.yoganata.zyn.player.QueueSourceKey
 import me.yoganata.zyn.ui.ExploreSearch
 import me.yoganata.zyn.ui.LocalBottomContentPadding
 import me.yoganata.zyn.ui.MainViewModel
@@ -66,6 +66,7 @@ import me.yoganata.zyn.ui.components.SectionHeader
 import me.yoganata.zyn.ui.components.SongRow
 import me.yoganata.zyn.ui.components.SongSubtitleText
 import me.yoganata.zyn.ui.components.SongThumbnail
+import me.yoganata.zyn.ui.components.playlistStatsText
 import me.yoganata.zyn.util.Formatters
 
 /**
@@ -87,6 +88,8 @@ internal fun ExploreSearchTab(
     remotePlaylist: ExploreSearch.RemotePlaylistState?,
     isPreparingPlaylist: Boolean,
     currentSongId: String?,
+    activeSourceKey: String?,
+    isPlaying: Boolean,
     favoriteIds: Set<String>,
     offlineIds: Set<String>,
     downloadProgress: Map<String, Float>,
@@ -111,6 +114,8 @@ internal fun ExploreSearchTab(
             state = remote,
             isPreparing = isPreparingPlaylist,
             currentSongId = currentSongId,
+            activeSourceKey = activeSourceKey,
+            isPlaying = isPlaying,
             favoriteIds = favoriteIds,
             offlineIds = offlineIds,
             downloadProgress = downloadProgress,
@@ -461,6 +466,8 @@ private fun RemotePlaylistDetail(
     state: ExploreSearch.RemotePlaylistState,
     isPreparing: Boolean,
     currentSongId: String?,
+    activeSourceKey: String?,
+    isPlaying: Boolean,
     favoriteIds: Set<String>,
     offlineIds: Set<String>,
     downloadProgress: Map<String, Float>,
@@ -471,6 +478,9 @@ private fun RemotePlaylistDetail(
     onAddToPlaylist: (Song) -> Unit
 ) {
     val songs = state.songs
+    val totalSeconds = remember(songs) { songs.sumOf { it.durationSec } }
+    val sourceKey = QueueSourceKey.remotePlaylist(state.summary.browseId)
+    val isActiveQueue = activeSourceKey == sourceKey
     val coverUrl = remember(state.summary.thumbnailUrl) {
         Formatters.thumbnailUrlFor(state.summary.thumbnailUrl, 226)
     }
@@ -515,11 +525,7 @@ private fun RemotePlaylistDetail(
                 Spacer(Modifier.height(4.dp))
                 SongSubtitleText(text = state.summary.author)
                 Text(
-                    text = pluralStringResource(
-                        R.plurals.playlist_song_count,
-                        songs.size,
-                        songs.size
-                    ),
+                    text = playlistStatsText(songs.size, totalSeconds),
                     style = MaterialTheme.typography.bodySmall,
                     color = MaterialTheme.colorScheme.onSurfaceVariant
                 )
@@ -527,9 +533,16 @@ private fun RemotePlaylistDetail(
         }
         DetailActionRow(
             playEnabled = songs.isNotEmpty() && !state.isLoading && !isPreparing,
+            isActiveQueue = isActiveQueue,
+            isPlaying = isPlaying,
             onPlayAll = { onPlay(false) },
             onShuffleAll = { onPlay(true) },
-            onDownloadAll = null
+            onDownloadAll = if (songs.isNotEmpty()) {
+                { viewModel.downloadRemotePlaylist() }
+            } else {
+                null
+            },
+            downloadEnabled = !isPreparing
         )
         if (isPreparing) {
             LinearProgressIndicator(
@@ -577,6 +590,7 @@ private fun RemotePlaylistSongs(
     modifier: Modifier = Modifier
 ) {
     val songs = state.songs
+    val sourceKey = QueueSourceKey.remotePlaylist(state.summary.browseId)
     val bottomPadding = LocalBottomContentPadding.current
     when {
         state.isLoading -> Box(modifier = modifier, contentAlignment = Alignment.Center) {
@@ -619,7 +633,12 @@ private fun RemotePlaylistSongs(
                     isFavorite = song.videoId in favoriteIds,
                     isOffline = song.videoId in offlineIds,
                     onPlayClick = {
-                        viewModel.playSongFromList(song, songs, state.summary.title)
+                        viewModel.playSongFromList(
+                            song,
+                            songs,
+                            state.summary.title,
+                            sourceKey
+                        )
                     },
                     onFavoriteClick = { viewModel.toggleFavorite(song) },
                     onOfflineClick = { viewModel.toggleOfflineDownload(song) },

@@ -32,6 +32,7 @@ import androidx.compose.material.icons.filled.Favorite
 import androidx.compose.material.icons.filled.History
 import androidx.compose.material.icons.automirrored.filled.KeyboardArrowRight
 import androidx.compose.material.icons.filled.MoreVert
+import androidx.compose.material.icons.filled.Pause
 import androidx.compose.material.icons.filled.PlayArrow
 import androidx.compose.material.icons.filled.Shuffle
 import androidx.compose.material3.Button
@@ -66,9 +67,11 @@ import me.yoganata.zyn.R
 import me.yoganata.zyn.data.local.PlaylistWithSongs
 import me.yoganata.zyn.data.local.toSong
 import me.yoganata.zyn.data.model.Song
+import me.yoganata.zyn.player.QueueSourceKey
 import me.yoganata.zyn.ui.components.SectionEmptyState
 import me.yoganata.zyn.ui.components.SongListState
 import me.yoganata.zyn.ui.components.SongRow
+import me.yoganata.zyn.ui.components.playlistStatsText
 import me.yoganata.zyn.ui.components.SectionHeader
 import me.yoganata.zyn.ui.theme.LocalMotion
 import me.yoganata.zyn.ui.LocalBottomContentPadding
@@ -94,6 +97,8 @@ internal fun CollectionTab(
     playlists: List<PlaylistWithSongs>,
     offlineSongs: List<Song>,
     currentSongId: String?,
+    activeSourceKey: String?,
+    isPlaying: Boolean,
     favoriteIds: Set<String>,
     offlineIds: Set<String>,
     downloadProgress: Map<String, Float>,
@@ -134,19 +139,22 @@ internal fun CollectionTab(
                         onDeletePlaylist = viewModel::deletePlaylist
                     )
                 } else {
+                    val sourceKey = QueueSourceKey.localPlaylist(active.playlist.playlistId)
                     PlaylistDetailContent(
                         playlist = active,
                         state = songListState,
+                        isActiveQueue = activeSourceKey == sourceKey,
+                        isPlaying = isPlaying,
                         onBack = { onSelectPlaylist(-1L) },
                         onPlayAll = { songs ->
-                            viewModel.playAll(songs, active.playlist.name)
+                            viewModel.playAll(songs, active.playlist.name, sourceKey)
                         },
                         onPlayAllShuffled = { songs ->
-                            viewModel.playAllShuffled(songs, active.playlist.name)
+                            viewModel.playAllShuffled(songs, active.playlist.name, sourceKey)
                         },
                         onDownloadAll = viewModel::downloadAllSongs,
                         onPlaySong = { song, songs ->
-                            viewModel.playSongFromList(song, songs, active.playlist.name)
+                            viewModel.playSongFromList(song, songs, active.playlist.name, sourceKey)
                         },
                         onToggleFavorite = viewModel::toggleFavorite,
                         onToggleOffline = viewModel::toggleOfflineDownload,
@@ -160,65 +168,85 @@ internal fun CollectionTab(
                     )
                 }
             }
-            SECTION_FAVORITES -> SongCollectionDetail(
+            SECTION_FAVORITES -> SongCollectionDetailSection(
+                viewModel = viewModel,
                 title = favoritesLabel,
                 songs = favorites,
                 emptyText = stringResource(R.string.empty_favorites),
                 state = songListState,
-                showDownload = true,
-                onBack = onBack,
-                onPlayAll = { songs -> viewModel.playAll(songs, favoritesLabel) },
-                onPlayAllShuffled = { songs -> viewModel.playAllShuffled(songs, favoritesLabel) },
+                sourceKey = QueueSourceKey.FAVORITES,
+                isActiveQueue = activeSourceKey == QueueSourceKey.FAVORITES,
+                isPlaying = isPlaying,
                 onDownloadAll = viewModel::downloadAllSongs,
-                onPlaySong = { song, songs ->
-                    viewModel.playSongFromList(song, songs, favoritesLabel)
-                },
-                onToggleFavorite = viewModel::toggleFavorite,
-                onToggleOffline = viewModel::toggleOfflineDownload,
-                onAddToPlaylist = onAddToPlaylist,
-                onPlayNext = viewModel::playNextInQueue,
-                onAddToQueue = viewModel::addToQueue
+                onBack = onBack,
+                onAddToPlaylist = onAddToPlaylist
             )
-            SECTION_OFFLINE -> SongCollectionDetail(
+            SECTION_OFFLINE -> SongCollectionDetailSection(
+                viewModel = viewModel,
                 title = offlineLabel,
                 songs = offlineSongs,
                 emptyText = stringResource(R.string.empty_offline),
                 state = songListState,
-                showDownload = false,
-                onBack = onBack,
-                onPlayAll = { songs -> viewModel.playAll(songs, offlineLabel) },
-                onPlayAllShuffled = { songs -> viewModel.playAllShuffled(songs, offlineLabel) },
+                sourceKey = QueueSourceKey.OFFLINE,
+                isActiveQueue = activeSourceKey == QueueSourceKey.OFFLINE,
+                isPlaying = isPlaying,
                 onDownloadAll = null,
-                onPlaySong = { song, songs ->
-                    viewModel.playSongFromList(song, songs, offlineLabel)
-                },
-                onToggleFavorite = viewModel::toggleFavorite,
-                onToggleOffline = viewModel::toggleOfflineDownload,
-                onAddToPlaylist = onAddToPlaylist,
-                onPlayNext = viewModel::playNextInQueue,
-                onAddToQueue = viewModel::addToQueue
+                onBack = onBack,
+                onAddToPlaylist = onAddToPlaylist
             )
-            else -> SongCollectionDetail(
+            else -> SongCollectionDetailSection(
+                viewModel = viewModel,
                 title = historyLabel,
                 songs = history,
                 emptyText = stringResource(R.string.empty_history),
                 state = songListState,
-                showDownload = false,
-                onBack = onBack,
-                onPlayAll = { songs -> viewModel.playAll(songs, historyLabel) },
-                onPlayAllShuffled = { songs -> viewModel.playAllShuffled(songs, historyLabel) },
+                sourceKey = QueueSourceKey.HISTORY,
+                isActiveQueue = activeSourceKey == QueueSourceKey.HISTORY,
+                isPlaying = isPlaying,
                 onDownloadAll = null,
-                onPlaySong = { song, songs ->
-                    viewModel.playSongFromList(song, songs, historyLabel)
-                },
-                onToggleFavorite = viewModel::toggleFavorite,
-                onToggleOffline = viewModel::toggleOfflineDownload,
-                onAddToPlaylist = onAddToPlaylist,
-                onPlayNext = viewModel::playNextInQueue,
-                onAddToQueue = viewModel::addToQueue
+                onBack = onBack,
+                onAddToPlaylist = onAddToPlaylist
             )
         }
     }
+}
+
+/** Favorites, Offline, and History share one detail layout and its queue key. */
+@Composable
+private fun SongCollectionDetailSection(
+    viewModel: MainViewModel,
+    title: String,
+    songs: List<Song>,
+    emptyText: String,
+    state: SongListState,
+    sourceKey: String,
+    isActiveQueue: Boolean,
+    isPlaying: Boolean,
+    onDownloadAll: ((List<Song>) -> Unit)?,
+    onBack: () -> Unit,
+    onAddToPlaylist: (Song) -> Unit
+) {
+    SongCollectionDetail(
+        title = title,
+        songs = songs,
+        emptyText = emptyText,
+        state = state,
+        showDownload = onDownloadAll != null,
+        isActiveQueue = isActiveQueue,
+        isPlaying = isPlaying,
+        onBack = onBack,
+        onPlayAll = { viewModel.playAll(it, title, sourceKey) },
+        onPlayAllShuffled = { viewModel.playAllShuffled(it, title, sourceKey) },
+        onDownloadAll = onDownloadAll,
+        onPlaySong = { song, list ->
+            viewModel.playSongFromList(song, list, title, sourceKey)
+        },
+        onToggleFavorite = viewModel::toggleFavorite,
+        onToggleOffline = viewModel::toggleOfflineDownload,
+        onAddToPlaylist = onAddToPlaylist,
+        onPlayNext = viewModel::playNextInQueue,
+        onAddToQueue = viewModel::addToQueue
+    )
 }
 
 /**
@@ -466,6 +494,8 @@ private fun PlaylistListContent(
 private fun PlaylistDetailContent(
     playlist: PlaylistWithSongs,
     state: SongListState,
+    isActiveQueue: Boolean,
+    isPlaying: Boolean,
     onBack: () -> Unit,
     onPlayAll: (List<Song>) -> Unit,
     onPlayAllShuffled: (List<Song>) -> Unit,
@@ -479,16 +509,19 @@ private fun PlaylistDetailContent(
     onDelete: () -> Unit
 ) {
     val songs = remember(playlist.songs) { playlist.songs.map { it.toSong() } }
+    val totalSeconds = remember(songs) { songs.sumOf { it.durationSec } }
 
     Column(modifier = Modifier.fillMaxSize()) {
         DetailHeader(
             title = playlist.playlist.name,
-            subtitle = pluralStringResource(R.plurals.playlist_song_count, songs.size, songs.size),
+            subtitle = playlistStatsText(songs.size, totalSeconds),
             onBack = onBack,
             onDelete = onDelete
         )
         DetailActionRow(
             playEnabled = songs.isNotEmpty(),
+            isActiveQueue = isActiveQueue,
+            isPlaying = isPlaying,
             onPlayAll = { onPlayAll(songs) },
             onShuffleAll = { onPlayAllShuffled(songs) },
             onDownloadAll = if (songs.isNotEmpty()) {
@@ -519,6 +552,8 @@ private fun SongCollectionDetail(
     emptyText: String,
     state: SongListState,
     showDownload: Boolean,
+    isActiveQueue: Boolean,
+    isPlaying: Boolean,
     onBack: () -> Unit,
     onPlayAll: (List<Song>) -> Unit,
     onPlayAllShuffled: (List<Song>) -> Unit,
@@ -531,15 +566,18 @@ private fun SongCollectionDetail(
     onAddToQueue: (Song) -> Unit
 ) {
     val visibleSongs = remember(songs) { songs.distinctBy { it.videoId } }
+    val totalSeconds = remember(visibleSongs) { visibleSongs.sumOf { it.durationSec } }
 
     Column(modifier = Modifier.fillMaxSize()) {
         DetailHeader(
             title = title,
-            subtitle = pluralStringResource(R.plurals.playlist_song_count, visibleSongs.size, visibleSongs.size),
+            subtitle = playlistStatsText(visibleSongs.size, totalSeconds),
             onBack = onBack
         )
         DetailActionRow(
             playEnabled = visibleSongs.isNotEmpty(),
+            isActiveQueue = isActiveQueue,
+            isPlaying = isPlaying,
             onPlayAll = { onPlayAll(visibleSongs) },
             onShuffleAll = { onPlayAllShuffled(visibleSongs) },
             onDownloadAll = if (showDownload && visibleSongs.isNotEmpty()) {
@@ -717,7 +755,10 @@ internal fun DetailActionRow(
     playEnabled: Boolean,
     onPlayAll: () -> Unit,
     onShuffleAll: () -> Unit,
-    onDownloadAll: (() -> Unit)?
+    onDownloadAll: (() -> Unit)?,
+    isActiveQueue: Boolean = false,
+    isPlaying: Boolean = false,
+    downloadEnabled: Boolean = true
 ) {
     FlowRow(
         modifier = Modifier
@@ -732,12 +773,24 @@ internal fun DetailActionRow(
             shape = RoundedCornerShape(50)
         ) {
             Icon(
-                imageVector = Icons.Default.PlayArrow,
+                imageVector = if (isActiveQueue && isPlaying) {
+                    Icons.Default.Pause
+                } else {
+                    Icons.Default.PlayArrow
+                },
                 contentDescription = null,
                 modifier = Modifier.size(18.dp)
             )
             Spacer(Modifier.width(6.dp))
-            Text(stringResource(R.string.collection_play_all))
+            Text(
+                stringResource(
+                    when {
+                        isActiveQueue && isPlaying -> R.string.collection_pause
+                        isActiveQueue -> R.string.collection_resume
+                        else -> R.string.collection_play_all
+                    }
+                )
+            )
         }
         OutlinedButton(
             onClick = onShuffleAll,
@@ -755,6 +808,7 @@ internal fun DetailActionRow(
         if (onDownloadAll != null) {
             OutlinedButton(
                 onClick = onDownloadAll,
+                enabled = downloadEnabled,
                 shape = RoundedCornerShape(50)
             ) {
                 Icon(

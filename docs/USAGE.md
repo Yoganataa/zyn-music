@@ -38,7 +38,9 @@ Both pickers can be reopened later from Settings.
   cards open the full playlist, and both result lists keep loading as you
   scroll, so long playlists are not cut off at the first page.
 - **Putar** starts a playlist or collection in source order and turns shuffle
-  off. **Acak** builds a new shuffled queue with a random first song.
+  off. When that list is already the active queue, the same button pauses or
+  resumes it instead of restarting from the first song. **Acak** always builds
+  a new shuffled queue with a random first song.
 - The player has shuffle, repeat, a sleep timer, and a queue panel with
   **Play next**, **Add to queue**, reorder, and remove with undo. The panel has
   five sections: **History**, **Now playing**, **Next in queue**,
@@ -73,8 +75,10 @@ Lyrics need a network connection. An offline download does not include lyrics.
 
 - Open a song's menu and choose **Download**. Progress appears on the row.
 - Downloaded songs live under **Collection → Offline**.
-- A playlist has a **Download** action. Bulk downloads run one at a time and
-  stay inside the app process; keep Zyn open until they finish.
+- A playlist has a **Download** action, including a YouTube playlist opened
+  from Explore search. Zyn pulls every remaining search page before starting,
+  so a playlist longer than 100 songs downloads in full. Bulk downloads run one
+  at a time and stay inside the app process; keep Zyn open until they finish.
 - Remove a download from the same row menu. Clearing app data in Android
   settings removes the whole folder.
 
@@ -89,6 +93,8 @@ Playback of downloaded songs does not need a network connection.
   cannot be picked twice, and **Create** opens the name dialog. Playlists are
   under **Collection → Playlists**. A playlist row opens on tap; its overflow
   menu has **Hapus playlist**.
+- Playlist headers show the song count and total duration; **Putar** pauses or
+  resumes when that playlist is already playing.
 - **Collection → History** keeps the 50 most recent songs.
 
 ## Settings

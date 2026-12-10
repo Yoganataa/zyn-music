@@ -319,7 +319,8 @@ class PlaybackCoordinator(
     fun playSongFromList(
         song: Song,
         list: List<Song>,
-        sourceLabel: String? = null
+        sourceLabel: String? = null,
+        sourceKey: String? = null
     ) {
         val state = _state.value
         if (song.videoId == state.currentSong?.videoId) {
@@ -343,6 +344,7 @@ class PlaybackCoordinator(
                 isBuffering = true,
                 durationMs = song.durationSec * 1000L,
                 sourceLabel = sourceLabel,
+                sourceKey = sourceKey,
                 queueHistory = emptyList()
             )
         }
@@ -350,13 +352,23 @@ class PlaybackCoordinator(
         startPlayback(song)
     }
 
-    /** Plays the entire [list] as a new queue (the Play button on a playlist). */
+    /**
+     * Plays the entire [list] as a new queue (the Play button on a playlist).
+     * When [sourceKey] identifies the queue that is already active, the button
+     * toggles playback instead of restarting the list, like YouTube Music.
+     * Shuffle always builds a fresh queue.
+     */
     fun playAll(
         list: List<Song>,
         sourceLabel: String? = null,
-        shuffle: Boolean = false
+        shuffle: Boolean = false,
+        sourceKey: String? = null
     ) {
         if (list.isEmpty()) return
+        if (!shuffle && sourceKey != null && _state.value.sourceKey == sourceKey) {
+            togglePlayPause()
+            return
+        }
         resetRadioChain()
         val queue = if (shuffle) QueueOps.shuffledOrder(list) else list
         val first = queue.first()
@@ -371,6 +383,7 @@ class PlaybackCoordinator(
                 isBuffering = true,
                 durationMs = first.durationSec * 1000L,
                 sourceLabel = sourceLabel,
+                sourceKey = sourceKey,
                 queueHistory = emptyList(),
                 shuffleEnabled = shuffle
             )
@@ -380,8 +393,12 @@ class PlaybackCoordinator(
     }
 
     /** Starts [list] in a random order for the header "Shuffle" action. */
-    fun playAllShuffled(list: List<Song>, sourceLabel: String? = null) {
-        playAll(list, sourceLabel, shuffle = true)
+    fun playAllShuffled(
+        list: List<Song>,
+        sourceLabel: String? = null,
+        sourceKey: String? = null
+    ) {
+        playAll(list, sourceLabel, shuffle = true, sourceKey = sourceKey)
     }
 
     /** Inserts [song] right after the current song. */
@@ -551,7 +568,8 @@ class PlaybackCoordinator(
                     durationMs = song.durationSec * 1000L,
                     repeatOption = snapshot.repeatOption,
                     shuffleEnabled = snapshot.shuffleEnabled,
-                    sourceLabel = snapshot.sourceLabel
+                    sourceLabel = snapshot.sourceLabel,
+                    sourceKey = snapshot.sourceKey
                 )
             }
             if (appliedShuffle) {
@@ -621,6 +639,7 @@ class PlaybackCoordinator(
             repeatOption = state.repeatOption,
             shuffleEnabled = state.shuffleEnabled,
             sourceLabel = state.sourceLabel,
+            sourceKey = state.sourceKey,
             savedAt = System.currentTimeMillis(),
             historyIds = playHistory.beforeCurrent().filter { it in savedIds },
             shuffleBaseIds = shuffleBaseOrder.filter { it in savedIds }

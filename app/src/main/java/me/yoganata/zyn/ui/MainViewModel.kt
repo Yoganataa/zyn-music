@@ -54,6 +54,7 @@ import me.yoganata.zyn.player.PlaybackCommandBus
 import me.yoganata.zyn.player.PlaybackService
 import me.yoganata.zyn.player.QueueOrigin
 import me.yoganata.zyn.player.QueueRemoval
+import me.yoganata.zyn.player.QueueSourceKey
 import me.yoganata.zyn.player.RepeatOption
 import me.yoganata.zyn.util.hasNetwork
 
@@ -83,6 +84,8 @@ data class PlayerUiState(
     val karaokeEnabled: Boolean = true,
     val coverQuality: CoverQuality = CoverQuality.MEDIUM,
     val sourceLabel: String? = null,
+    /** Stable identity of the list this queue came from, for Play toggle decisions. */
+    val sourceKey: String? = null,
     val sleepMinutesLeft: Int? = null,
     val sleepAtEndOfSong: Boolean = false,
     val personalizationEnabled: Boolean = true,
@@ -998,11 +1001,33 @@ class MainViewModel(application: Application) : AndroidViewModel(application) {
                 val songs = exploreSearch.completePlaylistSongs()
                 if (songs.isEmpty()) return@launch
                 if (exploreSearch.remotePlaylist.value?.summary != summary) return@launch
+                val sourceKey = QueueSourceKey.remotePlaylist(summary.browseId)
                 if (shuffled) {
-                    playback.playAllShuffled(songs, summary.title)
+                    playback.playAllShuffled(songs, summary.title, sourceKey)
                 } else {
-                    playback.playAll(songs, summary.title)
+                    playback.playAll(songs, summary.title, sourceKey = sourceKey)
                 }
+            } finally {
+                exploreSearch.setPreparingPlaylist(false)
+            }
+        }
+    }
+
+    /**
+     * Downloads every song of the open remote playlist. Remaining continuation
+     * pages are pulled first so a playlist longer than one search page is not
+     * cut at the first 100 songs.
+     */
+    fun downloadRemotePlaylist() {
+        if (exploreSearch.isPreparingPlaylist.value) return
+        val summary = exploreSearch.remotePlaylist.value?.summary ?: return
+        viewModelScope.launch {
+            exploreSearch.setPreparingPlaylist(true)
+            try {
+                val songs = exploreSearch.completePlaylistSongs()
+                if (songs.isEmpty()) return@launch
+                if (exploreSearch.remotePlaylist.value?.summary != summary) return@launch
+                downloadAllSongs(songs)
             } finally {
                 exploreSearch.setPreparingPlaylist(false)
             }
@@ -1363,14 +1388,21 @@ class MainViewModel(application: Application) : AndroidViewModel(application) {
     fun playSongFromList(
         song: Song,
         list: List<Song>,
-        sourceLabel: String? = null
-    ) = playback.playSongFromList(song, list, sourceLabel)
+        sourceLabel: String? = null,
+        sourceKey: String? = null
+    ) = playback.playSongFromList(song, list, sourceLabel, sourceKey)
 
-    fun playAll(list: List<Song>, sourceLabel: String? = null) =
-        playback.playAll(list, sourceLabel)
+    fun playAll(
+        list: List<Song>,
+        sourceLabel: String? = null,
+        sourceKey: String? = null
+    ) = playback.playAll(list, sourceLabel, sourceKey = sourceKey)
 
-    fun playAllShuffled(list: List<Song>, sourceLabel: String? = null) =
-        playback.playAllShuffled(list, sourceLabel)
+    fun playAllShuffled(
+        list: List<Song>,
+        sourceLabel: String? = null,
+        sourceKey: String? = null
+    ) = playback.playAllShuffled(list, sourceLabel, sourceKey)
 
     fun playNextInQueue(song: Song) = playback.playNextInQueue(song)
 
