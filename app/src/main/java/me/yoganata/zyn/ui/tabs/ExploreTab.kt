@@ -114,7 +114,7 @@ internal fun ExploreTab(
     onOpenSettings: () -> Unit,
     onAddToPlaylist: (Song) -> Unit
 ) {
-    if (submittedQuery.isNotBlank()) {
+    if (remotePlaylist != null || submittedQuery.isNotBlank()) {
         ExploreSearchTab(
             viewModel = viewModel,
             query = query,

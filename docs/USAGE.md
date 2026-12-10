@@ -64,6 +64,11 @@ Both pickers can be reopened later from Settings.
   does not rebuild the radio chain.
 - The media notification offers previous, play/pause, next, favorite, and repeat.
   Expand it to see all five; they act on the same queue and state as the app.
+- Every song row and the player and queue menus offer **Mulai radio**,
+  **Buka artis**, **Buka album**, **Bagikan**, **Salin tautan**, and
+  **Kredit lagu**. Mulai radio seeds the autoplay chain from that song and keeps
+  filling it from YouTube Music; credits list the performers, writers,
+  producers, and metadata source YouTube publishes for the track.
 - Radio fills the queue with related songs. Starting a new song resets the
   radio chain from that song.
 

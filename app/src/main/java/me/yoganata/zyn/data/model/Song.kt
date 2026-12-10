@@ -11,6 +11,10 @@ import androidx.compose.runtime.Immutable
  * @property artist Artist or uploader name.
  * @property thumbnailUrl Cover image URL (bounded during Coil decode).
  * @property durationSec Song duration in seconds.
+ * @property creditsBrowseId YouTube's opaque `MPTC…` id for the song credits
+ *   dialog, captured from the row menu. It is not always the video id, and
+ *   rows loaded from storage do not carry it, so the client can resolve it by
+ *   search when the credits sheet opens.
  */
 @Immutable
 data class Song(
@@ -18,5 +22,6 @@ data class Song(
     val title: String,
     val artist: String,
     val thumbnailUrl: String,
-    val durationSec: Long
+    val durationSec: Long,
+    val creditsBrowseId: String? = null
 )

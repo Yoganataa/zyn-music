@@ -9,6 +9,14 @@ and versions follow [Semantic Versioning](https://semver.org/).
 
 ### Added
 
+- Every song row and the player and queue menus offer **Mulai radio**,
+  **Buka artis**, **Buka album**, **Bagikan**, **Salin tautan**, and
+  **Kredit lagu**.
+- **Mulai radio** seeds the autoplay chain from the chosen song and keeps
+  filling it from YouTube Music while the queue plays.
+- **Kredit lagu** shows the performers, writers, producers, and metadata source
+  that YouTube Music publishes for a track. Rows captured from search carry
+  YouTube's credits id; songs restored from storage resolve it with one search.
 - Collection has Album and Artist sections. The bookmark on an album or artist
   page saves it on the device, and each saved row reopens its YouTube Music
   page.
@@ -68,6 +76,8 @@ and versions follow [Semantic Versioning](https://semver.org/).
 
 ### Fixed
 
+- An album opened from a song fills the artist on rows whose own metadata omits
+  it, so the track list no longer reads "Unknown Artist" on a single.
 - Album pages reuse the album cover for track rows, so the list, a saved copy,
   and the player show artwork instead of a blank square.
 - Playlist search uses the community-playlist filter, so results match the

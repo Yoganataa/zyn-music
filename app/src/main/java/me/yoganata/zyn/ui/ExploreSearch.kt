@@ -14,6 +14,7 @@ import me.yoganata.zyn.R
 import me.yoganata.zyn.data.model.CollectionSummary
 import me.yoganata.zyn.data.model.PlaylistSummary
 import me.yoganata.zyn.data.model.Song
+import me.yoganata.zyn.data.model.asPlaylistSummary
 import me.yoganata.zyn.data.remote.ArtistBrowsePage
 import me.yoganata.zyn.data.remote.InnerTubeClient
 
@@ -108,6 +109,7 @@ class ExploreSearch(
     private var playlistSongsContinuation: String? = null
     private var searchJob: Job? = null
     private var moreJob: Job? = null
+    private var lookupJob: Job? = null
     private var pageJob: Job? = null
     private var morePageJob: Job? = null
 
@@ -259,6 +261,60 @@ class ExploreSearch(
     fun openArtist(summary: PlaylistSummary) =
         openCollection(summary, RemoteKind.ARTIST)
 
+    /**
+     * Resolves a song's artist by searching the name, then opens the artist
+     * page. An exact name match wins before a loose contains match.
+     */
+    fun openArtistByName(name: String) {
+        val term = name.trim()
+        if (term.isEmpty()) return
+        lookupJob?.cancel()
+        lookupJob = scope.launch {
+            if (!hasNetwork()) {
+                onStatus(UiMessage(R.string.error_offline))
+                return@launch
+            }
+            val page = attempt { innerTube.searchArtistCollectionPage(term) } ?: return@launch
+            val match = page.collections.firstOrNull { it.title.equals(term, ignoreCase = true) }
+                ?: page.collections.firstOrNull {
+                    it.title.contains(term, ignoreCase = true) ||
+                        term.contains(it.title, ignoreCase = true)
+                }
+            if (match == null) {
+                onStatus(UiMessage(R.string.error_search))
+                return@launch
+            }
+            openCollection(match.asPlaylistSummary(), RemoteKind.ARTIST)
+        }
+    }
+
+    /** Resolves a song's album from its title and artist, then opens it. */
+    fun openAlbumByName(title: String, artist: String) {
+        val album = title.trim()
+        if (album.isEmpty()) return
+        val term = listOf(album, artist.trim())
+            .filter { it.isNotEmpty() }
+            .joinToString(" ")
+        lookupJob?.cancel()
+        lookupJob = scope.launch {
+            if (!hasNetwork()) {
+                onStatus(UiMessage(R.string.error_offline))
+                return@launch
+            }
+            val page = attempt { innerTube.searchAlbumPage(term) } ?: return@launch
+            val match = page.collections.firstOrNull { it.title.equals(album, ignoreCase = true) }
+                ?: page.collections.firstOrNull {
+                    it.title.contains(album, ignoreCase = true) ||
+                        album.contains(it.title, ignoreCase = true)
+                }
+            if (match == null) {
+                onStatus(UiMessage(R.string.error_search))
+                return@launch
+            }
+            openCollection(match.asPlaylistSummary(), RemoteKind.ALBUM)
+        }
+    }
+
     private fun openCollection(summary: PlaylistSummary, kind: RemoteKind) {
         val current = _remotePlaylist.value
         if (current != null &&
@@ -307,13 +363,23 @@ class ExploreSearch(
             } else {
                 summary
             }
+            // Single-track albums often omit the artist from the track row;
+            // the album header still knows it, so the row is never "Unknown".
+            val songs = if (kind == RemoteKind.ALBUM && resolved.author.isNotBlank()) {
+                page.first.map { song ->
+                    if (song.artist == "Unknown Artist") song.copy(artist = resolved.author)
+                    else song
+                }
+            } else {
+                page.first
+            }
             _remotePlaylist.value = RemotePlaylistState(
                 summary = resolved,
                 kind = kind,
-                songs = page.first,
+                songs = songs,
                 isLoading = false,
                 canLoadMore = page.second != null,
-                failed = page.first.isEmpty()
+                failed = songs.isEmpty()
             )
         }
     }
@@ -365,6 +431,7 @@ class ExploreSearch(
     fun closePlaylist() {
         pageJob?.cancel()
         morePageJob?.cancel()
+        lookupJob?.cancel()
         _isPreparingPlaylist.value = false
         val previous = pageBackStack.removeLastOrNull()
         if (previous != null) {
@@ -381,6 +448,7 @@ class ExploreSearch(
         pageBackStack.clear()
         pageJob?.cancel()
         morePageJob?.cancel()
+        lookupJob?.cancel()
         playlistSongsContinuation = null
         _remotePlaylist.value = null
         _isPreparingPlaylist.value = false

@@ -15,6 +15,9 @@ object QueueSourceKey {
 
     fun remotePlaylist(browseId: String): String = "remote:$browseId"
 
-    /** Artist pages are built from a song search, so they get their own key. */
+    /** The full artist page queue keyed by the artist's `UC` browse id. */
     fun remoteArtist(browseId: String): String = "artist:$browseId"
+
+    /** A radio queue seeded by one song, so Play can tell it is already active. */
+    fun radio(seedVideoId: String): String = "radio:$seedVideoId"
 }

@@ -83,6 +83,8 @@ import me.yoganata.zyn.player.RepeatOption
 import me.yoganata.zyn.ui.LyricsState
 import me.yoganata.zyn.ui.PlayerUiState
 import me.yoganata.zyn.ui.components.SongThumbnail
+import me.yoganata.zyn.ui.components.LocalSongActions
+import me.yoganata.zyn.ui.components.SongMenuItems
 import me.yoganata.zyn.ui.components.rememberAnimatedArtworkGradient
 import me.yoganata.zyn.ui.components.rememberReadyCover
 import me.yoganata.zyn.ui.theme.LocalMotion
@@ -379,6 +381,8 @@ private fun PlayerHeader(
     onClose: () -> Unit
 ) {
     var showMenu by remember { mutableStateOf(false) }
+    val song = state.currentSong
+    val actions = LocalSongActions.current
     val source = state.sourceLabel?.takeIf { it.isNotBlank() }
         ?: stringResource(R.string.player_playing_from_unknown)
     val timerText = when {
@@ -431,6 +435,13 @@ private fun PlayerHeader(
                 onDismissRequest = { showMenu = false },
                 containerColor = MaterialTheme.colorScheme.surfaceVariant
             ) {
+                if (song != null && actions != null) {
+                    SongMenuItems(
+                        song = song,
+                        actions = actions,
+                        onDismiss = { showMenu = false }
+                    )
+                }
                 DropdownMenuItem(
                     text = { Text("${stringResource(R.string.player_sleep_timer)} · $timerText") },
                     leadingIcon = { Icon(Icons.Default.Bedtime, contentDescription = null) },

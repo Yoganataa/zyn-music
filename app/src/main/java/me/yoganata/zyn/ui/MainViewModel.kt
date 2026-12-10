@@ -122,6 +122,12 @@ class MainViewModel(application: Application) : AndroidViewModel(application) {
     private val statsRecorder = app.statsRecorder
     private val personalHome = PersonalHomeCoordinator(app, prefs, innerTube, deviceProfile)
     private val artistSearch = ArtistSearch(innerTube, viewModelScope) { app.hasNetwork() }
+    private val artistSetup = ArtistSetup(
+        innerTube = innerTube,
+        scope = viewModelScope,
+        hasNetwork = { app.hasNetwork() },
+        language = { prefs.appLanguage.code }
+    )
     private val exploreSearch = ExploreSearch(
         innerTube = innerTube,
         scope = viewModelScope,
@@ -141,6 +147,12 @@ class MainViewModel(application: Application) : AndroidViewModel(application) {
         onStatus = { _statusMessage.value = it }
     )
     val libraryCollection = LibraryCollection(app.database.libraryDao(), viewModelScope)
+    private val creditsController = SongCredits(
+        innerTube = innerTube,
+        scope = viewModelScope,
+        hasNetwork = { app.hasNetwork() },
+        onStatus = { _statusMessage.value = it }
+    )
 
     private val _isLoading = MutableStateFlow(false)
     val isLoading: StateFlow<Boolean> = _isLoading.asStateFlow()
@@ -195,6 +207,7 @@ class MainViewModel(application: Application) : AndroidViewModel(application) {
     val canLoadMoreSearch: StateFlow<Boolean> = exploreSearch.canLoadMore
     val remotePlaylist: StateFlow<ExploreSearch.RemotePlaylistState?> = exploreSearch.remotePlaylist
     val isPreparingPlaylist: StateFlow<Boolean> = exploreSearch.isPreparingPlaylist
+    val songCreditsState: StateFlow<SongCredits.State?> = creditsController.state
 
     // In-memory chip feed cache; only the last chip feed is persisted.
     private val chipCache = object : LinkedHashMap<String, List<Song>>(8, 0.75f, true) {
@@ -225,31 +238,14 @@ class MainViewModel(application: Application) : AndroidViewModel(application) {
     private val _showOnboarding = MutableStateFlow(!prefs.onboardingDone)
     val showOnboarding: StateFlow<Boolean> = _showOnboarding.asStateFlow()
 
-    private val _genreArtistSuggestions = MutableStateFlow<List<ArtistSuggestion>>(emptyList())
-    val genreArtistSuggestions: StateFlow<List<ArtistSuggestion>> =
-        _genreArtistSuggestions.asStateFlow()
-
-    private val _isLoadingGenreArtists = MutableStateFlow(false)
-    val isLoadingGenreArtists: StateFlow<Boolean> = _isLoadingGenreArtists.asStateFlow()
-
-    private val _isLoadingMoreArtists = MutableStateFlow(false)
-    val isLoadingMoreArtists: StateFlow<Boolean> = _isLoadingMoreArtists.asStateFlow()
-
-    private val _canLoadMoreArtists = MutableStateFlow(false)
-    val canLoadMoreArtists: StateFlow<Boolean> = _canLoadMoreArtists.asStateFlow()
+    val genreArtistSuggestions: StateFlow<List<ArtistSuggestion>> = artistSetup.suggestions
+    val isLoadingGenreArtists: StateFlow<Boolean> = artistSetup.isLoading
+    val isLoadingMoreArtists: StateFlow<Boolean> = artistSetup.isLoadingMore
+    val canLoadMoreArtists: StateFlow<Boolean> = artistSetup.canLoadMore
 
     val artistSearchResults: StateFlow<List<ArtistSuggestion>> = artistSearch.results
     val isSearchingArtist: StateFlow<Boolean> = artistSearch.isSearching
 
-    private data class GenreArtistPage(
-        val query: String,
-        var continuation: String?
-    )
-
-    private val genreArtistPages = mutableListOf<GenreArtistPage>()
-    private val suggestedArtistNames = HashSet<String>()
-    private var genreArtistSuggestionsJob: Job? = null
-    private var artistPagingJob: Job? = null
 
     private val _showArtistPicker = MutableStateFlow(false)
     val showArtistPicker: StateFlow<Boolean> = _showArtistPicker.asStateFlow()
@@ -658,133 +654,13 @@ class MainViewModel(application: Application) : AndroidViewModel(application) {
         _showGenrePicker.value = false
     }
 
-    /**
-     * Fills the artist picker with the artists matching the selected genres.
-     * Uses YouTube Music's artist search first, so rows can show a profile
-     * image, then adds the lead artists from each genre's song search because
-     * the artist filter often ends after one page. The list is never
-     * hardcoded. Each genre keeps its own continuation token so scrolling to
-     * the end can append another page.
-     */
     fun suggestArtists(genres: List<String>) {
-        genreArtistSuggestionsJob?.cancel()
-        artistPagingJob?.cancel()
         artistSearch.clear()
-        _genreArtistSuggestions.value = emptyList()
-        genreArtistPages.clear()
-        suggestedArtistNames.clear()
-        _canLoadMoreArtists.value = false
-        _isLoadingMoreArtists.value = false
-        val ids = GenreCatalog.sanitize(genres)
-        if (ids.isEmpty()) {
-            _isLoadingGenreArtists.value = false
-            return
-        }
-        _isLoadingGenreArtists.value = true
-        genreArtistSuggestionsJob = viewModelScope.launch {
-            try {
-                val language = prefs.appLanguage.code
-                val genreArtists = ids.map { id ->
-                    if (!app.hasNetwork()) return@map emptyList<ArtistSuggestion>()
-                    val query = GenreCatalog.byId(id)?.query(language)
-                        ?: return@map emptyList()
-                    try {
-                        val page = innerTube.searchArtists(query)
-                        genreArtistPages += GenreArtistPage(
-                            query = query,
-                            continuation = page.continuation
-                        )
-                        page.artists
-                    } catch (e: CancellationException) {
-                        throw e
-                    } catch (e: Exception) {
-                        Log.d("Zyn", "Genre artist search failed: $id", e)
-                        emptyList()
-                    }
-                }
-                ensureActive()
-                val initial = ArtistSuggestions.fromGenreArtists(
-                    genreArtists = genreArtists,
-                    seen = suggestedArtistNames
-                )
-                _genreArtistSuggestions.value = initial
-                _canLoadMoreArtists.value = genreArtistPages.any { it.continuation != null }
-                _isLoadingGenreArtists.value = false
-
-                // YouTube's artist filter often ends after one page, so widen
-                // the list with the lead artists from the same genre's top
-                // songs. This is still live YouTube data, not a local list.
-                val songArtists = ids.map { id ->
-                    if (!app.hasNetwork()) return@map emptyList<ArtistSuggestion>()
-                    val query = GenreCatalog.byId(id)?.query(language)
-                        ?: return@map emptyList()
-                    try {
-                        ArtistSuggestions.fromSongs(innerTube.searchSongs(query))
-                    } catch (e: CancellationException) {
-                        throw e
-                    } catch (e: Exception) {
-                        Log.d("Zyn", "Genre song artist search failed: $id", e)
-                        emptyList()
-                    }
-                }
-                ensureActive()
-                val additions = ArtistSuggestions.fromGenreArtists(
-                    genreArtists = songArtists,
-                    seen = suggestedArtistNames
-                )
-                if (additions.isNotEmpty()) {
-                    _genreArtistSuggestions.value =
-                        _genreArtistSuggestions.value + additions
-                }
-            } finally {
-                if (isActive) _isLoadingGenreArtists.value = false
-            }
-        }
+        artistSetup.load(genres)
     }
 
     /** Appends one more artist-search page per selected genre. */
-    fun loadMoreArtists() {
-        if (_isLoadingMoreArtists.value || !_canLoadMoreArtists.value) return
-        if (!app.hasNetwork()) {
-            _canLoadMoreArtists.value = false
-            return
-        }
-        artistPagingJob?.cancel()
-        artistPagingJob = viewModelScope.launch {
-            _isLoadingMoreArtists.value = true
-            try {
-                val additionsByGenre = mutableListOf<List<ArtistSuggestion>>()
-                for (page in genreArtistPages) {
-                    val token = page.continuation
-                    if (token == null) {
-                        additionsByGenre.add(emptyList())
-                        continue
-                    }
-                    try {
-                        val next = innerTube.searchArtists(page.query, token)
-                        page.continuation = next.continuation
-                        additionsByGenre.add(next.artists)
-                    } catch (e: CancellationException) {
-                        throw e
-                    } catch (e: Exception) {
-                        Log.d("Zyn", "Artist page failed: ${page.query}", e)
-                        additionsByGenre.add(emptyList())
-                    }
-                }
-                ensureActive()
-                val additions = ArtistSuggestions.fromGenreArtists(
-                    genreArtists = additionsByGenre,
-                    seen = suggestedArtistNames
-                )
-                if (additions.isNotEmpty()) {
-                    _genreArtistSuggestions.value = _genreArtistSuggestions.value + additions
-                }
-                _canLoadMoreArtists.value = genreArtistPages.any { it.continuation != null }
-            } finally {
-                if (isActive) _isLoadingMoreArtists.value = false
-            }
-        }
-    }
+    fun loadMoreArtists() = artistSetup.loadMore()
 
     /**
      * Finishes the first-run setup. The device step is already complete; the
@@ -809,9 +685,7 @@ class MainViewModel(application: Application) : AndroidViewModel(application) {
             )
         }
         _showOnboarding.value = false
-        genreArtistSuggestionsJob?.cancel()
-        _genreArtistSuggestions.value = emptyList()
-        _isLoadingGenreArtists.value = false
+        artistSetup.clear()
         artistSearch.clear()
         refreshAfterArtistChange(cleanedArtists)
     }
@@ -1028,6 +902,27 @@ class MainViewModel(application: Application) : AndroidViewModel(application) {
     fun openRemoteAlbum(summary: PlaylistSummary) = exploreSearch.openAlbum(summary)
 
     fun openRemoteArtist(summary: PlaylistSummary) = exploreSearch.openArtist(summary)
+
+    /** Opens the artist page that best matches [name], from the song menus. */
+    fun openArtistByName(name: String) = exploreSearch.openArtistByName(name)
+
+    /** Opens the album page that best matches a song's title and artist. */
+    fun openAlbumByName(title: String, artist: String) =
+        exploreSearch.openAlbumByName(title, artist)
+
+    /** Starts a radio queue seeded by [song]. */
+    fun startRadio(song: Song) = playback.playAll(
+        list = listOf(song),
+        sourceLabel = app.getString(R.string.song_radio_source, song.title),
+        sourceKey = QueueSourceKey.radio(song.videoId)
+    )
+
+    /** Opens the credits sheet for [song]. */
+    fun openSongCredits(song: Song) = creditsController.open(song)
+
+    fun retrySongCredits() = creditsController.retry()
+
+    fun closeSongCredits() = creditsController.close()
 
     fun closeRemotePlaylist() = exploreSearch.closePlaylist()
 

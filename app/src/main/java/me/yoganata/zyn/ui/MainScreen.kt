@@ -102,10 +102,15 @@ import me.yoganata.zyn.R
 import me.yoganata.zyn.data.local.HiddenRecommendationType
 import me.yoganata.zyn.data.model.ArtistSuggestion
 import me.yoganata.zyn.data.model.Song
+import me.yoganata.zyn.ui.components.LocalSongActions
+import me.yoganata.zyn.ui.components.SongActions
 import me.yoganata.zyn.ui.components.SongSubtitleText
 import me.yoganata.zyn.ui.components.SongThumbnail
+import me.yoganata.zyn.ui.components.copySongLink
+import me.yoganata.zyn.ui.components.shareSong
 import me.yoganata.zyn.ui.sheets.AddToPlaylistSheet
 import me.yoganata.zyn.ui.sheets.SleepTimerSheet
+import me.yoganata.zyn.ui.sheets.SongCreditsSheet
 import me.yoganata.zyn.ui.sheets.ArtistPickerSheet
 import me.yoganata.zyn.ui.sheets.CreatePlaylistDialog
 import me.yoganata.zyn.ui.sheets.GenrePickerSheet
@@ -196,6 +201,7 @@ fun MainScreen(viewModel: MainViewModel) {
     val hiddenArtists by viewModel.hiddenArtists.collectAsState()
     val hiddenUndo by viewModel.hiddenUndo.collectAsState()
     val playlistRemoval by viewModel.playlistRemoval.collectAsState()
+    val songCreditsState by viewModel.songCreditsState.collectAsState()
     val updateState by viewModel.updateState.collectAsState()
     val availableUpdate by viewModel.availableUpdate.collectAsState()
     val updateSheetVisible by viewModel.updateSheetVisible.collectAsState()
@@ -290,6 +296,24 @@ fun MainScreen(viewModel: MainViewModel) {
     var lastTab by remember { mutableIntStateOf(selectedTab) }
     val forward = selectedTab > lastTab
     val tabProgress = remember(selectedTab) { Animatable(if (motion.enabled) 0f else 1f) }
+    val songActions = remember(viewModel, activity) {
+        SongActions(
+            startRadio = viewModel::startRadio,
+            share = { song -> activity?.let { shareSong(it, song) } },
+            copyLink = { song -> activity?.let { copySongLink(it, song) } },
+            goToArtist = { song ->
+                showPlayer = false
+                selectedTab = TAB_EXPLORE
+                viewModel.openArtistByName(song.artist)
+            },
+            goToAlbum = { song ->
+                showPlayer = false
+                selectedTab = TAB_EXPLORE
+                viewModel.openAlbumByName(song.title, song.artist)
+            },
+            credits = viewModel::openSongCredits
+        )
+    }
     LaunchedEffect(selectedTab) {
         if (motion.enabled) tabProgress.animateTo(1f, motion.spec(motion.medium))
         lastTab = selectedTab
@@ -299,7 +323,8 @@ fun MainScreen(viewModel: MainViewModel) {
         LocalLiteMode provides playerState.liteMode,
         LocalMotion provides motion,
         LocalCoverQuality provides playerState.coverQuality,
-        LocalBottomContentPadding provides contentBottomPadding
+        LocalBottomContentPadding provides contentBottomPadding,
+        LocalSongActions provides songActions
     ) {
         Box(modifier = Modifier.fillMaxSize()) {
             Scaffold(
@@ -715,6 +740,14 @@ fun MainScreen(viewModel: MainViewModel) {
                         viewModel.createPlaylist(name, targetSong)
                         songForPlaylistDialog = null
                     }
+                )
+            }
+
+            songCreditsState?.let { credits ->
+                SongCreditsSheet(
+                    state = credits,
+                    onRetry = viewModel::retrySongCredits,
+                    onDismissRequest = viewModel::closeSongCredits
                 )
             }
 

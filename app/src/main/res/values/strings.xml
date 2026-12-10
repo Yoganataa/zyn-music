@@ -38,6 +38,16 @@
     <string name="playlist_reorder_handle">Seret untuk memindahkan</string>
     <string name="playlist_rename">Ganti nama</string>
     <string name="playlist_share">Bagikan</string>
+    <string name="song_radio_source">Radio · %1$s</string>
+    <string name="song_start_radio">Mulai radio</string>
+    <string name="song_go_to_artist">Buka artis</string>
+    <string name="song_go_to_album">Buka album</string>
+    <string name="song_credits">Kredit lagu</string>
+    <string name="song_credits_title">Kredit lagu</string>
+    <string name="song_credits_empty">Belum ada kredit untuk lagu ini</string>
+    <string name="song_credits_failed">Gagal memuat kredit</string>
+    <string name="song_copy_link">Salin tautan</string>
+    <string name="song_link_copied">Tautan lagu disalin</string>
     <string name="content_share">Bagikan</string>
     <string name="playlist_sort">Urutkan</string>
     <string name="playlist_save_to_library">Simpan</string>

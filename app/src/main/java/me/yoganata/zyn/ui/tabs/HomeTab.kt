@@ -70,6 +70,8 @@ import me.yoganata.zyn.data.model.PersonalRow
 import me.yoganata.zyn.data.model.PersonalRowIds
 import me.yoganata.zyn.data.model.Song
 import me.yoganata.zyn.ui.components.SongRow
+import me.yoganata.zyn.ui.components.LocalSongActions
+import me.yoganata.zyn.ui.components.SongMenuItems
 import me.yoganata.zyn.ui.components.SongSubtitleText
 import me.yoganata.zyn.ui.components.FilterPill
 import me.yoganata.zyn.ui.components.SectionHeader
@@ -556,6 +558,7 @@ private fun PersonalSongCard(
     onHideArtist: () -> Unit
 ) {
     var showMenu by remember { mutableStateOf(false) }
+    val actions = LocalSongActions.current
     Box(modifier = Modifier.width(132.dp)) {
         Column(
             modifier = Modifier
@@ -595,6 +598,13 @@ private fun PersonalSongCard(
             onDismissRequest = { showMenu = false },
             containerColor = MaterialTheme.colorScheme.surfaceVariant
         ) {
+            if (actions != null) {
+                SongMenuItems(
+                    song = song,
+                    actions = actions,
+                    onDismiss = { showMenu = false }
+                )
+            }
             DropdownMenuItem(
                 text = { Text(stringResource(R.string.personal_dislike_song)) },
                 leadingIcon = { Icon(Icons.Default.ThumbDown, contentDescription = null) },

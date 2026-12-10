@@ -90,6 +90,12 @@ data class ArtistBrowsePage(
     val songsParams: String?
 )
 
+/** One "Performed by" or "Written by" row on the song credits dialog. */
+data class SongCredit(
+    val role: String,
+    val names: List<String>
+)
+
 /**
  * Lightweight InnerTube (`youtubei/v1`) client with no login and no JavaScript engine.
  * It uses `OkHttp` and Android's built-in `org.json` to keep APK size and RAM use minimal.
@@ -369,6 +375,39 @@ class InnerTubeClient(
             InnerTubeParser.parseSongsFromJsonTree(postInnerTube(HOME_BROWSE_URL, body))
                 .distinctBy { it.videoId }
         }
+
+    /**
+     * Loads the credits dialog for [song]. YouTube returns it as a popup
+     * action, not a normal browse page. The row menu carries the real
+     * `MPTC…` id; for rows loaded from storage the id is resolved by searching
+     * the song and matching its video id.
+     */
+    suspend fun fetchSongCredits(song: Song): List<SongCredit> {
+        val stored = song.creditsBrowseId
+        if (stored != null) return browseCredits(stored)
+        val direct = browseCredits("MPTC${song.videoId}")
+        if (direct.isNotEmpty()) return direct
+        val resolved = resolveCreditsBrowseId(song) ?: return emptyList()
+        if (resolved == "MPTC${song.videoId}") return emptyList()
+        return browseCredits(resolved)
+    }
+
+    private suspend fun browseCredits(browseId: String): List<SongCredit> =
+        withContext(Dispatchers.IO) {
+            val body = JSONObject().apply {
+                put("context", webRemixContext())
+                put("browseId", browseId)
+            }
+            InnerTubeParser.parseTrackCredits(postInnerTube(HOME_BROWSE_URL, body))
+        }
+
+    private suspend fun resolveCreditsBrowseId(song: Song): String? {
+        val query = "${song.title} ${song.artist}".trim()
+        if (query.isEmpty()) return null
+        return searchSongs(query)
+            .firstOrNull { it.videoId == song.videoId }
+            ?.creditsBrowseId
+    }
 
     /**
      * Searches YouTube Music for artists matching [query], returning names and

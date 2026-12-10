@@ -71,6 +71,8 @@ import me.yoganata.zyn.player.QueueOps
 import me.yoganata.zyn.ui.LyricsState
 import me.yoganata.zyn.ui.PlayerUiState
 import me.yoganata.zyn.ui.components.SongThumbnail
+import me.yoganata.zyn.ui.components.LocalSongActions
+import me.yoganata.zyn.ui.components.SongMenuItems
 import me.yoganata.zyn.ui.theme.AppColors
 import me.yoganata.zyn.util.Formatters
 import me.yoganata.zyn.util.KaraokeTiming
@@ -375,8 +377,11 @@ private fun QueueRow(
                 overflow = TextOverflow.Ellipsis
             )
         }
-        if (onMoveUp != null || onMoveDown != null || onRemove != null) {
+        if (onMoveUp != null || onMoveDown != null || onRemove != null ||
+            LocalSongActions.current != null
+        ) {
             QueueRowMenu(
+                song = song,
                 onRemove = onRemove,
                 onMoveUp = onMoveUp,
                 onMoveDown = onMoveDown
@@ -388,6 +393,7 @@ private fun QueueRow(
 /** Per-row actions; keeping them in a menu leaves room for long titles. */
 @Composable
 private fun QueueRowMenu(
+    song: Song,
     onRemove: (() -> Unit)?,
     onMoveUp: (() -> Unit)?,
     onMoveDown: (() -> Unit)?
@@ -406,6 +412,14 @@ private fun QueueRowMenu(
             expanded = showMenu,
             onDismissRequest = { showMenu = false }
         ) {
+            val actions = LocalSongActions.current
+            if (actions != null) {
+                SongMenuItems(
+                    song = song,
+                    actions = actions,
+                    onDismiss = { showMenu = false }
+                )
+            }
             if (onMoveUp != null) {
                 DropdownMenuItem(
                     text = { Text(stringResource(R.string.player_move_up)) },

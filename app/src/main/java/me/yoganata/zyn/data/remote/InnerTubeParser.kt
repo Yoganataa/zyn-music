@@ -558,6 +558,55 @@ object InnerTubeParser {
     }
 
     /**
+     * Reads the popup credits dialog (`MPTC…` browse). Each section title is a
+     * role ("Performed by") and its subtitle runs carry the people, separated
+     * by newlines inside one run.
+     */
+    fun parseTrackCredits(node: Any?): List<SongCredit> {
+        val dialog = findDismissableDialog(node) ?: return emptyList()
+        val sections = dialog.optJSONArray("sections") ?: return emptyList()
+        val credits = mutableListOf<SongCredit>()
+        for (i in 0 until sections.length()) {
+            val section = sections.optJSONObject(i)
+                ?.optJSONObject("dismissableDialogContentSectionRenderer")
+                ?: continue
+            val role = extractTextNode(section.optJSONObject("title"))?.trim().orEmpty()
+            val names = mutableListOf<String>()
+            val runs = section.optJSONObject("subtitle")?.optJSONArray("runs")
+            if (runs != null) {
+                for (j in 0 until runs.length()) {
+                    val text = runs.optJSONObject(j)?.optString("text").orEmpty()
+                    text.split('\n').forEach { part ->
+                        part.trim().takeIf { it.isNotEmpty() }?.let { names.add(it) }
+                    }
+                }
+            }
+            if (role.isNotEmpty() && names.isNotEmpty()) {
+                credits.add(SongCredit(role, names))
+            }
+        }
+        return credits
+    }
+
+    private fun findDismissableDialog(node: Any?): JSONObject? {
+        when (node) {
+            is JSONObject -> {
+                node.optJSONObject("dismissableDialogRenderer")?.let { return it }
+                val keys = node.keys()
+                while (keys.hasNext()) {
+                    findDismissableDialog(node.opt(keys.next()))?.let { return it }
+                }
+            }
+            is JSONArray -> {
+                for (i in 0 until node.length()) {
+                    findDismissableDialog(node.opt(i))?.let { return it }
+                }
+            }
+        }
+        return null
+    }
+
+    /**
      * Reads the mood/genre buttons from `FEmusic_moods_and_genres`. Each button
      * carries the browse id and params needed to load its song feed.
      */
@@ -812,8 +861,31 @@ object InnerTubeParser {
             title = title,
             artist = artist,
             thumbnailUrl = thumbUrl,
-            durationSec = durationSec
+            durationSec = durationSec,
+            creditsBrowseId = parseCreditsBrowseId(item)
         )
+    }
+
+    /**
+     * Reads the row's "View song credits" menu target. The credits id starts
+     * with `MPTC`; for some tracks it equals the video id, for others it is an
+     * unrelated opaque token.
+     */
+    private fun parseCreditsBrowseId(item: JSONObject): String? {
+        val items = item.optJSONObject("menu")
+            ?.optJSONObject("menuRenderer")
+            ?.optJSONArray("items")
+            ?: return null
+        for (i in 0 until items.length()) {
+            val browse = items.optJSONObject(i)
+                ?.optJSONObject("menuNavigationItemRenderer")
+                ?.optJSONObject("navigationEndpoint")
+                ?.optJSONObject("browseEndpoint")
+                ?: continue
+            val id = browse.optString("browseId")
+            if (id.startsWith("MPTC")) return id
+        }
+        return null
     }
 
     private fun extractRunsText(colObj: JSONObject?): String? {

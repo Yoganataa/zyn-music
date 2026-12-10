@@ -554,6 +554,107 @@ class InnerTubeParserTest {
         assertNull(InnerTubeParser.selectPreferredAudioUrl(JSONObject("{}")))
     }
 
+    @Test
+    fun parseSongsFromJsonTree_readsCreditsBrowseIdFromRowMenu() {
+        val sampleJson = JSONObject(
+            """
+            {
+              "contents": {
+                "items": [
+                  {
+                    "musicResponsiveListItemRenderer": {
+                      "playlistItemData": { "videoId": "u2ah9tWTkmk" },
+                      "flexColumns": [
+                        {
+                          "musicResponsiveListItemFlexColumnRenderer": {
+                            "text": { "runs": [ { "text": "Ordinary" } ] }
+                          }
+                        },
+                        {
+                          "musicResponsiveListItemFlexColumnRenderer": {
+                            "text": {
+                              "runs": [
+                                { "text": "Alex Warren" },
+                                { "text": " • " },
+                                { "text": "3:06" }
+                              ]
+                            }
+                          }
+                        }
+                      ],
+                      "menu": {
+                        "menuRenderer": {
+                          "items": [
+                            {
+                              "menuNavigationItemRenderer": {
+                                "navigationEndpoint": {
+                                  "browseEndpoint": {
+                                    "browseId": "MPTC2vlDbPsF-to"
+                                  }
+                                }
+                              }
+                            }
+                          ]
+                        }
+                      }
+                    }
+                  }
+                ]
+              }
+            }
+            """
+        )
+
+        val songs = InnerTubeParser.parseSongsFromJsonTree(sampleJson)
+        assertEquals(1, songs.size)
+        assertEquals("MPTC2vlDbPsF-to", songs[0].creditsBrowseId)
+    }
+
+    @Test
+    fun parseTrackCredits_readsRoleSectionsAndNames() {
+        val sampleJson = JSONObject(
+            """
+            {
+              "onResponseReceivedActions": [
+                {
+                  "openPopupAction": {
+                    "popup": {
+                      "dismissableDialogRenderer": {
+                        "sections": [
+                          {
+                            "dismissableDialogContentSectionRenderer": {
+                              "title": { "runs": [ { "text": "Performed by" } ] },
+                              "subtitle": {
+                                "runs": [ { "text": "Alex Warren" } ]
+                              }
+                            }
+                          },
+                          {
+                            "dismissableDialogContentSectionRenderer": {
+                              "title": { "runs": [ { "text": "Written by" } ] },
+                              "subtitle": {
+                                "runs": [ { "text": "Alex Warren\nAdam Yaron" } ]
+                              }
+                            }
+                          }
+                        ]
+                      }
+                    }
+                  }
+                }
+              ]
+            }
+            """
+        )
+
+        val credits = InnerTubeParser.parseTrackCredits(sampleJson)
+        assertEquals(2, credits.size)
+        assertEquals("Performed by", credits[0].role)
+        assertEquals(listOf("Alex Warren"), credits[0].names)
+        assertEquals("Written by", credits[1].role)
+        assertEquals(listOf("Alex Warren", "Adam Yaron"), credits[1].names)
+    }
+
     private fun artistBrowseFixture(): JSONObject {
         val topSongs = JSONObject().put(
             "musicShelfRenderer",

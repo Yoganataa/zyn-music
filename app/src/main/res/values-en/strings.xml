@@ -38,6 +38,16 @@
     <string name="playlist_reorder_handle">Drag to move</string>
     <string name="playlist_rename">Rename</string>
     <string name="playlist_share">Share</string>
+    <string name="song_radio_source">Radio · %1$s</string>
+    <string name="song_start_radio">Start radio</string>
+    <string name="song_go_to_artist">Go to artist</string>
+    <string name="song_go_to_album">Go to album</string>
+    <string name="song_credits">Song credits</string>
+    <string name="song_credits_title">Song credits</string>
+    <string name="song_credits_empty">No credits for this song yet</string>
+    <string name="song_credits_failed">Could not load credits</string>
+    <string name="song_copy_link">Copy link</string>
+    <string name="song_link_copied">Song link copied</string>
     <string name="content_share">Share</string>
     <string name="playlist_sort">Sort</string>
     <string name="playlist_save_to_library">Save</string>

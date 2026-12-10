@@ -14,6 +14,8 @@ MusicApplication (lazy singletons)
         └── MainScreen (shell + tabs)
               └── MainViewModel (screen, Home, Explore)
                     ├── ExploreSearch (query, results, remote playlist)
+                    ├── ArtistSetup (genre artist suggestions + paging)
+                    ├── SongCredits (credits sheet state)
                     ├── PersonalHomeCoordinator (rows, seeds, taste caches)
                     └── PlaybackCoordinator (player + queue)
                           ├── MediaController → PlaybackService (two ExoPlayers)
@@ -41,6 +43,9 @@ clear above it. Tab bodies live in `ui/tabs/`; shared cards and rows live in
 | Explore search, filter, continuations, remote playlist | `ExploreSearch` | Delegated by `MainViewModel`; keeps the ViewModel under the file budget |
 | Local playlist CRUD, saved order, removal undo | `LocalPlaylists` | Delegated by `MainViewModel`; writes positions in one transaction |
 | Offline download progress, bulk queue | `OfflineDownloads` | Delegated by `MainViewModel`; stops with the process |
+| Genre artist suggestions and paging | `ArtistSetup` | Delegated by `MainViewModel`; live YouTube data only |
+| Song credits sheet and its request | `SongCredits` | Delegated by `MainViewModel`; resolves a missing credits id by search |
+| Song row actions (radio, share, artist, album, credits) | `LocalSongActions` | Provided once in `MainScreen`; every `SongRow`, player menu, and queue row reads it |
 | Playback, queue, radio, transitions, stats session | `PlaybackCoordinator` | Single writer for `PlayerUiState` |
 | Settings fields in `PlayerUiState` | `MainViewModel` | Written through `PlaybackCoordinator.updateState` |
 | Favorites, history, playlists, offline metadata | Room | Observed as `StateFlow` from DAOs |
@@ -132,6 +137,12 @@ the handoff. Do not move playback into the ViewModel or the UI.
   monogram, and feed/history/favorites are used only when no genre is selected.
   The picker's field also runs a debounced live YouTube Music artist search for
   names outside the genre list, so the local list is never the only source.
+- Every parsed song row keeps YouTube's `MPTC…` credits id from its "View song
+  credits" menu entry. `SongCredits` opens that popup dialog
+  (`dismissableDialogRenderer`), not a browse page. Rows restored from Room have
+  no id, so the client resolves it with one song search before retrying.
+- `ArtistSetup` owns the genre artist suggestions, continuation pages, and the
+  Settings picker search; `MainViewModel` only exposes its flows.
 - Explore uses YouTube's `FEmusic_moods_and_genres` grid and the regional
   `FEmusic_charts` playlist instead of a trending search.
 - Explore search keeps seven result kinds: songs, videos, albums, artists,
@@ -198,6 +209,7 @@ adding an abstraction speculatively.
 | Playback, queue, radio, transitions | `PlaybackCoordinator`, then pure rules in `QueueNavigator`/`QueueOps` |
 | Home feed, Explore chart, personalization | `MainViewModel`, `PersonalHomeCoordinator`, `HomeFeedCache`, `RecommendationEngine` |
 | Explore search, playlist browsing | `ExploreSearch`, `ExploreSearchTab`, `InnerTubeClient` search/browse pages |
+| Song row actions, credits | `LocalSongActions` in `ui/components/SongActions.kt`, `SongCredits`, `SongCreditsSheet` |
 | API, parsing, lyrics | `InnerTubeParser` or `LrcParser` first; transport in `InnerTubeClient` |
 | Persistence | Entity + DAO + `AppDatabase` migration; mapper in `SongEntities.kt` |
 | Settings | `AppPreferences`, ID/EN strings, and a control in `SettingsSheet` |

@@ -21,17 +21,22 @@ import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.filled.PlaylistAdd
 import androidx.compose.material.icons.automirrored.filled.QueueMusic
+import androidx.compose.material.icons.filled.Album
 import androidx.compose.material.icons.filled.Check
 import androidx.compose.material.icons.filled.Close
 import androidx.compose.material.icons.filled.DeleteOutline
 import androidx.compose.material.icons.filled.Download
 import androidx.compose.material.icons.filled.Favorite
 import androidx.compose.material.icons.filled.FavoriteBorder
+import androidx.compose.material.icons.filled.Info
 import androidx.compose.material.icons.filled.MoreVert
 import androidx.compose.material.icons.filled.MusicNote
+import androidx.compose.material.icons.filled.Person
 import androidx.compose.material.icons.filled.PersonOff
 import androidx.compose.material.icons.filled.PlayArrow
+import androidx.compose.material.icons.filled.Radio
 import androidx.compose.material.icons.filled.Search
+import androidx.compose.material.icons.filled.Share
 import androidx.compose.material.icons.filled.SkipNext
 import androidx.compose.material.icons.filled.ThumbDown
 import androidx.compose.material3.CircularProgressIndicator
@@ -186,6 +191,7 @@ fun SongRow(
     modifier: Modifier = Modifier
 ) {
     var showMenu by remember { mutableStateOf(false) }
+    val actions = LocalSongActions.current
     val motion = LocalMotion.current
     val rowColor by animateColorAsState(
         targetValue = if (isCurrent) MaterialTheme.colorScheme.surfaceVariant
@@ -307,6 +313,48 @@ fun SongRow(
                         onOfflineClick()
                     }
                 )
+                if (actions != null) {
+                    DropdownMenuItem(
+                        text = { Text(stringResource(R.string.song_start_radio)) },
+                        leadingIcon = { Icon(Icons.Default.Radio, contentDescription = null) },
+                        onClick = {
+                            showMenu = false
+                            actions.startRadio(song)
+                        }
+                    )
+                    DropdownMenuItem(
+                        text = { Text(stringResource(R.string.content_share)) },
+                        leadingIcon = { Icon(Icons.Default.Share, contentDescription = null) },
+                        onClick = {
+                            showMenu = false
+                            actions.share(song)
+                        }
+                    )
+                    DropdownMenuItem(
+                        text = { Text(stringResource(R.string.song_go_to_artist)) },
+                        leadingIcon = { Icon(Icons.Default.Person, contentDescription = null) },
+                        onClick = {
+                            showMenu = false
+                            actions.goToArtist(song)
+                        }
+                    )
+                    DropdownMenuItem(
+                        text = { Text(stringResource(R.string.song_go_to_album)) },
+                        leadingIcon = { Icon(Icons.Default.Album, contentDescription = null) },
+                        onClick = {
+                            showMenu = false
+                            actions.goToAlbum(song)
+                        }
+                    )
+                    DropdownMenuItem(
+                        text = { Text(stringResource(R.string.song_credits)) },
+                        leadingIcon = { Icon(Icons.Default.Info, contentDescription = null) },
+                        onClick = {
+                            showMenu = false
+                            actions.credits(song)
+                        }
+                    )
+                }
                 if (onDislikeClick != null) {
                     DropdownMenuItem(
                         text = { Text(stringResource(R.string.personal_dislike_song)) },
