@@ -2,6 +2,7 @@ package me.yoganata.zyn.ui.tabs
 
 import androidx.compose.animation.core.Animatable
 import androidx.compose.foundation.background
+import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
@@ -30,8 +31,12 @@ import androidx.compose.material.icons.filled.DownloadDone
 import androidx.compose.material.icons.filled.Favorite
 import androidx.compose.material.icons.filled.History
 import androidx.compose.material.icons.automirrored.filled.KeyboardArrowRight
+import androidx.compose.material.icons.filled.MoreVert
 import androidx.compose.material.icons.filled.PlayArrow
+import androidx.compose.material.icons.filled.Shuffle
 import androidx.compose.material3.Button
+import androidx.compose.material3.DropdownMenu
+import androidx.compose.material3.DropdownMenuItem
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
 import androidx.compose.material3.MaterialTheme
@@ -42,6 +47,7 @@ import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableIntStateOf
+import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
 import androidx.compose.runtime.saveable.rememberSaveableStateHolder
@@ -50,6 +56,7 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.graphics.Brush
+import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.res.pluralStringResource
 import androidx.compose.ui.res.stringResource
@@ -134,6 +141,9 @@ internal fun CollectionTab(
                         onPlayAll = { songs ->
                             viewModel.playAll(songs, active.playlist.name)
                         },
+                        onPlayAllShuffled = { songs ->
+                            viewModel.playAllShuffled(songs, active.playlist.name)
+                        },
                         onDownloadAll = viewModel::downloadAllSongs,
                         onPlaySong = { song, songs ->
                             viewModel.playSongFromList(song, songs, active.playlist.name)
@@ -158,6 +168,7 @@ internal fun CollectionTab(
                 showDownload = true,
                 onBack = onBack,
                 onPlayAll = { songs -> viewModel.playAll(songs, favoritesLabel) },
+                onPlayAllShuffled = { songs -> viewModel.playAllShuffled(songs, favoritesLabel) },
                 onDownloadAll = viewModel::downloadAllSongs,
                 onPlaySong = { song, songs ->
                     viewModel.playSongFromList(song, songs, favoritesLabel)
@@ -176,6 +187,7 @@ internal fun CollectionTab(
                 showDownload = false,
                 onBack = onBack,
                 onPlayAll = { songs -> viewModel.playAll(songs, offlineLabel) },
+                onPlayAllShuffled = { songs -> viewModel.playAllShuffled(songs, offlineLabel) },
                 onDownloadAll = null,
                 onPlaySong = { song, songs ->
                     viewModel.playSongFromList(song, songs, offlineLabel)
@@ -194,6 +206,7 @@ internal fun CollectionTab(
                 showDownload = false,
                 onBack = onBack,
                 onPlayAll = { songs -> viewModel.playAll(songs, historyLabel) },
+                onPlayAllShuffled = { songs -> viewModel.playAllShuffled(songs, historyLabel) },
                 onDownloadAll = null,
                 onPlaySong = { song, songs ->
                     viewModel.playSongFromList(song, songs, historyLabel)
@@ -455,6 +468,7 @@ private fun PlaylistDetailContent(
     state: SongListState,
     onBack: () -> Unit,
     onPlayAll: (List<Song>) -> Unit,
+    onPlayAllShuffled: (List<Song>) -> Unit,
     onDownloadAll: (List<Song>) -> Unit,
     onPlaySong: (Song, List<Song>) -> Unit,
     onToggleFavorite: (Song) -> Unit,
@@ -476,6 +490,7 @@ private fun PlaylistDetailContent(
         DetailActionRow(
             playEnabled = songs.isNotEmpty(),
             onPlayAll = { onPlayAll(songs) },
+            onShuffleAll = { onPlayAllShuffled(songs) },
             onDownloadAll = if (songs.isNotEmpty()) {
                 { onDownloadAll(songs) }
             } else {
@@ -506,6 +521,7 @@ private fun SongCollectionDetail(
     showDownload: Boolean,
     onBack: () -> Unit,
     onPlayAll: (List<Song>) -> Unit,
+    onPlayAllShuffled: (List<Song>) -> Unit,
     onDownloadAll: ((List<Song>) -> Unit)?,
     onPlaySong: (Song, List<Song>) -> Unit,
     onToggleFavorite: (Song) -> Unit,
@@ -525,6 +541,7 @@ private fun SongCollectionDetail(
         DetailActionRow(
             playEnabled = visibleSongs.isNotEmpty(),
             onPlayAll = { onPlayAll(visibleSongs) },
+            onShuffleAll = { onPlayAllShuffled(visibleSongs) },
             onDownloadAll = if (showDownload && visibleSongs.isNotEmpty()) {
                 { onDownloadAll?.invoke(visibleSongs) }
             } else {
@@ -557,11 +574,13 @@ private fun PlaylistRow(
     onDelete: (() -> Unit)?,
     modifier: Modifier = Modifier
 ) {
+    val shape = RoundedCornerShape(16.dp)
     Row(
         modifier = modifier
             .fillMaxWidth()
-            .clip(RoundedCornerShape(16.dp))
+            .clip(shape)
             .background(MaterialTheme.colorScheme.surface)
+            .border(1.dp, Color.White.copy(alpha = 0.12f), shape)
             .clickable(onClick = onClick)
             .padding(start = 12.dp, top = 10.dp, bottom = 10.dp, end = 4.dp),
         verticalAlignment = Alignment.CenterVertically
@@ -594,24 +613,47 @@ private fun PlaylistRow(
                 color = MaterialTheme.colorScheme.onSurfaceVariant
             )
         }
+        Icon(
+            imageVector = Icons.AutoMirrored.Filled.KeyboardArrowRight,
+            contentDescription = null,
+            tint = MaterialTheme.colorScheme.onSurfaceVariant,
+            modifier = Modifier
+                .padding(start = 8.dp, end = 2.dp)
+                .size(18.dp)
+        )
         if (onDelete != null) {
-            IconButton(onClick = onDelete, modifier = Modifier.size(40.dp)) {
-                Icon(
-                    imageVector = Icons.Default.DeleteOutline,
-                    contentDescription = stringResource(R.string.content_delete),
-                    tint = MaterialTheme.colorScheme.onSurfaceVariant,
-                    modifier = Modifier.size(20.dp)
-                )
+            var showMenu by remember { mutableStateOf(false) }
+            Box {
+                IconButton(onClick = { showMenu = true }, modifier = Modifier.size(40.dp)) {
+                    Icon(
+                        imageVector = Icons.Default.MoreVert,
+                        contentDescription = stringResource(R.string.player_more),
+                        tint = MaterialTheme.colorScheme.onSurfaceVariant,
+                        modifier = Modifier.size(20.dp)
+                    )
+                }
+                DropdownMenu(
+                    expanded = showMenu,
+                    onDismissRequest = { showMenu = false }
+                ) {
+                    DropdownMenuItem(
+                        text = { Text(stringResource(R.string.playlist_delete)) },
+                        leadingIcon = {
+                            Icon(
+                                Icons.Default.DeleteOutline,
+                                contentDescription = null,
+                                modifier = Modifier.size(20.dp)
+                            )
+                        },
+                        onClick = {
+                            showMenu = false
+                            onDelete()
+                        }
+                    )
+                }
             }
         } else {
-            Icon(
-                imageVector = Icons.AutoMirrored.Filled.KeyboardArrowRight,
-                contentDescription = null,
-                tint = MaterialTheme.colorScheme.onSurfaceVariant,
-                modifier = Modifier
-                    .padding(horizontal = 12.dp)
-                    .size(20.dp)
-            )
+            Spacer(Modifier.width(8.dp))
         }
     }
 }
@@ -674,6 +716,7 @@ private fun DetailHeader(
 private fun DetailActionRow(
     playEnabled: Boolean,
     onPlayAll: () -> Unit,
+    onShuffleAll: () -> Unit,
     onDownloadAll: (() -> Unit)?
 ) {
     FlowRow(
@@ -695,6 +738,19 @@ private fun DetailActionRow(
             )
             Spacer(Modifier.width(6.dp))
             Text(stringResource(R.string.collection_play_all))
+        }
+        OutlinedButton(
+            onClick = onShuffleAll,
+            enabled = playEnabled,
+            shape = RoundedCornerShape(50)
+        ) {
+            Icon(
+                imageVector = Icons.Default.Shuffle,
+                contentDescription = null,
+                modifier = Modifier.size(18.dp)
+            )
+            Spacer(Modifier.width(6.dp))
+            Text(stringResource(R.string.collection_shuffle))
         }
         if (onDownloadAll != null) {
             OutlinedButton(

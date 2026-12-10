@@ -83,6 +83,7 @@ data class PlayerUiState(
     val coverQuality: CoverQuality = CoverQuality.MEDIUM,
     val sourceLabel: String? = null,
     val sleepMinutesLeft: Int? = null,
+    val sleepAtEndOfSong: Boolean = false,
     val personalizationEnabled: Boolean = true,
     val discoveryLevel: DiscoveryLevel = DiscoveryLevel.BALANCED,
     val favoriteArtists: List<String> = emptyList(),
@@ -1424,6 +1425,9 @@ class MainViewModel(application: Application) : AndroidViewModel(application) {
     fun playAll(list: List<Song>, sourceLabel: String? = null) =
         playback.playAll(list, sourceLabel)
 
+    fun playAllShuffled(list: List<Song>, sourceLabel: String? = null) =
+        playback.playAllShuffled(list, sourceLabel)
+
     fun playNextInQueue(song: Song) = playback.playNextInQueue(song)
 
     fun addToQueue(song: Song) = playback.addToQueue(song)
@@ -1455,6 +1459,8 @@ class MainViewModel(application: Application) : AndroidViewModel(application) {
     fun setAudioQuality(quality: AudioQuality) = playback.setAudioQuality(quality)
 
     fun setSleepTimer(minutes: Int?) = playback.setSleepTimer(minutes)
+
+    fun setSleepAtEndOfSong(enabled: Boolean) = playback.setSleepAtEndOfSong(enabled)
 
     fun currentPositionMs(): Long = playback.currentPositionMs()
 

@@ -105,6 +105,7 @@ import me.yoganata.zyn.data.model.Song
 import me.yoganata.zyn.ui.components.SongSubtitleText
 import me.yoganata.zyn.ui.components.SongThumbnail
 import me.yoganata.zyn.ui.sheets.AddToPlaylistSheet
+import me.yoganata.zyn.ui.sheets.SleepTimerSheet
 import me.yoganata.zyn.ui.sheets.ArtistPickerSheet
 import me.yoganata.zyn.ui.sheets.CreatePlaylistDialog
 import me.yoganata.zyn.ui.sheets.GenrePickerSheet
@@ -193,6 +194,7 @@ fun MainScreen(viewModel: MainViewModel) {
     var submittedQuery by rememberSaveable { mutableStateOf("") }
     var showPlayer by remember { mutableStateOf(false) }
     var showSettings by remember { mutableStateOf(false) }
+    var showSleepTimer by remember { mutableStateOf(false) }
     var songForPlaylistDialog by remember { mutableStateOf<Song?>(null) }
     var showNewPlaylistDialog by remember { mutableStateOf(false) }
 
@@ -433,6 +435,13 @@ fun MainScreen(viewModel: MainViewModel) {
             }
 
             val currentSong = playerState.currentSong
+            val isCurrentSongInPlaylist = remember(currentSong?.videoId, playlists) {
+                currentSong?.let { song ->
+                    playlists.any { playlist ->
+                        playlist.songs.any { it.videoId == song.videoId }
+                    }
+                } ?: false
+            }
             AnimatedVisibility(
                 visible = showPlayer && currentSong != null,
                 enter = fadeIn(motion.spec(motion.medium)) +
@@ -461,6 +470,7 @@ fun MainScreen(viewModel: MainViewModel) {
                             positionProvider = viewModel::currentPositionMs,
                             isFavorite = currentSong.videoId in favoriteIds,
                             isOffline = currentSong.videoId in offlineIds,
+                            isInPlaylist = isCurrentSongInPlaylist,
                             downloadProgress = downloadProgress[currentSong.videoId],
                             lyricsState = lyricsState,
                             relatedSongs = relatedSongs,
@@ -474,7 +484,7 @@ fun MainScreen(viewModel: MainViewModel) {
                             onToggleOffline = { viewModel.toggleOfflineDownload(currentSong) },
                             onToggleShuffle = viewModel::toggleShuffle,
                             onCycleRepeat = viewModel::cycleRepeatMode,
-                            onSetSleepTimer = viewModel::setSleepTimer,
+                            onOpenSleepTimer = { showSleepTimer = true },
                             onLoadLyrics = viewModel::loadLyricsForCurrent,
                             onLoadRelated = viewModel::loadRelated,
                             onJumpQueue = viewModel::jumpToQueueIndex,
@@ -629,6 +639,20 @@ fun MainScreen(viewModel: MainViewModel) {
                         viewModel.createPlaylist(name, targetSong)
                         songForPlaylistDialog = null
                     }
+                )
+            }
+
+            if (showSleepTimer) {
+                SleepTimerSheet(
+                    minutesLeft = playerState.sleepMinutesLeft,
+                    atEndOfSong = playerState.sleepAtEndOfSong,
+                    onSetMinutes = { viewModel.setSleepTimer(it) },
+                    onSetEndOfSong = { viewModel.setSleepAtEndOfSong(true) },
+                    onClear = {
+                        viewModel.setSleepTimer(null)
+                        viewModel.setSleepAtEndOfSong(false)
+                    },
+                    onDismiss = { showSleepTimer = false }
                 )
             }
 

@@ -28,6 +28,8 @@
         <item quantity="other">%1$d lagu</item>
     </plurals>
     <string name="playlist_download_all">Unduh</string>
+    <string name="playlist_already_contains">Sudah ada</string>
+    <string name="playlist_delete">Hapus playlist</string>
     <string name="dialog_new_playlist_title">Playlist Lokal Baru</string>
     <string name="dialog_playlist_name_hint">Nama playlist…</string>
     <string name="dialog_create">Buat</string>
@@ -100,6 +102,7 @@
     <string name="content_close">Tutup</string>
     <string name="content_download_offline">Unduh offline</string>
     <string name="content_add_playlist">Tambah ke playlist</string>
+    <string name="content_saved_playlist">Sudah ada di playlist</string>
     <string name="content_favorite">Favorit</string>
     <string name="content_shuffle">Shuffle</string>
     <string name="content_previous">Sebelumnya</string>
@@ -145,6 +148,7 @@
         <item quantity="other">%1$d playlist</item>
     </plurals>
     <string name="collection_play_all">Putar semua</string>
+    <string name="collection_shuffle">Acak</string>
     <string name="collection_no_playlists">Belum ada playlist lokal</string>
 
     <!-- Full player -->
@@ -169,6 +173,13 @@
     <string name="player_download">Unduh offline</string>
     <string name="player_sleep_timer">Sleep timer</string>
     <string name="player_timer_off">Mati</string>
+    <string name="sleep_timer_presets">Pilih durasi</string>
+    <string name="sleep_timer_minutes">%1$d menit</string>
+    <string name="sleep_timer_minutes_left">Aktif · %1$d menit lagi</string>
+    <string name="sleep_timer_end_of_song">Akhir lagu ini</string>
+    <string name="sleep_timer_end_of_song_desc">Berhenti setelah lagu ini selesai.</string>
+    <string name="sleep_timer_clear">Matikan</string>
+    <string name="sleep_timer_close">Tutup</string>
     <string name="player_move_up">Naikkan</string>
 
     <!-- New settings -->

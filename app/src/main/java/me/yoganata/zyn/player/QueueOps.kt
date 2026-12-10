@@ -238,6 +238,43 @@ object QueueOps {
         )
     }
 
+    /**
+     * Builds a fresh source queue from a list the user tapped, keeping
+     * [song] as the current item. With shuffle on, the tapped song stays first
+     * and every other song is shuffled behind it, matching YouTube Music's
+     * "start this playlist from here" behavior.
+     */
+    fun fromList(
+        songs: List<Song>,
+        song: Song,
+        shuffle: Boolean = false,
+        random: Random = Random.Default
+    ): QueueMutation {
+        if (songs.isEmpty()) {
+            return QueueMutation(listOf(song), listOf(QueueOrigin.USER), 0)
+        }
+        val index = songs.indexOfFirst { it.videoId == song.videoId }
+        if (index < 0) {
+            return QueueMutation(listOf(song), listOf(QueueOrigin.USER), 0)
+        }
+        val queue = if (shuffle) {
+            listOf(song) + songs
+                .filter { it.videoId != song.videoId }
+                .shuffled(random)
+        } else {
+            songs
+        }
+        return QueueMutation(
+            queue = queue,
+            origins = List(queue.size) { QueueOrigin.USER },
+            currentIndex = if (shuffle) 0 else index
+        )
+    }
+
+    /** A full shuffle for the header "Shuffle" action; the first song is random. */
+    fun shuffledOrder(songs: List<Song>, random: Random = Random.Default): List<Song> =
+        if (songs.size < 2) songs else songs.shuffled(random)
+
     /** Video ids of the songs in the Continue Playing block. */
     fun continueIds(
         queue: List<Song>,

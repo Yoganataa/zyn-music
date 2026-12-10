@@ -230,6 +230,49 @@ class QueueOpsTest {
     }
 
     @Test
+    fun fromList_startsAtTappedSongInSourceOrder() {
+        val mutation = QueueOps.fromList(
+            songs = listOf(a, b, c, d),
+            song = c
+        )
+
+        assertEquals(listOf(a, b, c, d), mutation.queue)
+        assertEquals(List(4) { QueueOrigin.USER }, mutation.origins)
+        assertEquals(2, mutation.currentIndex)
+    }
+
+    @Test
+    fun fromList_keepsTappedSongFirstWhenShuffled() {
+        val mutation = QueueOps.fromList(
+            songs = listOf(a, b, c, d),
+            song = c,
+            shuffle = true,
+            random = Random(7)
+        )
+
+        assertEquals(c, mutation.queue.first())
+        assertEquals(0, mutation.currentIndex)
+        assertEquals(listOf("a", "b", "c", "d"), mutation.queue.map { it.videoId }.sorted())
+        assertEquals(List(4) { QueueOrigin.USER }, mutation.origins)
+    }
+
+    @Test
+    fun fromList_fallsBackToTheTappedSongWhenMissing() {
+        val mutation = QueueOps.fromList(songs = listOf(a, b), song = d)
+
+        assertEquals(listOf(d), mutation.queue)
+        assertEquals(0, mutation.currentIndex)
+    }
+
+    @Test
+    fun shuffledOrder_containsEverySongOnce() {
+        val shuffled = QueueOps.shuffledOrder(listOf(a, b, c, d), Random(11))
+
+        assertEquals(listOf("a", "b", "c", "d"), shuffled.map { it.videoId }.sorted())
+        assertEquals(4, shuffled.size)
+    }
+
+    @Test
     fun remove_returnsNullWhenOnlyCurrentIsSelected() {
         assertNull(
             QueueOps.remove(

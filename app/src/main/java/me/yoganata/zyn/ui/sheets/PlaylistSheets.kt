@@ -8,10 +8,14 @@ import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.items
+import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.filled.Check
 import androidx.compose.material3.Button
+import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.OutlinedTextField
 import androidx.compose.material3.Text
@@ -54,10 +58,11 @@ internal fun AddToPlaylistSheet(
         if (playlists.isNotEmpty()) {
             LazyColumn(modifier = Modifier.heightIn(max = 260.dp)) {
                 items(items = playlists, key = { it.playlist.playlistId }) { playlist ->
+                    val alreadyContains = playlist.songs.any { it.videoId == song.videoId }
                     Row(
                         modifier = Modifier
                             .fillMaxWidth()
-                            .clickable {
+                            .clickable(enabled = !alreadyContains) {
                                 onPickPlaylist(playlist.playlist.playlistId)
                             }
                             .padding(vertical = 12.dp),
@@ -71,15 +76,30 @@ internal fun AddToPlaylistSheet(
                             modifier = Modifier.weight(1f)
                         )
                         Spacer(Modifier.width(12.dp))
-                        Text(
-                            text = pluralStringResource(
-                                R.plurals.playlist_song_count,
-                                playlist.songs.size,
-                                playlist.songs.size
-                            ),
-                            style = MaterialTheme.typography.bodySmall,
-                            color = MaterialTheme.colorScheme.onSurfaceVariant
-                        )
+                        if (alreadyContains) {
+                            Icon(
+                                Icons.Default.Check,
+                                contentDescription = null,
+                                tint = MaterialTheme.colorScheme.primary,
+                                modifier = Modifier.size(18.dp)
+                            )
+                            Spacer(Modifier.width(4.dp))
+                            Text(
+                                text = stringResource(R.string.playlist_already_contains),
+                                style = MaterialTheme.typography.bodySmall,
+                                color = MaterialTheme.colorScheme.primary
+                            )
+                        } else {
+                            Text(
+                                text = pluralStringResource(
+                                    R.plurals.playlist_song_count,
+                                    playlist.songs.size,
+                                    playlist.songs.size
+                                ),
+                                style = MaterialTheme.typography.bodySmall,
+                                color = MaterialTheme.colorScheme.onSurfaceVariant
+                            )
+                        }
                     }
                 }
             }

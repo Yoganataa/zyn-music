@@ -198,6 +198,14 @@ class PlaybackCoordinator(
         }
 
         override fun onMediaItemTransition(mediaItem: MediaItem?, reason: Int) {
+            // "End of this song" pauses as soon as the player moves on by itself.
+            if (reason == Player.MEDIA_ITEM_TRANSITION_REASON_AUTO &&
+                _state.value.sleepAtEndOfSong
+            ) {
+                _state.update { it.copy(sleepAtEndOfSong = false) }
+                controller?.pause()
+                onStatus(UiMessage(R.string.sleep_timer_done))
+            }
             // A manual start owns the state and history writes until it completes.
             if (playJob?.isActive == true) return
             val mc = controller ?: return
@@ -231,6 +239,10 @@ class PlaybackCoordinator(
                 )
             }
             if (playbackState == Player.STATE_ENDED) {
+                if (_state.value.sleepAtEndOfSong) {
+                    _state.update { it.copy(sleepAtEndOfSong = false) }
+                    onStatus(UiMessage(R.string.sleep_timer_done))
+                }
                 if (crossfadePendingId == null) {
                     handleTrackEnded()
                 } else {
@@ -310,63 +322,28 @@ class PlaybackCoordinator(
         sourceLabel: String? = null
     ) {
         val state = _state.value
-        val currentQueue = state.queue
-        val currentOrigins = QueueOps.normalizeOrigins(currentQueue.size, state.queueOrigins)
-        var targetQueue: List<Song>
-        var targetOrigins: List<QueueOrigin>
-        val targetIndex: Int
-        if (!state.shuffleEnabled) {
-            shuffleBaseOrder = emptyList()
+        if (song.videoId == state.currentSong?.videoId) {
+            togglePlayPause()
+            return
         }
-        if (currentQueue.isEmpty()) {
-            resetRadioChain()
-            val index = list.indexOfFirst { it.videoId == song.videoId }
-            targetQueue = if (index >= 0) list else listOf(song)
-            targetOrigins = List(targetQueue.size) { QueueOrigin.USER }
-            targetIndex = index.coerceAtLeast(0)
-            if (state.shuffleEnabled) {
-                shuffleBaseOrder = QueueOps.continueIds(targetQueue, targetOrigins, targetIndex)
-                val shuffled = QueueOps.shuffleContinue(
-                    targetQueue,
-                    targetOrigins,
-                    targetIndex
-                )
-                if (shuffled != null) {
-                    targetQueue = shuffled.queue
-                    targetOrigins = shuffled.origins
-                }
-            }
-        } else {
-            val existingIndex = currentQueue.indexOfFirst { it.videoId == song.videoId }
-            if (existingIndex >= 0) {
-                targetQueue = currentQueue
-                targetOrigins = currentOrigins
-                targetIndex = existingIndex
-            } else {
-                targetQueue = currentQueue + song
-                targetOrigins = currentOrigins + QueueOrigin.USER
-                targetIndex = targetQueue.lastIndex
-            }
-        }
-        if (currentQueue.isNotEmpty() && song.videoId != state.currentSong?.videoId) {
-            resetRadioChain()
-            val trimmed = QueueOps.trimRadioAfter(targetQueue, targetOrigins, targetIndex)
-            targetQueue = trimmed.queue
-            targetOrigins = trimmed.origins
-        }
-        if (state.currentSong?.videoId != song.videoId || playHistory.currentId() == null) {
-            playHistory.reset(song.videoId)
-        }
+        resetRadioChain()
+        val mutation = QueueOps.fromList(
+            songs = list,
+            song = song,
+            shuffle = state.shuffleEnabled
+        )
+        shuffleBaseOrder = if (state.shuffleEnabled) list.map { it.videoId } else emptyList()
+        playHistory.reset(song.videoId)
         _state.update {
             it.copy(
-                queue = targetQueue,
-                queueOrigins = targetOrigins,
-                currentIndex = targetIndex,
+                queue = mutation.queue,
+                queueOrigins = mutation.origins,
+                currentIndex = mutation.currentIndex,
                 currentSong = song,
                 isBuffering = true,
                 durationMs = song.durationSec * 1000L,
                 sourceLabel = sourceLabel,
-                queueHistory = playHistory.beforeCurrent()
+                queueHistory = emptyList()
             )
         }
         onLyricsReset()
@@ -374,36 +351,37 @@ class PlaybackCoordinator(
     }
 
     /** Plays the entire [list] as a new queue (the Play button on a playlist). */
-    fun playAll(list: List<Song>, sourceLabel: String? = null) {
-        val first = list.firstOrNull() ?: return
+    fun playAll(
+        list: List<Song>,
+        sourceLabel: String? = null,
+        shuffle: Boolean = false
+    ) {
+        if (list.isEmpty()) return
         resetRadioChain()
+        val queue = if (shuffle) QueueOps.shuffledOrder(list) else list
+        val first = queue.first()
+        shuffleBaseOrder = if (shuffle) list.map { it.videoId } else emptyList()
         playHistory.reset(first.videoId)
-        var queue = list
-        var origins = List(list.size) { QueueOrigin.USER }
-        if (_state.value.shuffleEnabled) {
-            shuffleBaseOrder = QueueOps.continueIds(queue, origins, 0)
-            val shuffled = QueueOps.shuffleContinue(queue, origins, 0)
-            if (shuffled != null) {
-                queue = shuffled.queue
-                origins = shuffled.origins
-            }
-        } else {
-            shuffleBaseOrder = emptyList()
-        }
         _state.update {
             it.copy(
                 queue = queue,
-                queueOrigins = origins,
+                queueOrigins = List(queue.size) { QueueOrigin.USER },
                 currentIndex = 0,
                 currentSong = first,
                 isBuffering = true,
                 durationMs = first.durationSec * 1000L,
                 sourceLabel = sourceLabel,
-                queueHistory = emptyList()
+                queueHistory = emptyList(),
+                shuffleEnabled = shuffle
             )
         }
         onLyricsReset()
         startPlayback(first)
+    }
+
+    /** Starts [list] in a random order for the header "Shuffle" action. */
+    fun playAllShuffled(list: List<Song>, sourceLabel: String? = null) {
+        playAll(list, sourceLabel, shuffle = true)
     }
 
     /** Inserts [song] right after the current song. */
@@ -1352,7 +1330,7 @@ class PlaybackCoordinator(
     /** Sets the sleep timer in minutes, or `null` to turn it off. */
     fun setSleepTimer(minutes: Int?) {
         sleepJob?.cancel()
-        _state.update { it.copy(sleepMinutesLeft = minutes) }
+        _state.update { it.copy(sleepMinutesLeft = minutes, sleepAtEndOfSong = false) }
         if (minutes == null || minutes <= 0) return
         sleepJob = scope.launch {
             var remaining = minutes
@@ -1363,6 +1341,17 @@ class PlaybackCoordinator(
             }
             controller?.pause()
             onStatus(UiMessage(R.string.sleep_timer_done))
+        }
+    }
+
+    /** Pauses once the current song finishes instead of counting minutes. */
+    fun setSleepAtEndOfSong(enabled: Boolean) {
+        sleepJob?.cancel()
+        _state.update {
+            it.copy(
+                sleepMinutesLeft = null,
+                sleepAtEndOfSong = enabled
+            )
         }
     }
 

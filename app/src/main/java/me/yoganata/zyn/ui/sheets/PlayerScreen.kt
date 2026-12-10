@@ -27,6 +27,7 @@ import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.filled.AddCircleOutline
 import androidx.compose.material.icons.filled.Bedtime
+import androidx.compose.material.icons.filled.CheckCircle
 import androidx.compose.material.icons.filled.Download
 import androidx.compose.material.icons.filled.Favorite
 import androidx.compose.material.icons.filled.FavoriteBorder
@@ -76,7 +77,6 @@ import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.IntSize
 import androidx.compose.ui.unit.dp
 import me.yoganata.zyn.R
-import me.yoganata.zyn.data.local.CoverQuality
 import me.yoganata.zyn.data.model.Song
 import me.yoganata.zyn.player.QueueRemoval
 import me.yoganata.zyn.player.RepeatOption
@@ -86,6 +86,7 @@ import me.yoganata.zyn.ui.components.SongThumbnail
 import me.yoganata.zyn.ui.components.rememberAnimatedArtworkGradient
 import me.yoganata.zyn.ui.components.rememberReadyCover
 import me.yoganata.zyn.ui.theme.LocalMotion
+import me.yoganata.zyn.util.Formatters
 
 /**
  * Full player based on the "Now Playing" design: cover gradient, large artwork,
@@ -101,6 +102,7 @@ fun PlayerScreen(
     positionProvider: () -> Long,
     isFavorite: Boolean,
     isOffline: Boolean,
+    isInPlaylist: Boolean,
     downloadProgress: Float?,
     lyricsState: LyricsState,
     relatedSongs: List<Song>,
@@ -114,7 +116,7 @@ fun PlayerScreen(
     onToggleOffline: () -> Unit,
     onToggleShuffle: () -> Unit,
     onCycleRepeat: () -> Unit,
-    onSetSleepTimer: (Int?) -> Unit,
+    onOpenSleepTimer: () -> Unit,
     onLoadLyrics: () -> Unit,
     onLoadRelated: () -> Unit,
     onJumpQueue: (Int) -> Unit,
@@ -131,7 +133,12 @@ fun PlayerScreen(
     var activePanel by remember { mutableIntStateOf(0) } // 0=artwork, 1=queue, 2=lyrics, 3=related
     val motion = LocalMotion.current
     val gradient = rememberAnimatedArtworkGradient(song.thumbnailUrl, motion)
-    val readyCover = rememberReadyCover(song.thumbnailUrl, coverQualityPx(state.coverQuality))
+    // The player cover is the one hero image, so it always asks YouTube for the
+    // largest square it publishes instead of upscaling the 120 px list thumbnail.
+    val coverUrl = remember(song.thumbnailUrl) {
+        Formatters.thumbnailUrlFor(song.thumbnailUrl, PLAYER_COVER_PX)
+    }
+    val readyCover = rememberReadyCover(coverUrl, PLAYER_COVER_PX)
     val snackbarHostState = remember { SnackbarHostState() }
     val undoMessage = stringResource(R.string.player_queue_removed)
     val undoLabel = stringResource(R.string.player_undo)
@@ -177,7 +184,8 @@ fun PlayerScreen(
             ) {
                 PlayerHeader(
                     state = state,
-                    onSetSleepTimer = onSetSleepTimer,
+                    isInPlaylist = isInPlaylist,
+                    onOpenSleepTimer = onOpenSleepTimer,
                     onToggleOffline = onToggleOffline,
                     onAddToPlaylist = onAddToPlaylist,
                     onDislikeSong = onDislikeSong,
@@ -240,7 +248,7 @@ fun PlayerScreen(
                                     SongThumbnail(
                                         url = coverUrl,
                                         size = artworkSize,
-                                        decodeSizePx = coverQualityPx(state.coverQuality),
+                                        decodeSizePx = PLAYER_COVER_PX,
                                         cornerRadius = 28.dp
                                     )
                                 }
@@ -301,9 +309,14 @@ fun PlayerScreen(
                             )
                             IconButton(onClick = onAddToPlaylist) {
                                 Icon(
-                                    Icons.Default.AddCircleOutline,
-                                    contentDescription = stringResource(R.string.content_add_playlist),
-                                    tint = MaterialTheme.colorScheme.onBackground
+                                    imageVector = if (isInPlaylist) Icons.Default.CheckCircle
+                                    else Icons.Default.AddCircleOutline,
+                                    contentDescription = stringResource(
+                                        if (isInPlaylist) R.string.content_saved_playlist
+                                        else R.string.content_add_playlist
+                                    ),
+                                    tint = if (isInPlaylist) MaterialTheme.colorScheme.primary
+                                    else MaterialTheme.colorScheme.onBackground
                                 )
                             }
                             IconButton(onClick = onToggleFavorite) {
@@ -357,7 +370,8 @@ fun PlayerScreen(
 @Composable
 private fun PlayerHeader(
     state: PlayerUiState,
-    onSetSleepTimer: (Int?) -> Unit,
+    isInPlaylist: Boolean,
+    onOpenSleepTimer: () -> Unit,
     onToggleOffline: () -> Unit,
     onAddToPlaylist: () -> Unit,
     onDislikeSong: () -> Unit,
@@ -367,9 +381,12 @@ private fun PlayerHeader(
     var showMenu by remember { mutableStateOf(false) }
     val source = state.sourceLabel?.takeIf { it.isNotBlank() }
         ?: stringResource(R.string.player_playing_from_unknown)
-    val timerText = state.sleepMinutesLeft?.let {
-        stringResource(R.string.player_timer_minutes, it)
-    } ?: stringResource(R.string.player_timer_off)
+    val timerText = when {
+        state.sleepAtEndOfSong -> stringResource(R.string.sleep_timer_end_of_song)
+        state.sleepMinutesLeft != null ->
+            stringResource(R.string.player_timer_minutes, state.sleepMinutesLeft)
+        else -> stringResource(R.string.player_timer_off)
+    }
 
     Row(
         modifier = Modifier
@@ -419,13 +436,7 @@ private fun PlayerHeader(
                     leadingIcon = { Icon(Icons.Default.Bedtime, contentDescription = null) },
                     onClick = {
                         showMenu = false
-                        val next = when (state.sleepMinutesLeft) {
-                            null -> 15
-                            in 1..15 -> 30
-                            in 16..30 -> 60
-                            else -> null
-                        }
-                        onSetSleepTimer(next)
+                        onOpenSleepTimer()
                     }
                 )
                 DropdownMenuItem(
@@ -444,7 +455,13 @@ private fun PlayerHeader(
                 )
                 DropdownMenuItem(
                     text = { Text(stringResource(R.string.content_add_playlist)) },
-                    leadingIcon = { Icon(Icons.Default.AddCircleOutline, contentDescription = null) },
+                    leadingIcon = {
+                        Icon(
+                            if (isInPlaylist) Icons.Default.CheckCircle
+                            else Icons.Default.AddCircleOutline,
+                            contentDescription = null
+                        )
+                    },
                     onClick = {
                         showMenu = false
                         onAddToPlaylist()
@@ -626,8 +643,9 @@ private fun PlayerTab(
     }
 }
 
-private fun coverQualityPx(quality: CoverQuality): Int = when (quality) {
-    CoverQuality.LOW -> 160
-    CoverQuality.MEDIUM -> 320
-    CoverQuality.HIGH -> 544
-}
+/**
+ * YouTube Music publishes square artwork up to 544 px. One decoded hero image
+ * costs about 1.2 MB on the 2 GB target, while reusing the 120 px list URL made
+ * the 340 dp cover visibly blurry.
+ */
+private const val PLAYER_COVER_PX = 544

@@ -28,6 +28,8 @@
         <item quantity="other">%1$d songs</item>
     </plurals>
     <string name="playlist_download_all">Download</string>
+    <string name="playlist_already_contains">Already added</string>
+    <string name="playlist_delete">Delete playlist</string>
     <string name="dialog_new_playlist_title">New Local Playlist</string>
     <string name="dialog_playlist_name_hint">Playlist name…</string>
     <string name="dialog_create">Create</string>
@@ -101,6 +103,7 @@
     <string name="content_close">Close</string>
     <string name="content_download_offline">Download offline</string>
     <string name="content_add_playlist">Add to playlist</string>
+    <string name="content_saved_playlist">Already in a playlist</string>
     <string name="content_favorite">Favorite</string>
     <string name="content_shuffle">Shuffle</string>
     <string name="content_previous">Previous</string>
@@ -146,6 +149,7 @@
         <item quantity="other">%1$d playlists</item>
     </plurals>
     <string name="collection_play_all">Play all</string>
+    <string name="collection_shuffle">Shuffle</string>
     <string name="collection_no_playlists">No local playlists yet</string>
 
     <!-- Full player -->
@@ -170,6 +174,13 @@
     <string name="player_download">Download offline</string>
     <string name="player_sleep_timer">Sleep timer</string>
     <string name="player_timer_off">Off</string>
+    <string name="sleep_timer_presets">Choose a duration</string>
+    <string name="sleep_timer_minutes">%1$d min</string>
+    <string name="sleep_timer_minutes_left">Active · %1$d min left</string>
+    <string name="sleep_timer_end_of_song">End of this song</string>
+    <string name="sleep_timer_end_of_song_desc">Pause when this song ends.</string>
+    <string name="sleep_timer_clear">Turn off</string>
+    <string name="sleep_timer_close">Close</string>
     <string name="player_move_up">Move up</string>
 
     <!-- New settings -->
