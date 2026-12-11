@@ -273,8 +273,6 @@ private fun CollectionSection(
             albumCount = albums.size,
             artistCount = artists.size,
             onOpenSection = onSectionChange,
-            onOpenPlaylist = onSelectPlaylist,
-            onNewPlaylist = onNewPlaylist,
             onOpenSettings = onOpenSettings,
             updateVersion = updateVersion,
             updateState = updateState,
