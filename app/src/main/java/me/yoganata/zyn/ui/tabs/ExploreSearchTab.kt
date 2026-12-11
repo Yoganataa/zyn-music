@@ -42,6 +42,7 @@ import androidx.compose.material3.OutlinedTextFieldDefaults
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
@@ -50,6 +51,8 @@ import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
+import androidx.compose.ui.focus.FocusRequester
+import androidx.compose.ui.focus.focusRequester
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.LocalSoftwareKeyboardController
@@ -67,7 +70,6 @@ import me.yoganata.zyn.ui.ExploreSearch
 import me.yoganata.zyn.ui.LocalBottomContentPadding
 import me.yoganata.zyn.ui.MainViewModel
 import me.yoganata.zyn.ui.UpdateUiState
-import me.yoganata.zyn.ui.components.BrandHeader
 import me.yoganata.zyn.ui.components.FilterPill
 import me.yoganata.zyn.ui.components.InlineEmptyState
 import me.yoganata.zyn.ui.components.InlineSearchField
@@ -79,6 +81,7 @@ import me.yoganata.zyn.ui.components.SongSubtitleText
 import me.yoganata.zyn.ui.components.SongThumbnail
 import me.yoganata.zyn.ui.components.playlistStatsText
 import me.yoganata.zyn.util.Formatters
+import kotlinx.coroutines.delay
 
 /**
  * Search results for Explore: category chips, YouTube playlist cards, and
@@ -110,9 +113,6 @@ internal fun ExploreSearchTab(
     favoriteIds: Set<String>,
     offlineIds: Set<String>,
     downloadProgress: Map<String, Float>,
-    updateVersion: String? = null,
-    updateState: UpdateUiState = UpdateUiState.Hidden,
-    onOpenUpdate: () -> Unit = {},
     onQueryChange: (String) -> Unit,
     onSearch: (String) -> Unit,
     onFilterChange: (ExploreSearch.Filter) -> Unit,
@@ -125,7 +125,6 @@ internal fun ExploreSearchTab(
     onPlayPlaylist: (Boolean) -> Unit,
     onToggleSavedAlbum: (PlaylistSummary) -> Unit,
     onToggleSavedArtist: (PlaylistSummary) -> Unit,
-    onOpenSettings: () -> Unit,
     onAddToPlaylist: (Song) -> Unit
 ) {
     val remote = remotePlaylist
@@ -170,11 +169,7 @@ internal fun ExploreSearchTab(
             onQueryChange = onQueryChange,
             onSearch = onSearch,
             filter = filter,
-            onFilterChange = onFilterChange,
-            updateVersion = updateVersion,
-            updateState = updateState,
-            onOpenUpdate = onOpenUpdate,
-            onOpenSettings = onOpenSettings
+            onFilterChange = onFilterChange
         )
         exploreResults(
             viewModel = viewModel,
@@ -325,33 +320,14 @@ private fun LazyListScope.exploreResults(
     }
 }
 
-/** Brand header, title, search field, and result chips. */
+/** Search field and result chips. */
 private fun LazyListScope.exploreSearchChrome(
     query: String,
     onQueryChange: (String) -> Unit,
     onSearch: (String) -> Unit,
     filter: ExploreSearch.Filter,
-    onFilterChange: (ExploreSearch.Filter) -> Unit,
-    updateVersion: String?,
-    updateState: UpdateUiState,
-    onOpenUpdate: () -> Unit,
-    onOpenSettings: () -> Unit
+    onFilterChange: (ExploreSearch.Filter) -> Unit
 ) {
-    item(key = "explore_header") {
-        BrandHeader(
-            onSettings = onOpenSettings,
-            updateVersion = updateVersion,
-            updateState = updateState,
-            onOpenUpdate = onOpenUpdate
-        )
-    }
-    item(key = "explore_title") {
-        Text(
-            text = stringResource(R.string.tab_explore),
-            style = MaterialTheme.typography.headlineLarge,
-            modifier = Modifier.padding(horizontal = 20.dp, vertical = 4.dp)
-        )
-    }
     item(key = "explore_search") {
         ExploreSearchField(
             query = query,
@@ -639,14 +615,28 @@ private fun LazyListScope.exploreSongResults(
     }
 }
 
-/** Search field shared by the default Explore view and its results view. */
+/**
+ * Search field shared by the default Explore view and its results view.
+ * [autoFocus] makes Explore open ready to type: the field takes focus and the
+ * keyboard appears, since the tab has no dock and the field is the page.
+ */
 @Composable
 internal fun ExploreSearchField(
     query: String,
     onQueryChange: (String) -> Unit,
-    onSearch: (String) -> Unit
+    onSearch: (String) -> Unit,
+    autoFocus: Boolean = false
 ) {
     val keyboardController = LocalSoftwareKeyboardController.current
+    val focusRequester = remember { FocusRequester() }
+    LaunchedEffect(autoFocus) {
+        if (!autoFocus) return@LaunchedEffect
+        // The field joins composition inside a lazy item, so the IME can only
+        // attach after this frame; focus first, then raise the keyboard.
+        focusRequester.requestFocus()
+        delay(120)
+        keyboardController?.show()
+    }
     OutlinedTextField(
         value = query,
         onValueChange = onQueryChange,
@@ -683,6 +673,7 @@ internal fun ExploreSearchField(
         ),
         modifier = Modifier
             .fillMaxWidth()
+            .focusRequester(focusRequester)
             .padding(horizontal = 20.dp, vertical = 10.dp)
     )
 }

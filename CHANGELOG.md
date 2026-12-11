@@ -106,9 +106,10 @@ and versions follow [Semantic Versioning](https://semver.org/).
 
 - Status messages now draw above full-screen overlays, so a saved backup, a
   restored library, and a download result stay visible while Settings is open.
-- The floating dock hides the navigation row while a search query is being
-  typed, so the suggestions and the mini player fit above the keyboard on short
-  screens.
+- Explore is now a full-screen search page: the brand header, page title, and
+  both dock rows are gone, the field takes focus with the keyboard up as the
+  tab opens, and system back returns home. Collection keeps its title and
+  subtitle in the top bar next to Settings instead of a separate block below.
 - The sleep timer adds −1 and +1-minute steps while running and a custom minute
   field, next to the existing presets and end-of-song mode.
 - Room is version 5: playlist songs carry a saved position, so the order

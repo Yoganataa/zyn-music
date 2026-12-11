@@ -6,7 +6,9 @@ import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxSize
+import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.layout.LazyLayoutCacheWindow
 import androidx.compose.material.icons.Icons
@@ -17,13 +19,19 @@ import androidx.compose.material.icons.filled.Favorite
 import androidx.compose.material.icons.filled.History
 import androidx.compose.material.icons.filled.LibraryMusic
 import androidx.compose.material.icons.filled.Person
+import androidx.compose.material.icons.outlined.Settings
+import androidx.compose.material3.Icon
+import androidx.compose.material3.IconButton
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
+import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.res.pluralStringResource
 import androidx.compose.ui.res.stringResource
+import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import me.yoganata.zyn.R
 import me.yoganata.zyn.data.local.PlaylistWithSongs
@@ -37,26 +45,11 @@ import me.yoganata.zyn.ui.SECTION_LOCAL
 import me.yoganata.zyn.ui.SECTION_OFFLINE
 import me.yoganata.zyn.ui.SECTION_PLAYLISTS
 import me.yoganata.zyn.ui.UpdateUiState
-import me.yoganata.zyn.ui.components.BrandHeader
+import me.yoganata.zyn.ui.components.UpdatePill
 
 private val AlbumGradient = listOf(Color(0xFF23313F), Color(0xFF355066))
 private val ArtistGradient = listOf(Color(0xFF2C2438), Color(0xFF493A5C))
 // LocalGradient lives in HomeTab with the other hub gradients.
-
-@Composable
-private fun CollectionHeader(
-    onOpenSettings: () -> Unit,
-    updateVersion: String?,
-    updateState: UpdateUiState,
-    onOpenUpdate: () -> Unit
-) {
-    BrandHeader(
-        onSettings = onOpenSettings,
-        updateVersion = updateVersion,
-        updateState = updateState,
-        onOpenUpdate = onOpenUpdate
-    )
-}
 
 @Composable
 internal fun CollectionHub(
@@ -88,19 +81,44 @@ internal fun CollectionHub(
         cacheWindow = LazyLayoutCacheWindow(ahead = 320.dp, behind = 120.dp)
     ) {
         item(key = "collection_header") {
-            CollectionHeader(onOpenSettings, updateVersion, updateState, onOpenUpdate)
-        }
-        item(key = "collection_title") {
-            Column(modifier = Modifier.padding(horizontal = 20.dp, vertical = 4.dp)) {
-                Text(
-                    text = stringResource(R.string.tab_collection),
-                    style = MaterialTheme.typography.headlineLarge
-                )
-                Text(
-                    text = stringResource(R.string.collection_subtitle),
-                    style = MaterialTheme.typography.bodyMedium,
-                    color = MaterialTheme.colorScheme.onSurfaceVariant
-                )
+            Row(
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .padding(start = 20.dp, end = 8.dp, top = 8.dp),
+                verticalAlignment = Alignment.CenterVertically
+            ) {
+                Column(modifier = Modifier.weight(1f)) {
+                    Text(
+                        text = stringResource(R.string.tab_collection),
+                        style = MaterialTheme.typography.headlineSmall,
+                        fontWeight = FontWeight.ExtraBold
+                    )
+                    Text(
+                        text = stringResource(R.string.collection_subtitle),
+                        style = MaterialTheme.typography.bodySmall,
+                        color = MaterialTheme.colorScheme.onSurfaceVariant,
+                        maxLines = 2,
+                        overflow = TextOverflow.Ellipsis
+                    )
+                }
+                if (updateVersion != null) {
+                    UpdatePill(
+                        state = updateState,
+                        versionName = updateVersion,
+                        onClick = onOpenUpdate
+                    )
+                }
+                IconButton(
+                    onClick = onOpenSettings,
+                    modifier = Modifier.size(48.dp)
+                ) {
+                    Icon(
+                        imageVector = Icons.Outlined.Settings,
+                        contentDescription = stringResource(R.string.content_settings),
+                        tint = MaterialTheme.colorScheme.onBackground,
+                        modifier = Modifier.size(22.dp)
+                    )
+                }
             }
         }
         item(key = "collection_cards") {

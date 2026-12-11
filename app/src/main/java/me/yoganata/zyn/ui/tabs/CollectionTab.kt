@@ -118,7 +118,6 @@ import me.yoganata.zyn.ui.sortAlbums
 import me.yoganata.zyn.ui.sortArtists
 import me.yoganata.zyn.ui.sortPlaylists
 import me.yoganata.zyn.ui.sortSongs
-import me.yoganata.zyn.ui.components.BrandHeader
 import me.yoganata.zyn.ui.sheets.AppBottomSheet
 import me.yoganata.zyn.ui.sheets.PlaylistDetailDialogs
 import me.yoganata.zyn.ui.sheets.SheetHeader

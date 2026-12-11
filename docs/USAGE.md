@@ -36,7 +36,9 @@ Both pickers can be reopened later from Settings.
   tapped track plays. Tapping the song that is already playing toggles
   play/pause. Use **Add to queue** when you want to keep the current queue.
 - Typing in the Explore search field lists YouTube's suggestions under it; tap
-  one to search for it, or press search to use the typed text. **New releases**
+  one to search for it, or press search to use the typed text. Explore opens
+  with the keyboard ready and hides the bottom dock, so the field and results
+  own the screen; system back returns home. **New releases**
   lists recently published albums and music videos, and **Charts** lists the
   video charts and top artists for the picked country, with every country and
   Global in the picker.

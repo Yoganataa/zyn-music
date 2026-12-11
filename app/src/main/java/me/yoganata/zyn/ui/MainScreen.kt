@@ -325,17 +325,17 @@ fun MainScreen(viewModel: MainViewModel) {
     val slidePx = with(LocalDensity.current) { motion.slide.dp.roundToPx() }
     val navBarInset = WindowInsets.navigationBars.asPaddingValues().calculateBottomPadding()
     val miniPlayerVisible = playerState.currentSong != null
-    // Typing a query hides the tab row, as YouTube Music does, so the field and
-    // its suggestions keep a usable strip above the mini player on short screens.
-    val searchTyping = selectedTab == TAB_EXPLORE &&
-        remotePlaylist == null &&
-        discoverPage == ExploreDiscover.Page.NONE &&
-        exploreQuery.isNotBlank() &&
-        exploreQuery != submittedQuery
-    val navigationVisible = !searchTyping
-    val chromeHeight = (if (navigationVisible) NavRowHeight else 0.dp) +
-        ChromeBottomMargin + navBarInset +
-        if (miniPlayerVisible) MiniPlayerSectionHeight else 0.dp
+    // Explore is a full-screen search page: no dock at all, so the field and
+    // the IME own the screen and nothing floats over the results. Home and
+    // Collection keep the dock. System back returns to Home from Explore, as
+    // it did before the dock was hidden.
+    val dockVisible = selectedTab != TAB_EXPLORE
+    val chromeHeight = if (dockVisible) {
+        NavRowHeight + ChromeBottomMargin + navBarInset +
+            if (miniPlayerVisible) MiniPlayerSectionHeight else 0.dp
+    } else {
+        ChromeBottomMargin + navBarInset
+    }
     val contentBottomPadding by animateDpAsState(
         targetValue = chromeHeight + BottomContentGap,
         animationSpec = motion.spec(motion.medium),
@@ -494,11 +494,7 @@ fun MainScreen(viewModel: MainViewModel) {
                                     onSelectChartCountry = viewModel::selectChartCountry,
                                     onRemoveRecentSearch = viewModel::removeRecentSearch,
                                     onSelectGenre = viewModel::selectExploreGenre,
-                                    onOpenSettings = { showSettings = true },
-                                    onAddToPlaylist = { songForPlaylistDialog = it },
-                                    updateVersion = availableUpdate?.versionName,
-                                    updateState = updateState,
-                                    onOpenUpdate = viewModel::showUpdateSheet
+                                    onAddToPlaylist = { songForPlaylistDialog = it }
                                 )
                                 else -> CollectionTab(
                                     viewModel = viewModel,
@@ -557,31 +553,32 @@ fun MainScreen(viewModel: MainViewModel) {
                             }
                         }
                     }
-                    BottomChrome(
-                        currentSong = playerState.currentSong,
-                        isPlaying = playerState.isPlaying,
-                        isBuffering = playerState.isBuffering,
-                        favoriteIds = favoriteIds,
-                        positionProvider = viewModel::currentPositionMs,
-                        durationMs = playerState.durationMs,
-                        onToggleFavorite = viewModel::toggleFavorite,
-                        onTogglePlayPause = viewModel::togglePlayPause,
-                        onNext = { viewModel.playNext(false) },
-                        onOpenPlayer = { showPlayer = true },
-                        selectedTab = selectedTab,
-                        shadowDp = viewModel.deviceProfile.navShadowDp,
-                        onSelectTab = { tab ->
-                            collectionFromHome = false
-                            if (tab != selectedTab) {
-                                viewModel.closeRemotePlaylistStack()
-                                viewModel.closeDiscoverPage()
-                            }
-                            selectedTab = tab
-                        },
-                        showNavigation = navigationVisible,
-                        motion = motion,
-                        modifier = Modifier.align(Alignment.BottomCenter)
-                    )
+                    if (dockVisible) {
+                        BottomChrome(
+                            currentSong = playerState.currentSong,
+                            isPlaying = playerState.isPlaying,
+                            isBuffering = playerState.isBuffering,
+                            favoriteIds = favoriteIds,
+                            positionProvider = viewModel::currentPositionMs,
+                            durationMs = playerState.durationMs,
+                            onToggleFavorite = viewModel::toggleFavorite,
+                            onTogglePlayPause = viewModel::togglePlayPause,
+                            onNext = { viewModel.playNext(false) },
+                            onOpenPlayer = { showPlayer = true },
+                            selectedTab = selectedTab,
+                            shadowDp = viewModel.deviceProfile.navShadowDp,
+                            onSelectTab = { tab ->
+                                collectionFromHome = false
+                                if (tab != selectedTab) {
+                                    viewModel.closeRemotePlaylistStack()
+                                    viewModel.closeDiscoverPage()
+                                }
+                                selectedTab = tab
+                            },
+                            motion = motion,
+                            modifier = Modifier.align(Alignment.BottomCenter)
+                        )
+                    }
                 }
             }
 
@@ -920,7 +917,6 @@ private fun BottomChrome(
     onOpenPlayer: () -> Unit,
     selectedTab: Int,
     shadowDp: Int,
-    showNavigation: Boolean,
     onSelectTab: (Int) -> Unit,
     motion: Motion,
     modifier: Modifier = Modifier
@@ -1003,24 +999,10 @@ private fun BottomChrome(
                     }
                 }
             }
-            AnimatedVisibility(
-                visible = showNavigation,
-                enter = fadeIn(motion.spec(motion.short)) +
-                    expandVertically(
-                        animationSpec = motion.spec(motion.short),
-                        expandFrom = Alignment.Bottom
-                    ),
-                exit = fadeOut(motion.spec(motion.short)) +
-                    shrinkVertically(
-                        animationSpec = motion.spec(motion.short),
-                        shrinkTowards = Alignment.Bottom
-                    )
-            ) {
-                BottomNavigationBar(
-                    selectedTab = selectedTab,
-                    onSelect = onSelectTab
-                )
-            }
+            BottomNavigationBar(
+                selectedTab = selectedTab,
+                onSelect = onSelectTab
+            )
         }
     }
 }

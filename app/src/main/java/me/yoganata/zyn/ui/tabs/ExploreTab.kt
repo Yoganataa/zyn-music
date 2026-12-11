@@ -50,8 +50,6 @@ import me.yoganata.zyn.ui.ExploreDiscover
 import me.yoganata.zyn.ui.ExploreSearch
 import me.yoganata.zyn.ui.LocalBottomContentPadding
 import me.yoganata.zyn.ui.MainViewModel
-import me.yoganata.zyn.ui.UpdateUiState
-import me.yoganata.zyn.ui.components.BrandHeader
 import me.yoganata.zyn.ui.components.FilterPill
 import me.yoganata.zyn.ui.components.InlineEmptyState
 import me.yoganata.zyn.ui.components.SectionHeader
@@ -65,9 +63,6 @@ import me.yoganata.zyn.ui.theme.LocalMotion
 @Composable
 internal fun ExploreTab(
     viewModel: MainViewModel,
-    updateVersion: String? = null,
-    updateState: UpdateUiState = UpdateUiState.Hidden,
-    onOpenUpdate: () -> Unit = {},
     songs: List<Song>,
     videos: List<Song>,
     albums: List<CollectionSummary>,
@@ -123,7 +118,6 @@ internal fun ExploreTab(
     onRetryCharts: () -> Unit,
     onSelectChartCountry: (String) -> Unit,
     onSelectGenre: (HomeChip) -> Unit,
-    onOpenSettings: () -> Unit,
     onAddToPlaylist: (Song) -> Unit
 ) {
     if (remotePlaylist != null || submittedQuery.isNotBlank()) {
@@ -151,9 +145,6 @@ internal fun ExploreTab(
             favoriteIds = favoriteIds,
             offlineIds = offlineIds,
             downloadProgress = downloadProgress,
-            updateVersion = updateVersion,
-            updateState = updateState,
-            onOpenUpdate = onOpenUpdate,
             onQueryChange = onQueryChange,
             onSearch = onSearch,
             onFilterChange = onSearchFilterChange,
@@ -166,7 +157,6 @@ internal fun ExploreTab(
             onPlayPlaylist = onPlayRemotePlaylist,
             onToggleSavedAlbum = onToggleSavedAlbum,
             onToggleSavedArtist = onToggleSavedArtist,
-            onOpenSettings = onOpenSettings,
             onAddToPlaylist = onAddToPlaylist
         )
         return
@@ -220,26 +210,12 @@ internal fun ExploreTab(
         contentPadding = PaddingValues(bottom = bottomPadding),
         cacheWindow = LazyLayoutCacheWindow(ahead = 320.dp, behind = 120.dp)
     ) {
-        item(key = "explore_header") {
-            BrandHeader(
-                onSettings = onOpenSettings,
-                updateVersion = updateVersion,
-                updateState = updateState,
-                onOpenUpdate = onOpenUpdate
-            )
-        }
-        item(key = "explore_title") {
-            Text(
-                text = stringResource(R.string.tab_explore),
-                style = MaterialTheme.typography.headlineLarge,
-                modifier = Modifier.padding(horizontal = 20.dp, vertical = 4.dp)
-            )
-        }
         item(key = "explore_search") {
             ExploreSearchField(
                 query = query,
                 onQueryChange = onQueryChange,
-                onSearch = onSearch
+                onSearch = onSearch,
+                autoFocus = true
             )
         }
         if (query.isNotBlank()) {
