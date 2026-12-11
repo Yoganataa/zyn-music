@@ -685,7 +685,7 @@ internal fun CollectionCard(
 ) {
     Column(
         modifier = modifier
-            .height(112.dp)
+            .height(108.dp)
             .clip(RoundedCornerShape(20.dp))
             .background(Brush.linearGradient(colors))
             .clickable(onClick = onClick)
