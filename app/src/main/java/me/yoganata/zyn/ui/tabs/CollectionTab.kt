@@ -1034,7 +1034,7 @@ private fun PlaylistDetailCover(
     ) {
         PlaylistMosaic(
             thumbnails = thumbnails,
-            size = 108.dp,
+            size = 96.dp,
             decodeSizePx = 226,
             cornerRadius = 16.dp
         )
@@ -1391,7 +1391,7 @@ private fun CollectionDetailCover(
     ) {
         PlaylistMosaic(
             thumbnails = thumbnails,
-            size = 108.dp,
+            size = 96.dp,
             decodeSizePx = 226,
             cornerRadius = 16.dp,
             fallbackColors = fallbackColors
@@ -1616,10 +1616,14 @@ internal fun DetailActionRow(
         horizontalArrangement = Arrangement.spacedBy(8.dp),
         verticalArrangement = Arrangement.spacedBy(8.dp)
     ) {
+        // One filled primary, everything else quiet icons: the eye should land
+        // on Play once, not scan three equal pills. Secondary actions stay
+        // 48 dp targets with labels for discoverability.
         Button(
             onClick = onPlayAll,
             enabled = playEnabled,
-            shape = RoundedCornerShape(50)
+            shape = RoundedCornerShape(50),
+            modifier = Modifier.heightIn(min = 48.dp)
         ) {
             Icon(
                 imageVector = if (isActiveQueue && isPlaying) {
@@ -1628,9 +1632,9 @@ internal fun DetailActionRow(
                     Icons.Default.PlayArrow
                 },
                 contentDescription = null,
-                modifier = Modifier.size(18.dp)
+                modifier = Modifier.size(20.dp)
             )
-            Spacer(Modifier.width(6.dp))
+            Spacer(Modifier.width(8.dp))
             Text(
                 stringResource(
                     when {
@@ -1644,7 +1648,8 @@ internal fun DetailActionRow(
         OutlinedButton(
             onClick = onShuffleAll,
             enabled = playEnabled,
-            shape = RoundedCornerShape(50)
+            shape = RoundedCornerShape(50),
+            modifier = Modifier.heightIn(min = 48.dp)
         ) {
             Icon(
                 imageVector = Icons.Default.Shuffle,

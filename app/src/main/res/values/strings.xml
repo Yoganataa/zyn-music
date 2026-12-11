@@ -8,6 +8,7 @@
     <string name="tab_home">Beranda</string>
     <string name="tab_explore">Jelajahi</string>
     <string name="tab_collection">Koleksi</string>
+    <string name="collection_your_playlists">Playlist kamu</string>
     <string name="tab_playlists">Playlist</string>
     <string name="tab_favorites">Favorit</string>
     <string name="tab_offline">Offline</string>

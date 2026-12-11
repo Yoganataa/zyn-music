@@ -127,8 +127,10 @@ internal fun CollectionHub(
             )
         }
         item(key = "collection_playlists_header") {
+            // The overview grid already names Playlists; this header only
+            // introduces the actual rows below it.
             SectionHeader(
-                title = stringResource(R.string.tab_playlists),
+                title = stringResource(R.string.collection_your_playlists),
                 actionLabel = stringResource(R.string.dialog_create),
                 onAction = onNewPlaylist,
                 modifier = Modifier.padding(horizontal = 20.dp, vertical = 12.dp)
