@@ -217,7 +217,8 @@ internal class MediaLibrary(context: Context) {
     private fun localOrVideoUri(song: Song): Uri =
         when {
             !song.localUri.isNullOrBlank() -> Uri.parse(song.localUri)
-            else -> Uri.EMPTY
+            song.videoId.startsWith("content://") -> Uri.parse(song.videoId)
+            else -> Uri.parse("https://music.youtube.com/watch?v=${song.videoId}")
         }
 
     private fun songMetadataWithArtwork(song: Song): MediaMetadata =

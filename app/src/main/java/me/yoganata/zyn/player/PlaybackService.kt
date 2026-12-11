@@ -521,27 +521,26 @@ class PlaybackService : MediaLibraryService() {
             mediaItems: MutableList<MediaItem>,
             startIndex: Int,
             startPositionMs: Long
-        ): ListenableFuture<MediaSession.MediaItemsWithStartPosition> =
-            libraryFuture {
+        ): ListenableFuture<MediaSession.MediaItemsWithStartPosition> {
+            // Our own controller already resolved real URIs; never intercept it.
+            if (controller.packageName == packageName) {
+                return Futures.immediateFuture(
+                    MediaSession.MediaItemsWithStartPosition(mediaItems, startIndex, startPositionMs)
+                )
+            }
+            return libraryFuture {
                 val library = mediaLibrary ?: throw CancellationException()
                 val firstId = mediaItems.firstOrNull()?.mediaId
                     ?: throw CancellationException()
                 val request = library.resolveForPlayback(firstId)
                     ?: throw CancellationException()
                 if (PlaybackCommandBus.sendPlayRequest(request)) {
+                    // The coordinator owns the queue and resolves real URIs
+                    // itself; keep the controller's resolved items so the
+                    // session player loads the same queue the UI started.
                     MediaSession.MediaItemsWithStartPosition(
-                        request.songs.map { item ->
-                            MediaItem.Builder()
-                                .setMediaId(item.videoId)
-                                .setMediaMetadata(
-                                    androidx.media3.common.MediaMetadata.Builder()
-                                        .setTitle(item.title)
-                                        .setArtist(item.artist)
-                                        .build()
-                                )
-                                .build()
-                        },
-                        request.startIndex.coerceIn(request.songs.indices),
+                        mediaItems,
+                        startIndex.coerceIn(mediaItems.indices),
                         startPositionMs
                     )
                 } else {
@@ -555,6 +554,7 @@ class PlaybackService : MediaLibraryService() {
                     )
                 }
             }
+        }
 
         override fun onCustomCommand(
             session: MediaSession,
