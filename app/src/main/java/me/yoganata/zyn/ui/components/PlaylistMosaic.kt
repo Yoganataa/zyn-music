@@ -9,8 +9,6 @@ import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.shape.RoundedCornerShape
-import androidx.compose.foundation.background
-import androidx.compose.foundation.layout.Box
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.filled.QueueMusic
 import androidx.compose.material3.Icon
@@ -52,13 +50,16 @@ fun PlaylistMosaic(
     } else {
         null
     }
+    // One shared fallback brush: recreating it per composition kept the
+    // empty tile visibly different from the hub card's gradient.
+    val fallbackBrush = remember(fallbackColors) { fallbackBackground }
     Box(
         modifier = modifier
             .size(size)
             .clip(RoundedCornerShape(cornerRadius))
             .then(
-                if (fallbackBackground != null) {
-                    Modifier.background(fallbackBackground)
+                if (fallbackBrush != null) {
+                    Modifier.background(fallbackBrush)
                 } else {
                     Modifier.background(MaterialTheme.colorScheme.surfaceVariant)
                 }
