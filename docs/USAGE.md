@@ -92,9 +92,26 @@ Open the player and choose **Lyrics**. Zyn looks the song up on LRCLIB:
 - synchronized lyrics highlight the active line and scroll themselves; tap a
   line to seek;
 - plain lyrics appear when the song has no timing data;
-- karaoke can be turned off in **Settings → Quick settings**.
+- karaoke can be turned off in **Settings → Quick settings**;
+- tap **Translate** under the lyrics to translate them through your AI
+  provider. Set the endpoint, model, API key, and target language in
+  **Settings → Lyrics**. The key stays on this device and never enters a
+  backup; if translation fails, the original lyrics stay on screen.
 
 Lyrics need a network connection. An offline download does not include lyrics.
+
+## Device library
+
+**Collection → Local** plays audio files that already live on the phone.
+**Import files** remembers the files you pick, and **Scan device** (after you
+grant media access) lists the music MediaStore reports on the device. Local
+tracks play offline by file URI and are never downloaded again; removing an
+import here does not delete the file from storage.
+
+Playback settings also include **Skip silence** under
+**Settings → Pemutaran**, which cuts confirmed quiet passages while a track
+plays, and **Explicit content** there too: show everything, hide tracks
+YouTube marks explicit, or show explicits only.
 
 ## Offline
 

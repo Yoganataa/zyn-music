@@ -20,6 +20,7 @@ import androidx.compose.material.icons.filled.Album
 import androidx.compose.material.icons.filled.DownloadDone
 import androidx.compose.material.icons.filled.Favorite
 import androidx.compose.material.icons.filled.History
+import androidx.compose.material.icons.filled.LibraryMusic
 import androidx.compose.material.icons.filled.Person
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
@@ -40,6 +41,7 @@ import me.yoganata.zyn.ui.SECTION_ALBUMS
 import me.yoganata.zyn.ui.SECTION_ARTISTS
 import me.yoganata.zyn.ui.SECTION_FAVORITES
 import me.yoganata.zyn.ui.SECTION_HISTORY
+import me.yoganata.zyn.ui.SECTION_LOCAL
 import me.yoganata.zyn.ui.SECTION_OFFLINE
 import me.yoganata.zyn.ui.SECTION_PLAYLISTS
 import me.yoganata.zyn.ui.UpdateUiState
@@ -48,6 +50,7 @@ import me.yoganata.zyn.ui.components.SectionHeader
 
 private val AlbumGradient = listOf(Color(0xFF23313F), Color(0xFF355066))
 private val ArtistGradient = listOf(Color(0xFF2C2438), Color(0xFF493A5C))
+private val LocalGradient = listOf(Color(0xFF1F2A26), Color(0xFF365448))
 
 @Composable
 private fun CollectionHeader(
@@ -69,6 +72,7 @@ internal fun CollectionHub(
     playlists: List<PlaylistWithSongs>,
     favorites: List<Song>,
     offlineSongs: List<Song>,
+    localSongCount: Int,
     history: List<Song>,
     albumCount: Int,
     artistCount: Int,
@@ -84,6 +88,7 @@ internal fun CollectionHub(
     val playlistCountText = pluralStringResource(R.plurals.collection_playlist_count, playlists.size, playlists.size)
     val songCountText = pluralStringResource(R.plurals.playlist_song_count, favorites.size, favorites.size)
     val offlineCountText = pluralStringResource(R.plurals.playlist_song_count, offlineSongs.size, offlineSongs.size)
+    val localCountText = pluralStringResource(R.plurals.playlist_song_count, localSongCount, localSongCount)
     val historyCountText = pluralStringResource(R.plurals.playlist_song_count, history.size, history.size)
     val albumCountText = pluralStringResource(R.plurals.library_album_count, albumCount, albumCount)
     val artistCountText = pluralStringResource(R.plurals.library_artist_count, artistCount, artistCount)
@@ -114,6 +119,7 @@ internal fun CollectionHub(
                 playlistCountText = playlistCountText,
                 songCountText = songCountText,
                 offlineCountText = offlineCountText,
+                localCountText = localCountText,
                 historyCountText = historyCountText,
                 albumCountText = albumCountText,
                 artistCountText = artistCountText,
@@ -172,6 +178,7 @@ private fun CollectionOverviewCards(
     playlistCountText: String,
     songCountText: String,
     offlineCountText: String,
+    localCountText: String,
     historyCountText: String,
     albumCountText: String,
     artistCountText: String,
@@ -227,6 +234,16 @@ private fun CollectionOverviewCards(
                 modifier = Modifier.weight(1f)
             )
             CollectionCard(
+                title = stringResource(R.string.tab_local),
+                countText = localCountText,
+                icon = Icons.Default.LibraryMusic,
+                colors = LocalGradient,
+                onClick = { onOpenSection(SECTION_LOCAL) },
+                modifier = Modifier.weight(1f)
+            )
+        }
+        Row(horizontalArrangement = Arrangement.spacedBy(10.dp)) {
+            CollectionCard(
                 title = stringResource(R.string.tab_history),
                 countText = historyCountText,
                 icon = Icons.Default.History,
@@ -234,6 +251,7 @@ private fun CollectionOverviewCards(
                 onClick = { onOpenSection(SECTION_HISTORY) },
                 modifier = Modifier.weight(1f)
             )
+            Spacer(Modifier.weight(1f))
         }
     }
 }

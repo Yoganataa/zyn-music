@@ -16,6 +16,9 @@ internal object SongJson {
         put("artist", song.artist)
         put("thumbnailUrl", song.thumbnailUrl)
         put("durationSec", song.durationSec)
+        if (song.isExplicit) put("isExplicit", true)
+        if (!song.localUri.isNullOrBlank()) put("localUri", song.localUri)
+        if (!song.creditsBrowseId.isNullOrBlank()) put("creditsBrowseId", song.creditsBrowseId)
     }
 
     fun fromJson(json: JSONObject): Song? {
@@ -27,7 +30,10 @@ internal object SongJson {
             title = title,
             artist = json.optString("artist"),
             thumbnailUrl = json.optString("thumbnailUrl"),
-            durationSec = json.optLong("durationSec", 0L).coerceAtLeast(0L)
+            durationSec = json.optLong("durationSec", 0L).coerceAtLeast(0L),
+            creditsBrowseId = json.optString("creditsBrowseId").trim().ifBlank { null },
+            isExplicit = json.optBoolean("isExplicit", false),
+            localUri = json.optString("localUri").trim().ifBlank { null }
         )
     }
 

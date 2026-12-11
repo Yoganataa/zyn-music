@@ -652,7 +652,8 @@ object InnerTubeParser {
             title = title,
             artist = artist,
             thumbnailUrl = pickThumbnailUrl(thumbs),
-            durationSec = 0L
+            durationSec = 0L,
+            isExplicit = parseExplicitBadge(item)
         )
     }
 
@@ -1026,7 +1027,8 @@ object InnerTubeParser {
             title = title,
             artist = artist,
             thumbnailUrl = pickThumbnailUrl(thumbs),
-            durationSec = Formatters.parseDurationSeconds(lengthText.replace('.', ':'))
+            durationSec = Formatters.parseDurationSeconds(lengthText.replace('.', ':')),
+            isExplicit = parseExplicitBadge(item)
         )
     }
 
@@ -1148,8 +1150,31 @@ object InnerTubeParser {
             artist = artist,
             thumbnailUrl = thumbUrl,
             durationSec = durationSec,
-            creditsBrowseId = parseCreditsBrowseId(item)
+            creditsBrowseId = parseCreditsBrowseId(item),
+            isExplicit = parseExplicitBadge(item)
         )
+    }
+
+    /**
+     * YouTube Music rows carry their explicit mark in the `badges` or
+     * `subtitleBadges` arrays as a `musicInlineBadgeRenderer` whose icon type
+     * is `MUSIC_EXPLICIT_BADGE`. No badge means the track is clean, or that
+     * the shelf did not include one.
+     */
+    private fun parseExplicitBadge(item: JSONObject): Boolean =
+        hasExplicitBadge(item.optJSONArray("badges")) ||
+            hasExplicitBadge(item.optJSONArray("subtitleBadges"))
+
+    private fun hasExplicitBadge(array: JSONArray?): Boolean {
+        if (array == null) return false
+        for (index in 0 until array.length()) {
+            val iconType = array.optJSONObject(index)
+                ?.optJSONObject("musicInlineBadgeRenderer")
+                ?.optJSONObject("icon")
+                ?.optString("iconType")
+            if (iconType == "MUSIC_EXPLICIT_BADGE") return true
+        }
+        return false
     }
 
     /**

@@ -18,6 +18,7 @@ import me.yoganata.zyn.data.local.QueueStore
 import me.yoganata.zyn.data.local.StatsRecorder
 import me.yoganata.zyn.data.local.AppPreferences
 import me.yoganata.zyn.data.remote.InnerTubeClient
+import me.yoganata.zyn.ui.UiMessage
 import okio.Path.Companion.toPath
 
 /**
@@ -97,6 +98,23 @@ class MusicApplication : Application(), SingletonImageLoader.Factory {
     /** Anonymous InnerTube client built on `OkHttp` + `org.json`. */
     val innerTube: InnerTubeClient by lazy {
         InnerTubeClient(contentLanguage = { preferences.appLanguage.code })
+    }
+
+    /** Optional AI lyric translator; the endpoint and key live in Settings. */
+    val lyricsTranslator: me.yoganata.zyn.data.remote.LyricsTranslator by lazy {
+        me.yoganata.zyn.data.remote.LyricsTranslator()
+    }
+
+    /** Status sink for the local library, wired by the ViewModel on start. */
+    var localLibraryStatus: ((UiMessage) -> Unit)? = null
+
+    /** Device-local audio library: picked imports plus MediaStore tracks. */
+    val localLibrary: me.yoganata.zyn.data.local.LocalLibrary by lazy {
+        me.yoganata.zyn.data.local.LocalLibrary(
+            context = this,
+            scope = appScope,
+            onStatus = { message -> localLibraryStatus?.invoke(message) }
+        )
     }
 
     /** Audio download manager for offline playback. */

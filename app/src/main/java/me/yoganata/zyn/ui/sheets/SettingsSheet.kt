@@ -46,8 +46,10 @@ import androidx.compose.material.icons.filled.Restore
 import androidx.compose.material.icons.filled.Category
 import androidx.compose.material.icons.filled.Close
 import androidx.compose.material.icons.filled.Equalizer
+import androidx.compose.material.icons.filled.Explicit
 import androidx.compose.material.icons.filled.Image
 import androidx.compose.material.icons.filled.Language
+import androidx.compose.material.icons.filled.LibraryMusic
 import androidx.compose.material.icons.filled.Lyrics
 import androidx.compose.material.icons.filled.Memory
 import androidx.compose.material.icons.filled.Palette
@@ -56,7 +58,9 @@ import androidx.compose.material.icons.filled.PersonOff
 import androidx.compose.material.icons.filled.Storage
 import androidx.compose.material.icons.filled.SwapHoriz
 import androidx.compose.material.icons.filled.SystemUpdate
+import androidx.compose.material.icons.filled.Translate
 import androidx.compose.material.icons.filled.Tune
+import androidx.compose.material.icons.filled.VolumeOff
 import androidx.compose.material.icons.filled.Waves
 import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.FilledTonalButton
@@ -100,6 +104,7 @@ import me.yoganata.zyn.data.local.CoverQuality
 import me.yoganata.zyn.data.local.DeviceProfile
 import me.yoganata.zyn.data.local.TransitionMode
 import me.yoganata.zyn.data.model.DiscoveryLevel
+import me.yoganata.zyn.data.model.ExplicitFilter
 import me.yoganata.zyn.ui.PlayerUiState
 import me.yoganata.zyn.ui.components.BrandLogo
 import me.yoganata.zyn.ui.components.deviceTierLabel
@@ -123,6 +128,15 @@ fun SettingsScreen(
     onToggleLiteMode: (Boolean) -> Unit,
     onToggleAnimations: (Boolean) -> Unit,
     onToggleKaraoke: (Boolean) -> Unit,
+    onToggleSkipSilence: (Boolean) -> Unit,
+    onSelectExplicitFilter: (ExplicitFilter) -> Unit,
+    lyricsAiBaseUrl: String,
+    lyricsAiModel: String,
+    lyricsAiApiKey: String,
+    lyricsTranslationLanguage: String,
+    onSaveLyricsAiSettings: (baseUrl: String, model: String, apiKey: String, language: String) -> Unit,
+    localLibraryGranted: Boolean,
+    onRequestLocalLibrary: () -> Unit,
     onSelectCoverQuality: (CoverQuality) -> Unit,
     onSelectQuality: (AudioQuality) -> Unit,
     onSelectTransition: (TransitionMode) -> Unit,
@@ -309,6 +323,50 @@ fun SettingsScreen(
                         subtitle = stringResource(R.string.settings_audio_subtitle),
                         value = qualityLabel,
                         onClick = { activeSheet = SettingsSheetTarget.AUDIO }
+                    )
+                    SwitchRow(
+                        icon = Icons.Default.VolumeOff,
+                        title = stringResource(R.string.settings_skip_silence_title),
+                        subtitle = stringResource(R.string.settings_skip_silence_subtitle),
+                        checked = state.skipSilenceEnabled,
+                        onCheckedChange = onToggleSkipSilence
+                    )
+                    ChoiceRow(
+                        icon = Icons.Default.Explicit,
+                        title = stringResource(R.string.settings_explicit_title),
+                        subtitle = stringResource(R.string.settings_explicit_subtitle),
+                        value = explicitFilterLabel(state.explicitFilter),
+                        onClick = { activeSheet = SettingsSheetTarget.EXPLICIT }
+                    )
+                }
+
+                SettingsSectionLabel(stringResource(R.string.settings_section_lyrics))
+                SettingsGroup {
+                    ChoiceRow(
+                        icon = Icons.Default.Translate,
+                        title = stringResource(R.string.lyrics_translate_title),
+                        subtitle = stringResource(R.string.lyrics_translate_subtitle),
+                        value = if (lyricsAiApiKey.isNotBlank()) {
+                            stringResource(R.string.settings_value_configured)
+                        } else {
+                            stringResource(R.string.settings_value_none)
+                        },
+                        onClick = { activeSheet = SettingsSheetTarget.LYRICS_AI }
+                    )
+                }
+
+                SettingsSectionLabel(stringResource(R.string.settings_section_library))
+                SettingsGroup {
+                    ChoiceRow(
+                        icon = Icons.Default.LibraryMusic,
+                        title = stringResource(R.string.local_library_title),
+                        subtitle = stringResource(R.string.local_library_subtitle),
+                        value = if (localLibraryGranted) {
+                            stringResource(R.string.settings_value_configured)
+                        } else {
+                            stringResource(R.string.settings_value_none)
+                        },
+                        onClick = onRequestLocalLibrary
                     )
                 }
 
@@ -513,6 +571,27 @@ fun SettingsScreen(
             SettingsSheetTarget.HIDDEN_ARTISTS -> HiddenArtistsSheet(
                 artists = hiddenArtists,
                 onRemove = onRemoveHiddenArtist,
+                onDismiss = { activeSheet = null }
+            )
+
+            SettingsSheetTarget.EXPLICIT -> ExplicitFilterSheet(
+                selected = state.explicitFilter,
+                onSelect = { filter ->
+                    onSelectExplicitFilter(filter)
+                    activeSheet = null
+                },
+                onDismiss = { activeSheet = null }
+            )
+
+            SettingsSheetTarget.LYRICS_AI -> LyricsAiSettingsSheet(
+                baseUrl = lyricsAiBaseUrl,
+                model = lyricsAiModel,
+                apiKey = lyricsAiApiKey,
+                language = lyricsTranslationLanguage,
+                onSave = { base, model, key, language ->
+                    onSaveLyricsAiSettings(base, model, key, language)
+                    activeSheet = null
+                },
                 onDismiss = { activeSheet = null }
             )
 
@@ -1192,6 +1271,118 @@ private fun SettingsIcon(icon: ImageVector, enabled: Boolean = true) {
     }
 }
 
+@Composable
+private fun explicitFilterLabel(filter: ExplicitFilter): String = stringResource(
+    when (filter) {
+        ExplicitFilter.ALL -> R.string.explicit_all
+        ExplicitFilter.HIDE_EXPLICIT -> R.string.explicit_hide
+        ExplicitFilter.EXPLICIT_ONLY -> R.string.explicit_only
+    }
+)
+
+@Composable
+private fun ExplicitFilterSheet(
+    selected: ExplicitFilter,
+    onSelect: (ExplicitFilter) -> Unit,
+    onDismiss: () -> Unit
+) {
+    ChoiceSheet(
+        title = stringResource(R.string.settings_explicit_title),
+        subtitle = stringResource(R.string.settings_explicit_subtitle),
+        options = listOf(
+            ChoiceSheetOption(
+                label = stringResource(R.string.explicit_all),
+                description = stringResource(R.string.explicit_all_desc)
+            ),
+            ChoiceSheetOption(
+                label = stringResource(R.string.explicit_hide),
+                description = stringResource(R.string.explicit_hide_desc)
+            ),
+            ChoiceSheetOption(
+                label = stringResource(R.string.explicit_only),
+                description = stringResource(R.string.explicit_only_desc)
+            )
+        ),
+        selectedIndex = selected.ordinal,
+        onSelect = { index -> onSelect(ExplicitFilter.entries[index]) },
+        onDismiss = onDismiss
+    )
+}
+
+@Composable
+private fun LyricsAiSettingsSheet(
+    baseUrl: String,
+    model: String,
+    apiKey: String,
+    language: String,
+    onSave: (baseUrl: String, model: String, apiKey: String, language: String) -> Unit,
+    onDismiss: () -> Unit
+) {
+    var url by remember(baseUrl) { mutableStateOf(baseUrl) }
+    var modelValue by remember(model) { mutableStateOf(model) }
+    var keyValue by remember(apiKey) { mutableStateOf(apiKey) }
+    var languageValue by remember(language) { mutableStateOf(language) }
+    AppBottomSheet(onDismissRequest = onDismiss) {
+        SheetHeader(
+            title = stringResource(R.string.lyrics_translate_title),
+            subtitle = stringResource(R.string.lyrics_translate_sheet_subtitle)
+        )
+        Spacer(Modifier.height(12.dp))
+        androidx.compose.material3.OutlinedTextField(
+            value = url,
+            onValueChange = { url = it },
+            label = { Text(stringResource(R.string.lyrics_ai_base_url_label)) },
+            placeholder = { Text(stringResource(R.string.lyrics_ai_base_url_hint)) },
+            singleLine = true,
+            modifier = Modifier.fillMaxWidth()
+        )
+        Spacer(Modifier.height(10.dp))
+        androidx.compose.material3.OutlinedTextField(
+            value = modelValue,
+            onValueChange = { modelValue = it },
+            label = { Text(stringResource(R.string.lyrics_ai_model_label)) },
+            placeholder = { Text(stringResource(R.string.lyrics_ai_model_hint)) },
+            singleLine = true,
+            modifier = Modifier.fillMaxWidth()
+        )
+        Spacer(Modifier.height(10.dp))
+        androidx.compose.material3.OutlinedTextField(
+            value = keyValue,
+            onValueChange = { keyValue = it },
+            label = { Text(stringResource(R.string.lyrics_ai_key_label)) },
+            placeholder = { Text(stringResource(R.string.lyrics_ai_key_hint)) },
+            singleLine = true,
+            visualTransformation = androidx.compose.ui.text.input.PasswordVisualTransformation(),
+            modifier = Modifier.fillMaxWidth()
+        )
+        Spacer(Modifier.height(10.dp))
+        androidx.compose.material3.OutlinedTextField(
+            value = languageValue,
+            onValueChange = { languageValue = it },
+            label = { Text(stringResource(R.string.lyrics_ai_language_label)) },
+            placeholder = { Text(stringResource(R.string.lyrics_ai_language_hint)) },
+            singleLine = true,
+            modifier = Modifier.fillMaxWidth()
+        )
+        Spacer(Modifier.height(16.dp))
+        Row(
+            modifier = Modifier.fillMaxWidth(),
+            horizontalArrangement = Arrangement.End
+        ) {
+            TextButton(onClick = onDismiss) {
+                Text(stringResource(R.string.dialog_cancel))
+            }
+            TextButton(
+                onClick = {
+                    onSave(url.trim(), modelValue.trim(), keyValue.trim(), languageValue.trim())
+                }
+            ) {
+                Text(stringResource(R.string.dialog_save))
+            }
+        }
+    }
+}
+
 private fun discoveryDescription(level: DiscoveryLevel): Int = when (level) {
     DiscoveryLevel.FAMILIAR -> R.string.discovery_familiar_desc
     DiscoveryLevel.BALANCED -> R.string.discovery_balanced_desc
@@ -1213,7 +1404,9 @@ private enum class SettingsSheetTarget {
     COVER,
     LANGUAGE,
     DISCOVERY,
-    HIDDEN_ARTISTS
+    HIDDEN_ARTISTS,
+    EXPLICIT,
+    LYRICS_AI
 }
 
 /**

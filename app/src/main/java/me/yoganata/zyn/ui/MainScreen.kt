@@ -177,6 +177,8 @@ fun MainScreen(viewModel: MainViewModel) {
     val history by viewModel.history.collectAsState()
     val playlists by viewModel.playlists.collectAsState()
     val offlineSongs by viewModel.offlineSongs.collectAsState()
+    val localSongs by viewModel.localSongs.collectAsState()
+    val isScanningLocalLibrary by viewModel.isScanningLocalLibrary.collectAsState()
     val offlineIds by viewModel.offlineIds.collectAsState()
     val libraryAlbums by viewModel.libraryCollection.albums.collectAsState()
     val libraryArtists by viewModel.libraryCollection.artists.collectAsState()
@@ -186,9 +188,26 @@ fun MainScreen(viewModel: MainViewModel) {
     val offlineStorage by viewModel.offlineStorage.collectAsState()
     val activeDownloads by viewModel.activeDownloads.collectAsState()
     val playerState by viewModel.playerState.collectAsState()
+    val explicitFilter = playerState.explicitFilter
+
+    val visibleHomeSongs = remember(homeSongs, explicitFilter) {
+        homeSongs.filter { explicitFilter.allows(it.isExplicit) }
+    }
+    val visibleChipSongs = remember(chipSongs, explicitFilter) {
+        chipSongs.filter { explicitFilter.allows(it.isExplicit) }
+    }
+    val visibleExploreSongs = remember(exploreSongs, explicitFilter) {
+        exploreSongs.filter { explicitFilter.allows(it.isExplicit) }
+    }
+    val visibleExploreVideos = remember(exploreVideos, explicitFilter) {
+        exploreVideos.filter { explicitFilter.allows(it.isExplicit) }
+    }
     val statusMessage by viewModel.statusMessage.collectAsState()
     val lyricsState by viewModel.lyricsState.collectAsState()
     val relatedSongs by viewModel.relatedSongs.collectAsState()
+    val visibleRelatedSongs = remember(relatedSongs, explicitFilter) {
+        relatedSongs.filter { explicitFilter.allows(it.isExplicit) }
+    }
     val isLoadingRelated by viewModel.isLoadingRelated.collectAsState()
     val queueUndo by viewModel.queueUndo.collectAsState()
     val imageCacheBytes by viewModel.imageCacheBytes.collectAsState()
@@ -376,10 +395,10 @@ fun MainScreen(viewModel: MainViewModel) {
                                 TAB_HOME -> HomeTab(
                                     viewModel = viewModel,
                                     contentLanguage = playerState.appLanguage.code,
-                                    homeSongs = homeSongs,
+                                    homeSongs = visibleHomeSongs,
                                     homeChips = homeChips,
                                     selectedChip = selectedChip,
-                                    chipSongs = chipSongs,
+                                    chipSongs = visibleChipSongs,
                                     isLoadingChip = isLoadingChip,
                                     chartTitle = chartTitle,
                                     history = history,
@@ -406,8 +425,8 @@ fun MainScreen(viewModel: MainViewModel) {
                                 )
                                 TAB_EXPLORE -> ExploreTab(
                                     viewModel = viewModel,
-                                    songs = exploreSongs,
-                                    videos = exploreVideos,
+                                    songs = visibleExploreSongs,
+                                    videos = visibleExploreVideos,
                                     albums = exploreAlbums,
                                     artists = exploreArtists,
                                     searchPlaylists = explorePlaylists,
@@ -483,6 +502,9 @@ fun MainScreen(viewModel: MainViewModel) {
                                     history = history,
                                     playlists = playlists,
                                     offlineSongs = offlineSongs,
+                                    localSongs = localSongs,
+                                    localLibraryGranted = viewModel.localLibraryGranted,
+                                    isScanningLocalLibrary = isScanningLocalLibrary,
                                     albums = libraryAlbums,
                                     artists = libraryArtists,
                                     remotePlaylist = remotePlaylist,
@@ -616,7 +638,7 @@ fun MainScreen(viewModel: MainViewModel) {
                             isInPlaylist = isCurrentSongInPlaylist,
                             downloadProgress = downloadProgress[currentSong.videoId],
                             lyricsState = lyricsState,
-                            relatedSongs = relatedSongs,
+                            relatedSongs = visibleRelatedSongs,
                             isLoadingRelated = isLoadingRelated,
                             queueUndo = queueUndo,
                             onSeek = viewModel::seekTo,
@@ -629,6 +651,7 @@ fun MainScreen(viewModel: MainViewModel) {
                             onCycleRepeat = viewModel::cycleRepeatMode,
                             onOpenSleepTimer = { showSleepTimer = true },
                             onLoadLyrics = viewModel::loadLyricsForCurrent,
+                            onTranslateLyrics = viewModel::translateLyricsForCurrent,
                             onLoadRelated = viewModel::loadRelated,
                             onJumpQueue = viewModel::jumpToQueueIndex,
                             onRemoveQueue = viewModel::removeQueueItems,
@@ -639,7 +662,7 @@ fun MainScreen(viewModel: MainViewModel) {
                             onDislikeSong = { viewModel.hideSong(currentSong) },
                             onHideArtist = { viewModel.hideArtist(currentSong.artist) },
                             onPlayRelated = { song ->
-                                viewModel.playSongFromList(song, relatedSongs, relatedLabel)
+                                viewModel.playSongFromList(song, visibleRelatedSongs, relatedLabel)
                             },
                             onClose = { showPlayer = false }
                         )
@@ -663,6 +686,15 @@ fun MainScreen(viewModel: MainViewModel) {
                     onToggleLiteMode = viewModel::setLiteMode,
                     onToggleAnimations = viewModel::setAnimationsEnabled,
                     onToggleKaraoke = viewModel::setKaraokeEnabled,
+                    onToggleSkipSilence = viewModel::setSkipSilenceEnabled,
+                    onSelectExplicitFilter = viewModel::setExplicitFilter,
+                    lyricsAiBaseUrl = viewModel.lyricsAiBaseUrl,
+                    lyricsAiModel = viewModel.lyricsAiModel,
+                    lyricsAiApiKey = viewModel.lyricsAiApiKey,
+                    lyricsTranslationLanguage = viewModel.lyricsTranslationLanguage,
+                    onSaveLyricsAiSettings = viewModel::setLyricsAiSettings,
+                    localLibraryGranted = viewModel.localLibraryGranted,
+                    onRequestLocalLibrary = viewModel::requestLocalLibrary,
                     onSelectCoverQuality = viewModel::setCoverQuality,
                     onSelectQuality = viewModel::setAudioQuality,
                     onSelectTransition = viewModel::setTransitionMode,

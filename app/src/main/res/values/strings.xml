@@ -358,6 +358,45 @@
     <string name="cover_medium">Sedang</string>
     <string name="cover_high">Tinggi</string>
 
+    <!-- Silence skip, explicit filter, lyrics translation, local library -->
+    <string name="settings_skip_silence_title">Lewati senyap</string>
+    <string name="settings_skip_silence_subtitle">Potong bagian hening yang terkonfirmasi saat lagu berjalan</string>
+    <string name="settings_explicit_title">Konten eksplisit</string>
+    <string name="settings_explicit_subtitle">Tampilkan atau sembunyikan lagu bertanda eksplisit</string>
+    <string name="explicit_all">Semua</string>
+    <string name="explicit_all_desc">Tampilkan lagu eksplisit dan non-eksplisit</string>
+    <string name="explicit_hide">Sembunyikan eksplisit</string>
+    <string name="explicit_hide_desc">Sembunyikan lagu bertanda eksplisit dari daftar dan antrean</string>
+    <string name="explicit_only">Hanya eksplisit</string>
+    <string name="explicit_only_desc">Tampilkan lagu bertanda eksplisit saja</string>
+    <string name="settings_section_lyrics">Lirik</string>
+    <string name="settings_section_library">Perpustakaan perangkat</string>
+    <string name="lyrics_translate_title">Terjemahan lirik</string>
+    <string name="lyrics_translate_subtitle">Terjemahkan lirik lewat provider AI pilihanmu</string>
+    <string name="lyrics_translate_sheet_subtitle">Endpoint OpenAI-compatible. Kunci disimpan hanya di perangkat ini dan tidak masuk cadangan.</string>
+    <string name="lyrics_translate_action">Terjemahkan</string>
+    <string name="lyrics_translate_no_key">Isi kunci API terjemahan di Settings dulu</string>
+    <string name="lyrics_translate_failed">Terjemahan lirik gagal</string>
+    <string name="lyrics_ai_base_url_label">URL dasar provider</string>
+    <string name="lyrics_ai_base_url_hint">Kosong = OpenRouter</string>
+    <string name="lyrics_ai_model_label">Model</string>
+    <string name="lyrics_ai_model_hint">cth. openai/gpt-4o-mini</string>
+    <string name="lyrics_ai_key_label">Kunci API</string>
+    <string name="lyrics_ai_key_hint">sk-…</string>
+    <string name="lyrics_ai_language_label">Bahasa tujuan</string>
+    <string name="lyrics_ai_language_hint">id / en</string>
+    <string name="settings_value_configured">Terkonfigurasi</string>
+    <string name="tab_local">Lokal</string>
+    <string name="local_library_title">Audio perangkat &amp; impor</string>
+    <string name="local_library_subtitle">Pindai file audio di perangkat atau impor dari penyimpanan</string>
+    <string name="local_import">Impor file</string>
+    <string name="local_scan">Pindai perangkat</string>
+    <string name="local_scanning">Memindai…</string>
+    <string name="local_import_done">%1$d file diimpor</string>
+    <string name="local_scan_failed">Pemindaian perangkat gagal</string>
+    <string name="local_empty_grant">Izinkan akses media untuk menampilkan file audio di perangkat, atau impor file untuk mulai.</string>
+    <string name="empty_local">Belum ada lagu lokal</string>
+
     <!-- Queue/cache messages -->
     <string name="queue_play_next_added">Akan diputar berikutnya</string>
     <string name="queue_added">Ditambahkan ke antrean</string>

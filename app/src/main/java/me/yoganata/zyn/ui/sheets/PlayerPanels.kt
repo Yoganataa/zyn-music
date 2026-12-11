@@ -30,6 +30,7 @@ import androidx.compose.material.icons.filled.Close
 import androidx.compose.material.icons.filled.KeyboardArrowDown
 import androidx.compose.material.icons.filled.KeyboardArrowUp
 import androidx.compose.material.icons.filled.MoreVert
+import androidx.compose.material.icons.filled.Translate
 import androidx.compose.material3.CircularProgressIndicator
 import androidx.compose.material3.DropdownMenu
 import androidx.compose.material3.DropdownMenuItem
@@ -37,6 +38,7 @@ import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
+import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
@@ -87,6 +89,7 @@ internal fun PlayerPanel(
     positionProvider: () -> Long,
     onSeek: (Long) -> Unit,
     onLoadLyrics: () -> Unit,
+    onTranslateLyrics: () -> Unit,
     onLoadRelated: () -> Unit,
     onJumpQueue: (Int) -> Unit,
     onRemoveQueue: (Collection<Int>) -> Unit,
@@ -107,7 +110,8 @@ internal fun PlayerPanel(
             karaokeEnabled = state.karaokeEnabled,
             liteMode = state.liteMode,
             isPlaying = state.isPlaying,
-            onSeek = onSeek
+            onSeek = onSeek,
+            onTranslateLyrics = onTranslateLyrics
         )
         else -> RelatedPanel(
             songs = relatedSongs,
@@ -470,7 +474,8 @@ private fun LyricsPanel(
     karaokeEnabled: Boolean,
     liteMode: Boolean,
     isPlaying: Boolean,
-    onSeek: (Long) -> Unit
+    onSeek: (Long) -> Unit,
+    onTranslateLyrics: () -> Unit
 ) {
     when (lyricsState) {
         LyricsState.Idle -> LyricsMessage(stringResource(R.string.lyrics_loading))
@@ -483,20 +488,60 @@ private fun LyricsPanel(
         LyricsState.NotFound -> LyricsMessage(stringResource(R.string.lyrics_not_found))
         LyricsState.Error -> LyricsMessage(stringResource(R.string.lyrics_error))
         is LyricsState.Loaded -> {
-            if (karaokeEnabled && lyricsState.lines.isNotEmpty()) {
-                KaraokeLyrics(
-                    lines = lyricsState.lines,
-                    positionProvider = positionProvider,
-                    durationMs = durationMs,
-                    liteMode = liteMode,
-                    isPlaying = isPlaying,
-                    onSeek = onSeek
-                )
-            } else {
-                PlainLyrics(
-                    text = lyricsState.text,
-                    showTimingNote = karaokeEnabled
-                )
+            val hasTranslation = lyricsState.translatedText.isNotBlank() ||
+                lyricsState.translatedLines.isNotEmpty()
+            Column(modifier = Modifier.fillMaxSize()) {
+                Box(modifier = Modifier.weight(1f)) {
+                    if (karaokeEnabled && lyricsState.lines.isNotEmpty()) {
+                        KaraokeLyrics(
+                            lines = if (hasTranslation &&
+                                lyricsState.translatedLines.isNotEmpty()
+                            ) {
+                                lyricsState.translatedLines
+                            } else {
+                                lyricsState.lines
+                            },
+                            positionProvider = positionProvider,
+                            durationMs = durationMs,
+                            liteMode = liteMode,
+                            isPlaying = isPlaying,
+                            onSeek = onSeek
+                        )
+                    } else {
+                        PlainLyrics(
+                            text = if (hasTranslation) {
+                                lyricsState.translatedText.ifBlank { lyricsState.text }
+                            } else {
+                                lyricsState.text
+                            },
+                            showTimingNote = karaokeEnabled
+                        )
+                    }
+                }
+                Row(
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .padding(horizontal = 20.dp, vertical = 8.dp),
+                    horizontalArrangement = Arrangement.End,
+                    verticalAlignment = Alignment.CenterVertically
+                ) {
+                    if (lyricsState.isTranslating) {
+                        CircularProgressIndicator(modifier = Modifier.size(18.dp))
+                        Spacer(Modifier.width(8.dp))
+                    }
+                    TextButton(
+                        onClick = onTranslateLyrics,
+                        enabled = !lyricsState.isTranslating
+                    ) {
+                        Icon(
+                            imageVector = Icons.Default.Translate,
+                            contentDescription = null,
+                            modifier = Modifier.size(18.dp)
+                        )
+                        Spacer(Modifier.width(6.dp))
+                        Text(stringResource(R.string.lyrics_translate_action))
+                    }
+                }
             }
         }
     }

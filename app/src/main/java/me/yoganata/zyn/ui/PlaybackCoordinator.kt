@@ -36,6 +36,7 @@ import me.yoganata.zyn.data.local.AudioQuality
 import me.yoganata.zyn.data.local.QueueSnapshot
 import me.yoganata.zyn.data.local.TransitionMode
 import me.yoganata.zyn.data.local.toHistoryEntity
+import me.yoganata.zyn.data.model.ExplicitFilter
 import me.yoganata.zyn.data.model.Song
 import me.yoganata.zyn.player.PlaybackHistory
 import me.yoganata.zyn.player.PlaybackService
@@ -88,7 +89,12 @@ class PlaybackCoordinator(
             discoveryLevel = prefs.discoveryLevel,
             favoriteArtists = prefs.favoriteArtists,
             favoriteGenres = prefs.favoriteGenres,
-            dynamicColorEnabled = prefs.dynamicColorEnabled
+            dynamicColorEnabled = prefs.dynamicColorEnabled,
+            skipSilenceEnabled = prefs.skipSilenceEnabled,
+            explicitFilter = ExplicitFilter.fromPreferences(
+                hideExplicit = prefs.hideExplicitContent,
+                explicitOnly = prefs.explicitOnlyContent
+            )
         )
     )
     val state: StateFlow<PlayerUiState> = _state.asStateFlow()
@@ -162,6 +168,7 @@ class PlaybackCoordinator(
                     mc.addListener(playerListener)
                     syncPlayerState(mc)
                     pushNotificationState()
+                    pushSkipSilenceState()
                 }
             }
         }, MoreExecutors.directExecutor())
@@ -723,9 +730,14 @@ class PlaybackCoordinator(
 
     /** Resolves a song's local or remote URI and builds the player item. */
     private suspend fun resolveMediaItem(song: Song): MediaItem {
+        val localUri = song.localUri?.takeIf { it.isNotBlank() }
         val localPath = offlineDao.getLocalPath(song.videoId)
         val targetBitrate = _state.value.audioQuality.targetBps
-        val uri = if (localPath != null && File(localPath).exists()) {
+        // Imported files carry their own content URI; only the offline cache
+        // is checked on disk, so a deleted import surfaces as a load failure.
+        val uri = if (localUri != null) {
+            Uri.parse(localUri)
+        } else if (localPath != null && File(localPath).exists()) {
             Uri.fromFile(File(localPath))
         } else {
             Uri.parse(innerTube.resolveAudioStreamUrl(song.videoId, targetBitrate))
@@ -932,6 +944,14 @@ class PlaybackCoordinator(
         notificationFavorite = favorite
         notificationRepeat = repeat
         pushNotificationState()
+    }
+
+    @OptIn(UnstableApi::class)
+    private fun pushSkipSilenceState() {
+        val args = Bundle().apply {
+            putBoolean(PlaybackService.EXTRA_SKIP_SILENCE, _state.value.skipSilenceEnabled)
+        }
+        sendSessionCommand(PlaybackService.ACTION_SKIP_SILENCE, args)
     }
 
     @OptIn(UnstableApi::class)
@@ -1349,6 +1369,23 @@ class PlaybackCoordinator(
     fun setAudioQuality(quality: AudioQuality) {
         prefs.audioQuality = quality
         _state.update { it.copy(audioQuality = quality) }
+    }
+
+    /** Saves the silence-skip switch and pushes it to the service players. */
+    fun setSkipSilenceEnabled(enabled: Boolean) {
+        prefs.skipSilenceEnabled = enabled
+        _state.update { it.copy(skipSilenceEnabled = enabled) }
+        val args = Bundle().apply {
+            putBoolean(PlaybackService.EXTRA_SKIP_SILENCE, enabled)
+        }
+        sendSessionCommand(PlaybackService.ACTION_SKIP_SILENCE, args)
+    }
+
+    /** Applies the explicit filter and persists both switches behind it. */
+    fun setExplicitFilter(filter: ExplicitFilter) {
+        prefs.hideExplicitContent = filter == ExplicitFilter.HIDE_EXPLICIT
+        prefs.explicitOnlyContent = filter == ExplicitFilter.EXPLICIT_ONLY
+        _state.update { it.copy(explicitFilter = filter) }
     }
     /** Sets the sleep timer in minutes, or `null` to turn it off. */
     fun setSleepTimer(minutes: Int?) {

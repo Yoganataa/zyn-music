@@ -18,10 +18,17 @@ sealed interface LyricsState {
      * @property text Plain text that can always be displayed.
      * @property lines Timed karaoke lines; empty when LRCLIB has no synchronized
      * lyrics for this song.
+     * @property translatedText Translated plain text, empty until translation
+     * succeeds for this song.
+     * @property translatedLines Translated timed lines aligned with [lines].
+     * @property isTranslating True while a translation request is running.
      */
     data class Loaded(
         val text: String,
-        val lines: List<LyricLine> = emptyList()
+        val lines: List<LyricLine> = emptyList(),
+        val translatedText: String = "",
+        val translatedLines: List<LyricLine> = emptyList(),
+        val isTranslating: Boolean = false
     ) : LyricsState
 
     /** The lyrics service could not find this song. */

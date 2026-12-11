@@ -115,9 +115,21 @@ player handles normal playback; the spare player is used only by crossfade.
 `ForwardingSimpleBasePlayer` keeps the notification and controller alive across
 the handoff. Do not move playback into the ViewModel or the UI.
 
+Silence skipping is service-owned. `SilenceDetectorAudioProcessor` watches the
+PCM the renderer feeds it and reports passages silent for about two seconds;
+`InstantSilenceDetector` is the pure, unit-tested frame counter behind it. The
+service confirms a passage after a short delay, then seeks about 15 s ahead
+(never past the last half second, never on tracks under 15 s). Both players
+also carry ExoPlayer's own `skipSilenceEnabled` for the coarse cut. The switch
+travels from `PlaybackCoordinator` as the `ACTION_SKIP_SILENCE` session
+command, and the service re-reads it after a handoff.
+
 ## Data and remote
 
-- Room is version 5 with migrations `1→2`, `2→3`, `3→4`, and `4→5`. Song
+- Room is version 5 with migrations `1→2`, `2→3`, `3→4`, and `4→5` (no schema
+  change in the silence/explicit/lyrics/local-library batch; the new prefs live
+  in SharedPreferences and `Song.isExplicit`/`localUri` ride along in JSON
+  snapshots only). Song
   metadata is duplicated across entities by design; `SongEntities.kt` owns the
   `Song → entity` mappers. New entity fields need a version bump and a
   migration, never destructive fallback on an existing install. Playlist
@@ -127,7 +139,21 @@ the handoff. Do not move playback into the ViewModel or the UI.
   `library_artists`; those rows keep the metadata the Collection grid needs.
 - `InnerTubeClient` is the remote boundary: WEB_REMIX for browse/search, VISIONOS
   for playback, LRCLIB for lyrics. `InnerTubeParser` is pure and unit-tested.
-  Playback must not use ANDROID_VR; it returns `LOGIN_REQUIRED`.
+  Playback must not use ANDROID_VR; it returns `LOGIN_REQUIRED`. `ExplicitFilter`
+  (`data/model/ExplicitFilter.kt`) drops songs by YouTube's
+  `MUSIC_EXPLICIT_BADGE` mark at the UI boundary only — stored rows keep their
+  metadata, explicit-only wins over hide-explicit, and local tracks (no badge)
+  are treated as clean.
+- `LyricsTranslator` (`data/remote/LyricsTranslator.kt`) is a small
+  OpenAI-compatible chat client for lyric translation. The base URL, model,
+  API key, and target language live in Settings (`AppPreferences`); the key
+  stays in the app-private prefs file and is never written to a backup. Any
+  provider failure returns the original lines, so the panel never blanks.
+- The device-local library lives in `data/local/LocalLibrary.kt`: picked
+  imports persist as JSON in `filesDir/local_library.json`, and the MediaStore
+  scan runs only after the user grants media access. Local songs carry
+  `localUri` and play by content URI; they never enter favorites, history, or
+  stats unless played from the local section.
 - `HomeFeedCache` keeps the last good Home feed and chips. An empty response must
   not overwrite good songs; Home falls back to local quick picks.
 - `PersonalHomeCache` (version 2) keeps personal rows, including their genre id,

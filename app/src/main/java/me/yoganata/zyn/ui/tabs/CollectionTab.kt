@@ -52,6 +52,7 @@ import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.OutlinedButton
 import androidx.compose.material3.SwipeToDismissBox
 import androidx.compose.material3.SwipeToDismissBoxValue
+import androidx.compose.material3.CircularProgressIndicator
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
 import androidx.compose.material3.rememberSwipeToDismissBoxState
@@ -111,6 +112,7 @@ import me.yoganata.zyn.ui.SECTION_OFFLINE
 import me.yoganata.zyn.ui.SECTION_HISTORY
 import me.yoganata.zyn.ui.SECTION_ALBUMS
 import me.yoganata.zyn.ui.SECTION_ARTISTS
+import me.yoganata.zyn.ui.SECTION_LOCAL
 import me.yoganata.zyn.ui.sortAlbums
 import me.yoganata.zyn.ui.sortArtists
 import me.yoganata.zyn.ui.sortPlaylists
@@ -133,6 +135,9 @@ internal fun CollectionTab(
     history: List<Song>,
     playlists: List<PlaylistWithSongs>,
     offlineSongs: List<Song>,
+    localSongs: List<Song>,
+    localLibraryGranted: Boolean,
+    isScanningLocalLibrary: Boolean,
     albums: List<LibraryAlbumEntity>,
     artists: List<LibraryArtistEntity>,
     remotePlaylist: ExploreSearch.RemotePlaylistState?,
@@ -199,6 +204,9 @@ internal fun CollectionTab(
             history = history,
             playlists = playlists,
             offlineSongs = offlineSongs,
+            localSongs = localSongs,
+            localLibraryGranted = localLibraryGranted,
+            isScanningLocalLibrary = isScanningLocalLibrary,
             albums = albums,
             artists = artists,
             songListState = songListState,
@@ -230,6 +238,9 @@ private fun CollectionSection(
     history: List<Song>,
     playlists: List<PlaylistWithSongs>,
     offlineSongs: List<Song>,
+    localSongs: List<Song>,
+    localLibraryGranted: Boolean,
+    isScanningLocalLibrary: Boolean,
     albums: List<LibraryAlbumEntity>,
     artists: List<LibraryArtistEntity>,
     songListState: SongListState,
@@ -256,6 +267,7 @@ private fun CollectionSection(
             playlists = playlists,
             favorites = favorites,
             offlineSongs = offlineSongs,
+            localSongCount = localSongs.size,
             history = history,
             albumCount = albums.size,
             artistCount = artists.size,
@@ -266,6 +278,17 @@ private fun CollectionSection(
             updateVersion = updateVersion,
             updateState = updateState,
             onOpenUpdate = onOpenUpdate
+        )
+        SECTION_LOCAL -> LocalLibrarySection(
+            viewModel = viewModel,
+            songs = localSongs,
+            granted = localLibraryGranted,
+            isScanning = isScanningLocalLibrary,
+            state = songListState,
+            isActiveQueue = activeSourceKey == QueueSourceKey.LOCAL_LIBRARY,
+            isPlaying = isPlaying,
+            onBack = onBack,
+            onAddToPlaylist = onAddToPlaylist
         )
         SECTION_ALBUMS -> LibraryAlbumList(
             albums = albums,
@@ -440,6 +463,133 @@ private fun SongCollectionDetailSection(
         onManage = onManage,
         sortable = sortable
     )
+}
+
+/**
+ * Device-local audio section: picked imports plus the MediaStore scan.
+ * Local rows play by content URI and never enter YouTube history or stats.
+ */
+@Composable
+private fun LocalLibrarySection(
+    viewModel: MainViewModel,
+    songs: List<Song>,
+    granted: Boolean,
+    isScanning: Boolean,
+    state: SongListState,
+    isActiveQueue: Boolean,
+    isPlaying: Boolean,
+    onBack: () -> Unit,
+    onAddToPlaylist: (Song) -> Unit
+) {
+    val importLauncher = androidx.activity.compose.rememberLauncherForActivityResult(
+        androidx.activity.result.contract.ActivityResultContracts.GetMultipleContents()
+    ) { uris ->
+        if (uris.isNotEmpty()) viewModel.importLocalFiles(uris)
+    }
+    val permissionLauncher = androidx.activity.compose.rememberLauncherForActivityResult(
+        androidx.activity.result.contract.ActivityResultContracts.RequestPermission()
+    ) { hasPermission ->
+        if (hasPermission) viewModel.requestLocalLibrary()
+    }
+    val title = stringResource(R.string.tab_local)
+    Column(modifier = Modifier.fillMaxSize()) {
+        DetailHeader(
+            title = title,
+            subtitle = pluralStringResource(
+                R.plurals.playlist_song_count,
+                songs.size,
+                songs.size
+            ),
+            onBack = onBack,
+            onManage = { viewModel.refreshLocalLibrary() }
+        )
+        Row(
+            modifier = Modifier
+                .fillMaxWidth()
+                .padding(horizontal = 20.dp, vertical = 6.dp),
+            horizontalArrangement = Arrangement.spacedBy(10.dp)
+        ) {
+            TextButton(
+                onClick = {
+                    importLauncher.launch("audio/*")
+                }
+            ) {
+                Text(stringResource(R.string.local_import))
+            }
+            TextButton(
+                onClick = {
+                    if (granted) {
+                        viewModel.refreshLocalLibrary()
+                    } else {
+                        permissionLauncher.launch(
+                            if (android.os.Build.VERSION.SDK_INT >= 33) {
+                                android.Manifest.permission.READ_MEDIA_AUDIO
+                            } else {
+                                android.Manifest.permission.READ_EXTERNAL_STORAGE
+                            }
+                        )
+                    }
+                }
+            ) {
+                Text(
+                    stringResource(
+                        if (isScanning) R.string.local_scanning else R.string.local_scan
+                    )
+                )
+            }
+        }
+        if (!granted && songs.isEmpty()) {
+            Column(
+                modifier = Modifier
+                    .fillMaxSize()
+                    .padding(horizontal = 24.dp),
+                horizontalAlignment = Alignment.CenterHorizontally,
+                verticalArrangement = Arrangement.Center
+            ) {
+                Text(
+                    text = stringResource(R.string.local_empty_grant),
+                    style = MaterialTheme.typography.bodyMedium,
+                    color = MaterialTheme.colorScheme.onSurfaceVariant,
+                    textAlign = androidx.compose.ui.text.style.TextAlign.Center
+                )
+            }
+            return@Column
+        }
+        if (isScanning) {
+            Box(
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .padding(vertical = 12.dp),
+                contentAlignment = Alignment.Center
+            ) {
+                CircularProgressIndicator()
+            }
+        }
+        SongCollectionDetail(
+            title = title,
+            songs = songs,
+            emptyText = stringResource(R.string.empty_local),
+            state = state,
+            showDownload = false,
+            isActiveQueue = isActiveQueue,
+            isPlaying = isPlaying,
+            onBack = onBack,
+            onPlayAll = { viewModel.playAll(it, title, QueueSourceKey.LOCAL_LIBRARY) },
+            onPlayAllShuffled = {
+                viewModel.playAllShuffled(it, title, QueueSourceKey.LOCAL_LIBRARY)
+            },
+            onDownloadAll = null,
+            onPlaySong = { song, list ->
+                viewModel.playSongFromList(song, list, title, QueueSourceKey.LOCAL_LIBRARY)
+            },
+            onToggleFavorite = viewModel::toggleFavorite,
+            onToggleOffline = { /* Local files need no download. */ },
+            onAddToPlaylist = onAddToPlaylist,
+            onPlayNext = viewModel::playNextInQueue,
+            onAddToQueue = viewModel::addToQueue,
+            sortable = true
+        )
+    }
 }
 
 /**

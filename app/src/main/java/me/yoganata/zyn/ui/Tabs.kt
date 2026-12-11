@@ -11,3 +11,4 @@ internal const val SECTION_OFFLINE = 3
 internal const val SECTION_HISTORY = 4
 internal const val SECTION_ALBUMS = 5
 internal const val SECTION_ARTISTS = 6
+internal const val SECTION_LOCAL = 7

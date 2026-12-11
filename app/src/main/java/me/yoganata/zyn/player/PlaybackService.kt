@@ -15,7 +15,10 @@ import androidx.media3.common.Player
 import androidx.media3.common.TrackSelectionParameters
 import androidx.media3.common.util.UnstableApi
 import androidx.media3.exoplayer.DefaultLoadControl
+import androidx.media3.exoplayer.DefaultRenderersFactory
 import androidx.media3.exoplayer.ExoPlayer
+import androidx.media3.exoplayer.audio.AudioSink
+import androidx.media3.exoplayer.audio.DefaultAudioSink
 import androidx.media3.session.MediaSession
 import androidx.media3.session.MediaSessionService
 import androidx.media3.session.SessionCommand
@@ -27,6 +30,7 @@ import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.Job
 import kotlinx.coroutines.SupervisorJob
 import kotlinx.coroutines.cancel
+import kotlinx.coroutines.channels.Channel
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.launch
 import me.yoganata.zyn.data.local.AppPreferences
@@ -68,6 +72,15 @@ class PlaybackService : MediaSessionService() {
     private var pausedByFocus = false
     private var notificationFavorite = false
     private var notificationRepeat = RepeatOption.OFF
+    private var skipSilenceEnabled = false
+
+    /** PCM watcher shared by both players; reports confirmed silent passages. */
+    private val silenceDetector = SilenceDetectorAudioProcessor()
+
+    /** Generations the detector flagged; the service confirms and seeks. */
+    private val silenceCandidates = Channel<Long>(Channel.CONFLATED)
+
+    private var silenceJob: Job? = null
 
     /** Keeps the notification labels in the language picked in Settings. */
     override fun attachBaseContext(newBase: Context) {
@@ -86,6 +99,12 @@ class PlaybackService : MediaSessionService() {
             .build()
 
         audioFocus = PlaybackAudioFocus(this) { handleAudioFocusChange(it) }
+        skipSilenceEnabled = AppPreferences(this).skipSilenceEnabled
+        silenceDetector.enabled = skipSilenceEnabled
+        silenceDetector.onSilenceConfirmed = { generation ->
+            silenceCandidates.trySend(generation)
+        }
+        silenceJob = scope.launch { watchForSilence() }
         primaryPlayer = createPlayer(audioAttributes)
         sessionPlayer = SwappablePlayer(primaryPlayer)
 
@@ -158,14 +177,28 @@ class PlaybackService : MediaSessionService() {
             )
             .build()
 
+        val renderersFactory = object : DefaultRenderersFactory(this) {
+            override fun buildAudioSink(
+                context: Context,
+                enableFloatOutput: Boolean,
+                enableAudioOutputPlaybackParams: Boolean
+            ): AudioSink =
+                DefaultAudioSink.Builder(context)
+                    .setEnableFloatOutput(enableFloatOutput)
+                    .setAudioProcessors(arrayOf(silenceDetector))
+                    .build()
+        }
+
         val player = ExoPlayer.Builder(this)
             .setLoadControl(loadControl)
+            .setRenderersFactory(renderersFactory)
             // Focus is managed by the service so two players can overlap.
             .setAudioAttributes(audioAttributes, false)
             .setHandleAudioBecomingNoisy(true)
             .setWakeMode(C.WAKE_MODE_NETWORK)
             .build()
         player.trackSelectionParameters = offloadParameters
+        player.skipSilenceEnabled = skipSilenceEnabled
         return player
     }
 
@@ -357,6 +390,7 @@ class PlaybackService : MediaSessionService() {
                 .add(SessionCommand(ACTION_TOGGLE_FAVORITE, Bundle.EMPTY))
                 .add(SessionCommand(ACTION_CYCLE_REPEAT, Bundle.EMPTY))
                 .add(SessionCommand(ACTION_UPDATE_NOTIFICATION, Bundle.EMPTY))
+                .add(SessionCommand(ACTION_SKIP_SILENCE, Bundle.EMPTY))
                 .build()
             val result = MediaSession.ConnectionResult.AcceptedResultBuilder(session, controller)
                 .setAvailableSessionCommands(commands)
@@ -393,8 +427,42 @@ class PlaybackService : MediaSessionService() {
                     ) { RepeatOption.OFF }
                     applyNotificationButtons()
                 }
+                ACTION_SKIP_SILENCE -> {
+                    skipSilenceEnabled = args.getBoolean(
+                        EXTRA_SKIP_SILENCE,
+                        skipSilenceEnabled
+                    )
+                    primaryPlayer.skipSilenceEnabled = skipSilenceEnabled
+                    secondaryPlayer?.skipSilenceEnabled = skipSilenceEnabled
+                    silenceDetector.enabled = skipSilenceEnabled
+                }
             }
             return Futures.immediateFuture(SessionResult(SessionResult.RESULT_SUCCESS))
+        }
+    }
+
+    /**
+     * Confirms flagged silent passages and seeks past them. A passage is only
+     * skipped when it is still confirmed after a short delay, so a quiet
+     * musical break that resumes is left alone. Runs on the session player,
+     * which is the same player the controller sees.
+     */
+    private suspend fun watchForSilence() {
+        for (generation in silenceCandidates) {
+            if (!skipSilenceEnabled) continue
+            val player = sessionPlayer
+            if (!player.isPlaying) continue
+            if (!silenceDetector.isStillSilent(generation)) continue
+            val mediaItemId = player.currentMediaItem?.mediaId
+            delay(SILENCE_CONFIRM_DELAY_MS)
+            if (!skipSilenceEnabled) continue
+            if (!player.isPlaying) continue
+            if (player.currentMediaItem?.mediaId != mediaItemId) continue
+            if (!silenceDetector.isStillSilent(generation)) continue
+            val target = instantSilenceSeekTarget(player.currentPosition, player.duration)
+                ?: continue
+            silenceDetector.resetTracking()
+            player.seekTo(target)
         }
     }
 
@@ -444,6 +512,7 @@ class PlaybackService : MediaSessionService() {
 
     override fun onDestroy() {
         if (::sessionPlayer.isInitialized) sessionPlayer.removeListener(widgetListener)
+        silenceJob?.cancel()
         crossfadeJob?.cancel()
         mediaSession?.release()
         mediaSession = null
@@ -480,11 +549,16 @@ class PlaybackService : MediaSessionService() {
         const val EXTRA_NOTIFICATION_FAVORITE = "notification_favorite"
         const val EXTRA_NOTIFICATION_REPEAT = "notification_repeat"
 
+        /** Pushes the skip-silence switch from the UI to the service. */
+        const val ACTION_SKIP_SILENCE = "me.yoganata.zyn.SKIP_SILENCE"
+        const val EXTRA_SKIP_SILENCE = "skip_silence_enabled"
+
         const val EXTRA_MEDIA_ITEM = "media_item"
         const val EXTRA_DURATION_MS = "duration_ms"
         const val DEFAULT_CROSSFADE_MS = 6_000L
 
         private const val CROSSFADE_STEP_MS = 100L
         private const val CROSSFADE_READY_TIMEOUT_MS = 2_000L
+        private const val SILENCE_CONFIRM_DELAY_MS = 200L
     }
 }

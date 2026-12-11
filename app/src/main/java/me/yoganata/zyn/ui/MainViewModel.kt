@@ -41,6 +41,7 @@ import me.yoganata.zyn.data.model.ArtistSuggestion
 import me.yoganata.zyn.data.model.ArtistSuggestions
 import me.yoganata.zyn.data.model.CollectionSummary
 import me.yoganata.zyn.data.model.DiscoveryLevel
+import me.yoganata.zyn.data.model.ExplicitFilter
 import me.yoganata.zyn.data.model.GenreCatalog
 import me.yoganata.zyn.data.model.HomeChip
 import me.yoganata.zyn.data.model.HomeChipMapper
@@ -92,7 +93,11 @@ data class PlayerUiState(
     val discoveryLevel: DiscoveryLevel = DiscoveryLevel.BALANCED,
     val favoriteArtists: List<String> = emptyList(),
     val favoriteGenres: List<String> = emptyList(),
-    val dynamicColorEnabled: Boolean = true
+    val dynamicColorEnabled: Boolean = true,
+    /** Skip confirmed silent passages during playback. */
+    val skipSilenceEnabled: Boolean = false,
+    /** Which explicit tracks lists and queues show. */
+    val explicitFilter: ExplicitFilter = ExplicitFilter.ALL
 )
 
 /** Last negative feedback, used by the "Undo" snackbar in the UI. */
@@ -121,6 +126,17 @@ class MainViewModel(application: Application) : AndroidViewModel(application) {
     private val offlineDao = app.database.offlineDao()
     private val offlineManager = app.offlineManager
     private val backup = BackupController(app, app.database, viewModelScope) { _statusMessage.value = it }
+    private val localLibrary = app.localLibrary
+
+    /** Imported device files plus the MediaStore scan, merged for the section. */
+    val localSongs: StateFlow<List<Song>> = combine(
+        localLibrary.imported,
+        localLibrary.deviceSongs
+    ) { imported, device ->
+        (imported + device).distinctBy { it.videoId }
+    }.stateIn(viewModelScope, SharingStarted.WhileSubscribed(5_000), emptyList())
+
+    val isScanningLocalLibrary: StateFlow<Boolean> = localLibrary.isScanning
     private val statsRecorder = app.statsRecorder
     private val personalHome = PersonalHomeCoordinator(app, prefs, innerTube, deviceProfile)
     private val artistSearch = ArtistSearch(innerTube, viewModelScope) { app.hasNetwork() }
@@ -302,7 +318,10 @@ class MainViewModel(application: Application) : AndroidViewModel(application) {
         scope = viewModelScope,
         prefs = prefs,
         onStatus = { _statusMessage.value = it },
-        onLyricsReset = { _lyricsState.value = LyricsState.Idle },
+        onLyricsReset = {
+            lyricsTranslationJob?.cancel()
+            _lyricsState.value = LyricsState.Idle
+        },
         onRelatedReset = {
             relatedJob?.cancel()
             _isLoadingRelated.value = false
@@ -354,6 +373,10 @@ class MainViewModel(application: Application) : AndroidViewModel(application) {
     val activeDownloads: StateFlow<List<Song>> = offlineDownloads.active
 
     init {
+        app.localLibraryStatus = { _statusMessage.value = it }
+        if (prefs.localLibraryGranted) {
+            localLibrary.scanDeviceLibrary()
+        }
         loadHomeQuickPicks()
         viewModelScope.launch { _offlineStorage.value = offlineManager.storageByVideoId() }
         // Personalization must not compete with the first frame for IO/CPU.
@@ -1137,6 +1160,9 @@ class MainViewModel(application: Application) : AndroidViewModel(application) {
         loadExplore()
     }
 
+    private val lyricsTranslator = app.lyricsTranslator
+    private var lyricsTranslationJob: Job? = null
+
     /** Fetches plain and synchronized lyrics from LRCLIB for the current song. */
     fun loadLyricsForCurrent() {
         val song = playback.state.value.currentSong ?: return
@@ -1162,6 +1188,88 @@ class MainViewModel(application: Application) : AndroidViewModel(application) {
                 }
             }
         }
+    }
+
+    /** Translates the loaded lyrics through the configured AI provider. */
+    fun translateLyricsForCurrent() {
+        val song = playback.state.value.currentSong ?: return
+        val loaded = _lyricsState.value as? LyricsState.Loaded ?: return
+        if (loaded.isTranslating) return
+        val baseUrl = prefs.lyricsAiBaseUrl
+        val model = prefs.lyricsAiModel
+        val apiKey = prefs.lyricsAiApiKey
+        if (apiKey.isBlank() && baseUrl.isBlank()) {
+            _statusMessage.value = UiMessage(R.string.lyrics_translate_no_key)
+            return
+        }
+        val targetCode = prefs.lyricsTranslationLanguage.ifBlank {
+            prefs.appLanguage.code
+        }
+        val targetName = lyricLanguageName(targetCode)
+        val sourceLines = if (loaded.lines.isNotEmpty()) {
+            loaded.lines.map { it.text }
+        } else {
+            loaded.text.lines()
+        }
+        if (sourceLines.all { it.isBlank() }) return
+        lyricsTranslationJob?.cancel()
+        _lyricsState.value = loaded.copy(isTranslating = true)
+        lyricsTranslationJob = viewModelScope.launch {
+            try {
+                val translated = lyricsTranslator.translateLines(
+                    lines = sourceLines,
+                    baseUrl = baseUrl,
+                    model = model,
+                    apiKey = apiKey,
+                    targetLanguageName = targetName
+                )
+                if (playback.state.value.currentSong?.videoId != song.videoId) return@launch
+                val current = _lyricsState.value as? LyricsState.Loaded ?: return@launch
+                if (translated == sourceLines) {
+                    _lyricsState.value = current.copy(isTranslating = false)
+                    _statusMessage.value = UiMessage(R.string.lyrics_translate_failed)
+                    return@launch
+                }
+                val translatedTimed = if (current.lines.isNotEmpty() &&
+                    translated.size == current.lines.size
+                ) {
+                    current.lines.mapIndexed { index, line ->
+                        line.copy(text = translated[index])
+                    }
+                } else {
+                    emptyList()
+                }
+                _lyricsState.value = current.copy(
+                    translatedText = translated.joinToString("\n"),
+                    translatedLines = translatedTimed,
+                    isTranslating = false
+                )
+            } catch (e: CancellationException) {
+                throw e
+            } catch (e: Exception) {
+                Log.w("Zyn", "Failed to translate lyrics", e)
+                val current = _lyricsState.value as? LyricsState.Loaded
+                if (current != null) {
+                    _lyricsState.value = current.copy(isTranslating = false)
+                }
+                _statusMessage.value = UiMessage(R.string.lyrics_translate_failed)
+            }
+        }
+    }
+
+    /** Human-readable language name sent to the translation provider. */
+    private fun lyricLanguageName(code: String): String = when (code.lowercase()) {
+        "id", "in" -> "Indonesian"
+        "en" -> "English"
+        else -> code.ifBlank { "English" }
+    }
+
+    /** Saves the AI lyrics provider settings. The key never enters a backup. */
+    fun setLyricsAiSettings(baseUrl: String, model: String, apiKey: String, language: String) {
+        prefs.lyricsAiBaseUrl = baseUrl
+        prefs.lyricsAiModel = model
+        prefs.lyricsAiApiKey = apiKey
+        prefs.lyricsTranslationLanguage = language
     }
 
     /**
@@ -1234,6 +1342,48 @@ class MainViewModel(application: Application) : AndroidViewModel(application) {
     fun setKaraokeEnabled(enabled: Boolean) {
         prefs.karaokeEnabled = enabled
         playback.updateState { it.copy(karaokeEnabled = enabled) }
+    }
+
+    /** Saves the silence-skip switch and pushes it to the service players. */
+    fun setSkipSilenceEnabled(enabled: Boolean) {
+        playback.setSkipSilenceEnabled(enabled)
+    }
+
+    /** Saved AI provider settings for lyric translation. */
+    val lyricsAiBaseUrl: String get() = prefs.lyricsAiBaseUrl
+    val lyricsAiModel: String get() = prefs.lyricsAiModel
+    val lyricsAiApiKey: String get() = prefs.lyricsAiApiKey
+    val lyricsTranslationLanguage: String get() = prefs.lyricsTranslationLanguage
+
+    /** True once the user granted media access for the local library. */
+    val localLibraryGranted: Boolean get() = prefs.localLibraryGranted
+
+    /** Asks the system for media access, then scans the device library. */
+    fun requestLocalLibrary() {
+        if (!prefs.localLibraryGranted) {
+            prefs.localLibraryGranted = true
+        }
+        localLibrary.scanDeviceLibrary()
+    }
+
+    /** Remembers picked audio files as imported local tracks. */
+    fun importLocalFiles(uris: List<Uri>) {
+        localLibrary.addImported(uris)
+    }
+
+    /** Removes one imported local file from the local library. */
+    fun removeLocalImport(song: Song) {
+        localLibrary.removeImported(song)
+    }
+
+    /** Re-scans MediaStore for device audio files. */
+    fun refreshLocalLibrary() {
+        localLibrary.scanDeviceLibrary()
+    }
+
+    /** Saves the explicit-content filter. */
+    fun setExplicitFilter(filter: ExplicitFilter) {
+        playback.setExplicitFilter(filter)
     }
 
     /** Saves the cover decode quality. */

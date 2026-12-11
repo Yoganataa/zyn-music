@@ -20,4 +20,7 @@ object QueueSourceKey {
 
     /** A radio queue seeded by one song, so Play can tell it is already active. */
     fun radio(seedVideoId: String): String = "radio:$seedVideoId"
+
+    /** The device-local library queue, so Play can tell it is already active. */
+    const val LOCAL_LIBRARY = "local_library"
 }

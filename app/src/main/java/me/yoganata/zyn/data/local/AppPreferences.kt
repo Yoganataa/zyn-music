@@ -219,6 +219,49 @@ class AppPreferences(context: Context) {
         get() = prefs.getBoolean(KEY_KARAOKE, true)
         set(value) = prefs.edit().putBoolean(KEY_KARAOKE, value).apply()
 
+    /** Skip confirmed silent passages during playback. Off by default. */
+    var skipSilenceEnabled: Boolean
+        get() = prefs.getBoolean(KEY_SKIP_SILENCE, false)
+        set(value) = prefs.edit().putBoolean(KEY_SKIP_SILENCE, value).apply()
+
+    /** Hide tracks YouTube marks as explicit from lists and queues. */
+    var hideExplicitContent: Boolean
+        get() = prefs.getBoolean(KEY_HIDE_EXPLICIT, false)
+        set(value) = prefs.edit().putBoolean(KEY_HIDE_EXPLICIT, value).apply()
+
+    /** Show only explicit tracks. Wins over [hideExplicitContent]. */
+    var explicitOnlyContent: Boolean
+        get() = prefs.getBoolean(KEY_EXPLICIT_ONLY, false)
+        set(value) = prefs.edit().putBoolean(KEY_EXPLICIT_ONLY, value).apply()
+
+    /** Base URL for the lyrics translation provider. Blank means OpenRouter. */
+    var lyricsAiBaseUrl: String
+        get() = prefs.getString(KEY_LYRICS_AI_BASE_URL, "").orEmpty()
+        set(value) = prefs.edit().putString(KEY_LYRICS_AI_BASE_URL, value.trim()).apply()
+
+    /** Model for the lyrics translation provider. */
+    var lyricsAiModel: String
+        get() = prefs.getString(KEY_LYRICS_AI_MODEL, "").orEmpty()
+        set(value) = prefs.edit().putString(KEY_LYRICS_AI_MODEL, value.trim()).apply()
+
+    /**
+     * API key for the lyrics translation provider. Stored in the app-private
+     * preferences file, never in a backup; cleared when the user removes it.
+     */
+    var lyricsAiApiKey: String
+        get() = prefs.getString(KEY_LYRICS_AI_API_KEY, "").orEmpty()
+        set(value) = prefs.edit().putString(KEY_LYRICS_AI_API_KEY, value.trim()).apply()
+
+    /** Target language code for lyric translation, e.g. "id" or "en". */
+    var lyricsTranslationLanguage: String
+        get() = prefs.getString(KEY_LYRICS_TRANSLATION_LANGUAGE, "").orEmpty()
+        set(value) = prefs.edit().putString(KEY_LYRICS_TRANSLATION_LANGUAGE, value.trim()).apply()
+
+    /** True once the user has granted media access for the local library. */
+    var localLibraryGranted: Boolean
+        get() = prefs.getBoolean(KEY_LOCAL_LIBRARY_GRANTED, false)
+        set(value) = prefs.edit().putBoolean(KEY_LOCAL_LIBRARY_GRANTED, value).apply()
+
     /** Last silent update check, epoch millis. */
     var lastUpdateCheckAt: Long
         get() = prefs.getLong(KEY_LAST_UPDATE_CHECK, 0L)
@@ -268,5 +311,13 @@ class AppPreferences(context: Context) {
         private const val KEY_WIDGET_ARTIST = "widget_artist"
         private const val KEY_WIDGET_ARTWORK = "widget_artwork"
         private const val KEY_WIDGET_PLAYING = "widget_playing"
+        private const val KEY_SKIP_SILENCE = "skip_silence_enabled"
+        private const val KEY_HIDE_EXPLICIT = "hide_explicit_content"
+        private const val KEY_EXPLICIT_ONLY = "explicit_only_content"
+        private const val KEY_LYRICS_AI_BASE_URL = "lyrics_ai_base_url"
+        private const val KEY_LYRICS_AI_MODEL = "lyrics_ai_model"
+        private const val KEY_LYRICS_AI_API_KEY = "lyrics_ai_api_key"
+        private const val KEY_LYRICS_TRANSLATION_LANGUAGE = "lyrics_translation_language"
+        private const val KEY_LOCAL_LIBRARY_GRANTED = "local_library_granted"
     }
 }

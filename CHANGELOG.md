@@ -9,6 +9,19 @@ and versions follow [Semantic Versioning](https://semver.org/).
 
 ### Added
 
+- **Skip silence** (Settings → Pemutaran) cuts confirmed quiet passages while a
+  track plays, using a small PCM detector in the service plus ExoPlayer's own
+  silence skipping.
+- **Explicit content** filter (Settings → Pemutaran): show everything, hide
+  tracks YouTube marks explicit, or show explicits only. The mark comes from
+  YouTube's `MUSIC_EXPLICIT_BADGE` on each row; stored rows keep working.
+- **Lyrics translation** through your own OpenAI-compatible provider: set the
+  base URL, model, API key, and target language in Settings → Lyrics, then tap
+  **Translate** under the lyrics. The key stays on the device and is excluded
+  from backups; failures keep the original lyrics on screen.
+- **Device library** (Collection → Local): import audio files through the
+  system picker and scan the device's MediaStore. Local tracks play by content
+  URI with no network and never enter YouTube history or stats.
 - Every song row and the player and queue menus offer **Mulai radio**,
   **Buka artis**, **Buka album**, **Bagikan**, **Salin tautan**, and
   **Kredit lagu**.
