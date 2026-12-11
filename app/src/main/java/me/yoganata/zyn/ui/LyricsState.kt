@@ -28,6 +28,8 @@ sealed interface LyricsState {
         val lines: List<LyricLine> = emptyList(),
         val translatedText: String = "",
         val translatedLines: List<LyricLine> = emptyList(),
+        val romanizedText: String = "",
+        val romanizedLines: List<LyricLine> = emptyList(),
         val isTranslating: Boolean = false
     ) : LyricsState
 

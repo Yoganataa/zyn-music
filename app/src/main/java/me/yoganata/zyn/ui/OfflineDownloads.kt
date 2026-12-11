@@ -97,6 +97,12 @@ class OfflineDownloads(
         }
     }
 
+    /** Downloads one song without toggling; used by auto-download. */
+    fun download(song: Song) {
+        if (song.videoId in offlineIds.value || song.videoId in _progress.value) return
+        toggle(song)
+    }
+
     /** Downloads every song in [songs] sequentially for offline mode. */
     fun downloadAll(songs: List<Song>) {
         if (songs.isEmpty() || bulkJob?.isActive == true) return

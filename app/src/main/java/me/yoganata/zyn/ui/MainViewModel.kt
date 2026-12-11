@@ -41,6 +41,7 @@ import me.yoganata.zyn.data.model.ArtistSuggestion
 import me.yoganata.zyn.data.model.ArtistSuggestions
 import me.yoganata.zyn.data.model.CollectionSummary
 import me.yoganata.zyn.data.model.DiscoveryLevel
+import me.yoganata.zyn.data.model.LyricsDisplayMode
 import me.yoganata.zyn.data.model.ExplicitFilter
 import me.yoganata.zyn.data.model.GenreCatalog
 import me.yoganata.zyn.data.model.HomeChip
@@ -388,6 +389,12 @@ class MainViewModel(application: Application) : AndroidViewModel(application) {
         viewModelScope.launch {
             delay(3_000)
             update.checkSilently()
+        }
+        // Android Auto playback requests travel through the same queue.
+        viewModelScope.launch {
+            PlaybackCommandBus.playRequests.collect { request ->
+                playAutoRequest(request)
+            }
         }
         // Notification buttons travel through the service; this queue owns the logic.
         viewModelScope.launch {
@@ -1072,6 +1079,27 @@ class MainViewModel(application: Application) : AndroidViewModel(application) {
         }
     }
 
+    /** Saves an album into the library and, when enabled, downloads it. */
+    fun toggleSavedAlbum(summary: PlaylistSummary) {
+        val wasSaved = libraryCollection.albumIds.value.contains(summary.browseId)
+        libraryCollection.toggleAlbum(summary)
+        if (!wasSaved && prefs.autoDownloadSavedCollections) {
+            viewModelScope.launch {
+                val songs = runCatching {
+                    var all = emptyList<Song>()
+                    var token: String? = null
+                    do {
+                        val page = innerTube.fetchPlaylistSongsPage(summary.browseId, token)
+                        all = (all + page.songs).distinctBy { it.videoId }
+                        token = page.continuation
+                    } while (!token.isNullOrBlank())
+                    all
+                }.getOrDefault(emptyList())
+                if (songs.isNotEmpty()) downloadAllSongs(songs)
+            }
+        }
+    }
+
     /** Loads Explore's YouTube rows: moods, chart, new releases, and charts. */
     fun loadExplore() {
         exploreGenreState.load()
@@ -1190,6 +1218,70 @@ class MainViewModel(application: Application) : AndroidViewModel(application) {
         }
     }
 
+    /** Romanizes the loaded lyrics through the configured AI provider. */
+    fun romanizeLyricsForCurrent() {
+        val song = playback.state.value.currentSong ?: return
+        val loaded = _lyricsState.value as? LyricsState.Loaded ?: return
+        if (loaded.isTranslating) return
+        val baseUrl = prefs.lyricsAiBaseUrl
+        val model = prefs.lyricsAiModel
+        val apiKey = prefs.lyricsAiApiKey
+        if (apiKey.isBlank() && baseUrl.isBlank()) {
+            _statusMessage.value = UiMessage(R.string.lyrics_translate_no_key)
+            return
+        }
+        val sourceLines = if (loaded.lines.isNotEmpty()) {
+            loaded.lines.map { it.text }
+        } else {
+            loaded.text.lines()
+        }
+        if (sourceLines.all { it.isBlank() }) return
+        lyricsTranslationJob?.cancel()
+        _lyricsState.value = loaded.copy(isTranslating = true)
+        lyricsTranslationJob = viewModelScope.launch {
+            try {
+                val romanized = lyricsTranslator.romanizeLines(
+                    lines = sourceLines,
+                    baseUrl = baseUrl,
+                    model = model,
+                    apiKey = apiKey
+                )
+                if (playback.state.value.currentSong?.videoId != song.videoId) return@launch
+                val current = _lyricsState.value as? LyricsState.Loaded ?: return@launch
+                if (romanized == sourceLines) {
+                    _lyricsState.value = current.copy(isTranslating = false)
+                    _statusMessage.value = UiMessage(R.string.lyrics_translate_failed)
+                    return@launch
+                }
+                val romanizedTimed = if (current.lines.isNotEmpty() &&
+                    romanized.size == current.lines.size
+                ) {
+                    current.lines.mapIndexed { index, line ->
+                        line.copy(text = romanized[index])
+                    }
+                } else {
+                    emptyList()
+                }
+                _lyricsState.value = current.copy(
+                    romanizedText = romanized.joinToString("\n"),
+                    romanizedLines = romanizedTimed,
+                    isTranslating = false
+                )
+                prefs.lyricsDisplayMode =
+                    me.yoganata.zyn.data.model.LyricsDisplayMode.ROMANIZED
+            } catch (e: CancellationException) {
+                throw e
+            } catch (e: Exception) {
+                Log.w("Zyn", "Failed to romanize lyrics", e)
+                val current = _lyricsState.value as? LyricsState.Loaded
+                if (current != null) {
+                    _lyricsState.value = current.copy(isTranslating = false)
+                }
+                _statusMessage.value = UiMessage(R.string.lyrics_translate_failed)
+            }
+        }
+    }
+
     /** Translates the loaded lyrics through the configured AI provider. */
     fun translateLyricsForCurrent() {
         val song = playback.state.value.currentSong ?: return
@@ -1244,6 +1336,8 @@ class MainViewModel(application: Application) : AndroidViewModel(application) {
                     translatedLines = translatedTimed,
                     isTranslating = false
                 )
+                prefs.lyricsDisplayMode =
+                    me.yoganata.zyn.data.model.LyricsDisplayMode.TRANSLATED
             } catch (e: CancellationException) {
                 throw e
             } catch (e: Exception) {
@@ -1316,13 +1410,15 @@ class MainViewModel(application: Application) : AndroidViewModel(application) {
         }
     }
 
-    /** Filters hidden songs/artists from the related list. */
+    /** Filters hidden songs/artists and AI-blocklisted artists from a list. */
     private fun filterHiddenSongs(songs: List<Song>): List<Song> {
-        if (hiddenSongIds.isEmpty() && _hiddenArtists.value.isEmpty()) return songs
+        val hasHidden = hiddenSongIds.isNotEmpty() || _hiddenArtists.value.isNotEmpty()
+        if (!hasHidden && !prefs.blockAiArtists) return songs
         val artists = _hiddenArtists.value.mapTo(HashSet()) { it.trim().lowercase() }
         return songs.filterNot { song ->
             song.videoId in hiddenSongIds ||
-                song.artist.trim().lowercase() in artists
+                song.artist.trim().lowercase() in artists ||
+                isAiBlockedArtist(song.artist)
         }
     }
 
@@ -1348,6 +1444,14 @@ class MainViewModel(application: Application) : AndroidViewModel(application) {
     fun setSkipSilenceEnabled(enabled: Boolean) {
         playback.setSkipSilenceEnabled(enabled)
     }
+
+    /** Mode for lyrics: original, translated, or romanized. */
+    fun setLyricsMode(mode: LyricsDisplayMode) {
+        prefs.lyricsDisplayMode = mode
+    }
+
+    /** Current lyrics display mode. */
+    val lyricsDisplayMode: LyricsDisplayMode get() = prefs.lyricsDisplayMode
 
     /** Saved AI provider settings for lyric translation. */
     val lyricsAiBaseUrl: String get() = prefs.lyricsAiBaseUrl
@@ -1384,6 +1488,60 @@ class MainViewModel(application: Application) : AndroidViewModel(application) {
     /** Saves the explicit-content filter. */
     fun setExplicitFilter(filter: ExplicitFilter) {
         playback.setExplicitFilter(filter)
+    }
+
+    /** Saved auto-download switches for Settings. */
+    val autoDownloadOnLike: Boolean get() = prefs.autoDownloadOnLike
+    val autoDownloadSavedCollections: Boolean get() = prefs.autoDownloadSavedCollections
+    val blockAiArtists: Boolean get() = prefs.blockAiArtists
+
+    fun setAutoDownloadOnLike(enabled: Boolean) {
+        prefs.autoDownloadOnLike = enabled
+    }
+
+    fun setAutoDownloadSavedCollections(enabled: Boolean) {
+        prefs.autoDownloadSavedCollections = enabled
+    }
+
+    fun setBlockAiArtists(enabled: Boolean) {
+        prefs.blockAiArtists = enabled
+        if (enabled) refreshAiBlocklist()
+    }
+
+    private val aiBlocklist = app.aiArtistBlocklist
+
+    /** Parsed blocklist entries; empty while disabled or never downloaded. */
+    @Volatile
+    private var aiBlocklistEntries: Set<String> =
+        me.yoganata.zyn.data.remote.AiArtistBlocklist.parse(prefs.aiBlocklistCache)
+
+    /** True when [artist] is on the AI blocklist and blocking is on. */
+    fun isAiBlockedArtist(artist: String?): Boolean {
+        if (!prefs.blockAiArtists || aiBlocklistEntries.isEmpty()) return false
+        return me.yoganata.zyn.data.remote.AiArtistBlocklist.matches(
+            entries = aiBlocklistEntries,
+            artistName = artist,
+            channelId = null
+        )
+    }
+
+    /** Downloads the blocklist at most once a day; keeps the cached copy. */
+    fun refreshAiBlocklist(force: Boolean = false) {
+        if (!prefs.blockAiArtists) return
+        val now = System.currentTimeMillis()
+        if (!force && aiBlocklistEntries.isNotEmpty() &&
+            now - prefs.aiBlocklistUpdatedAt < AI_BLOCKLIST_REFRESH_MS
+        ) {
+            return
+        }
+        viewModelScope.launch {
+            val body = aiBlocklist.fetch() ?: return@launch
+            val parsed = me.yoganata.zyn.data.remote.AiArtistBlocklist.parse(body)
+            if (parsed.isEmpty()) return@launch
+            prefs.aiBlocklistCache = body
+            prefs.aiBlocklistUpdatedAt = now
+            aiBlocklistEntries = parsed
+        }
     }
 
     /** Saves the cover decode quality. */
@@ -1439,6 +1597,10 @@ class MainViewModel(application: Application) : AndroidViewModel(application) {
                 favoriteDao.delete(song.videoId)
             } else {
                 favoriteDao.insert(song.toFavoriteEntity())
+                // Auto-download only streamed tracks; local files are already here.
+                if (prefs.autoDownloadOnLike && song.localUri.isNullOrBlank()) {
+                    offlineDownloads.download(song)
+                }
             }
         }
     }
@@ -1533,6 +1695,18 @@ class MainViewModel(application: Application) : AndroidViewModel(application) {
 
     fun playPrevious() = playback.playPrevious()
 
+    /** Android Auto asked the app queue to start [request]. */
+    fun playAutoRequest(request: PlaybackCommandBus.PlayRequest) {
+        val songs = request.songs
+        if (songs.isEmpty()) return
+        val start = songs.getOrNull(request.startIndex) ?: songs.first()
+        if (songs.size == 1) {
+            playback.playAll(songs, request.sourceLabel)
+        } else {
+            playback.playSongFromList(start, songs, request.sourceLabel)
+        }
+    }
+
     fun jumpToQueueIndex(index: Int) = playback.jumpToQueueIndex(index)
 
     fun toggleShuffle() = playback.toggleShuffle()
@@ -1552,6 +1726,7 @@ class MainViewModel(application: Application) : AndroidViewModel(application) {
     private companion object {
         /** How long the Home cache is fresh before a network refresh. */
         const val HOME_CACHE_TTL_MS = 6L * 60L * 60L * 1000L
+        const val AI_BLOCKLIST_REFRESH_MS = 24L * 60L * 60L * 1000L
 
         /** Quick Picks song limit stored in the Home cache. */
         const val HOME_CACHE_SONG_LIMIT = 40

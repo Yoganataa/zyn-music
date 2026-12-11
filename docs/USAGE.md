@@ -93,10 +93,11 @@ Open the player and choose **Lyrics**. Zyn looks the song up on LRCLIB:
   line to seek;
 - plain lyrics appear when the song has no timing data;
 - karaoke can be turned off in **Settings → Quick settings**;
-- tap **Translate** under the lyrics to translate them through your AI
-  provider. Set the endpoint, model, API key, and target language in
-  **Settings → Lyrics**. The key stays on this device and never enters a
-  backup; if translation fails, the original lyrics stay on screen.
+- under the lyrics, **Original / Translated / Romanized** chips switch the
+  text. **Translated** and **Romanized** run through your AI provider: set
+  the endpoint, model, API key, and target language in **Settings → Lyrics**.
+  The key stays on this device and never enters a backup; if either fails,
+  the original lyrics stay on screen.
 
 Lyrics need a network connection. An offline download does not include lyrics.
 
@@ -111,7 +112,20 @@ import here does not delete the file from storage.
 Playback settings also include **Skip silence** under
 **Settings → Pemutaran**, which cuts confirmed quiet passages while a track
 plays, and **Explicit content** there too: show everything, hide tracks
-YouTube marks explicit, or show explicits only.
+YouTube marks explicit, or show explicits only. **Block AI artists** hides
+artists from the community blocklist (refreshed at most once a day).
+
+Two more toggles live under **Settings → Device library**:
+**Auto-download on like** downloads a song the moment you favorite it, and
+**Auto-download saved albums** downloads an album when you bookmark it. Both
+are off by default and never run for local files.
+
+## Android Auto
+
+Plug the phone into a car with Android Auto and Zyn appears as a media app.
+The car browses Liked songs, History, Downloads, local device files, and your
+local playlists, and can search the same library. Browsing works offline;
+streamed tracks still need a connection, as in the app.
 
 ## Offline
 

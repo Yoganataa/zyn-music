@@ -121,6 +121,104 @@ class LyricsTranslator(
             }
         }
 
+    /**
+     * Romanizes [lines] through the same provider: the model returns one
+     * Latin-script reading per input line. Blank and already-Latin lines pass
+     * through untouched. Returns the original lines on any failure.
+     */
+    @Suppress("TooGenericExceptionCaught", "SwallowedException")
+    suspend fun romanizeLines(
+        lines: List<String>,
+        baseUrl: String,
+        model: String,
+        apiKey: String
+    ): List<String> = withContext(Dispatchers.IO) {
+        val nonBlank = lines.mapIndexedNotNull { index, line ->
+            if (line.isBlank() || isPurelyLatin(line)) null else index to line
+        }
+        if (nonBlank.isEmpty()) return@withContext lines
+        val endpoint = normalizeEndpoint(baseUrl)
+        val prompt = buildString {
+            append("Romanize each numbered lyric line into plain ASCII Latin letters ")
+            append("(pinyin for Chinese, romaji for Japanese, standard transliteration ")
+            append("for Hangul/Cyrillic/Arabic). Preserve spacing and punctuation. ")
+            append("Return JSON {\"lines\":[...]} with exactly ")
+            append(nonBlank.size)
+            append(" strings in the same order.\n")
+            nonBlank.forEachIndexed { position, (_, line) ->
+                append(position + 1)
+                append(": ")
+                append(line)
+                append('\n')
+            }
+        }
+        val body = JSONObject().apply {
+            if (model.isNotBlank()) put("model", model)
+            put(
+                "messages", JSONArray().apply {
+                    put(
+                        JSONObject().apply {
+                            put("role", "system")
+                            put(
+                                "content",
+                                "You romanize song lyrics. Reply with JSON only: " +
+                                    """{"lines":["..."]}""" +
+                                    " with exactly one entry per input line, in order."
+                            )
+                        }
+                    )
+                    put(
+                        JSONObject().apply {
+                            put("role", "user")
+                            put("content", prompt)
+                        }
+                    )
+                }
+            )
+            put("temperature", 0.2)
+            put("max_tokens", 4096)
+        }
+        val request = Request.Builder()
+            .url(endpoint)
+            .post(body.toString().toRequestBody(JSON_MEDIA_TYPE))
+            .header("Content-Type", "application/json")
+            .header("Accept", "application/json")
+            .apply {
+                if (apiKey.isNotBlank()) header("Authorization", "Bearer ${apiKey.trim()}")
+            }
+            .build()
+        try {
+            client.newCall(request).execute().use { response ->
+                if (!response.isSuccessful) return@withContext lines
+                val text = response.body.string()
+                val romanized = parseTranslatedLines(text)
+                if (romanized == null || romanized.size != nonBlank.size) {
+                    return@withContext lines
+                }
+                val result = lines.toMutableList()
+                nonBlank.forEachIndexed { position, (index, _) ->
+                    val value = romanized[position].trim()
+                    if (value.isNotEmpty()) result[index] = value
+                }
+                result
+            }
+        } catch (e: CancellationException) {
+            throw e
+        } catch (e: Exception) {
+            return@withContext lines
+        }
+    }
+
+    /** True when [text] holds no non-Latin script that needs romanizing. */
+    private fun isPurelyLatin(text: String): Boolean {
+        if (text.isBlank()) return true
+        return text.all { char ->
+            char.isWhitespace() ||
+                char in 'a'..'z' || char in 'A'..'Z' || char in '0'..'9' ||
+                char in "!\"#$%&'()*+,-./:;<=>?@[\\]^_`{|}~"
+        }
+    }
+
     /** The endpoint accepts a base URL, a `/chat/completions` URL, or blank. */
     private fun normalizeEndpoint(baseUrl: String): String {
         val trimmed = baseUrl.trim().trimEnd('/')

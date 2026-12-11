@@ -105,6 +105,11 @@ class MusicApplication : Application(), SingletonImageLoader.Factory {
         me.yoganata.zyn.data.remote.LyricsTranslator()
     }
 
+    /** Community AI-artist blocklist fetcher; the body is cached in prefs. */
+    val aiArtistBlocklist: me.yoganata.zyn.data.remote.AiArtistBlocklist by lazy {
+        me.yoganata.zyn.data.remote.AiArtistBlocklist()
+    }
+
     /** Status sink for the local library, wired by the ViewModel on start. */
     var localLibraryStatus: ((UiMessage) -> Unit)? = null
 

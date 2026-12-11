@@ -43,12 +43,15 @@ import androidx.compose.material.icons.filled.AutoAwesome
 import androidx.compose.material.icons.filled.Backup
 import androidx.compose.material.icons.filled.Insights
 import androidx.compose.material.icons.filled.Restore
+import androidx.compose.material.icons.filled.Block
 import androidx.compose.material.icons.filled.Category
 import androidx.compose.material.icons.filled.Close
+import androidx.compose.material.icons.filled.DownloadDone
 import androidx.compose.material.icons.filled.Equalizer
 import androidx.compose.material.icons.filled.Explicit
 import androidx.compose.material.icons.filled.Image
 import androidx.compose.material.icons.filled.Language
+import androidx.compose.material.icons.filled.LibraryAdd
 import androidx.compose.material.icons.filled.LibraryMusic
 import androidx.compose.material.icons.filled.Lyrics
 import androidx.compose.material.icons.filled.Memory
@@ -137,6 +140,12 @@ fun SettingsScreen(
     onSaveLyricsAiSettings: (baseUrl: String, model: String, apiKey: String, language: String) -> Unit,
     localLibraryGranted: Boolean,
     onRequestLocalLibrary: () -> Unit,
+    autoDownloadOnLike: Boolean,
+    autoDownloadSavedCollections: Boolean,
+    onToggleAutoDownloadOnLike: (Boolean) -> Unit,
+    onToggleAutoDownloadSavedCollections: (Boolean) -> Unit,
+    blockAiArtists: Boolean,
+    onToggleBlockAiArtists: (Boolean) -> Unit,
     onSelectCoverQuality: (CoverQuality) -> Unit,
     onSelectQuality: (AudioQuality) -> Unit,
     onSelectTransition: (TransitionMode) -> Unit,
@@ -338,6 +347,13 @@ fun SettingsScreen(
                         value = explicitFilterLabel(state.explicitFilter),
                         onClick = { activeSheet = SettingsSheetTarget.EXPLICIT }
                     )
+                    SwitchRow(
+                        icon = Icons.Default.Block,
+                        title = stringResource(R.string.settings_block_ai_title),
+                        subtitle = stringResource(R.string.settings_block_ai_subtitle),
+                        checked = blockAiArtists,
+                        onCheckedChange = onToggleBlockAiArtists
+                    )
                 }
 
                 SettingsSectionLabel(stringResource(R.string.settings_section_lyrics))
@@ -367,6 +383,20 @@ fun SettingsScreen(
                             stringResource(R.string.settings_value_none)
                         },
                         onClick = onRequestLocalLibrary
+                    )
+                    SwitchRow(
+                        icon = Icons.Default.DownloadDone,
+                        title = stringResource(R.string.settings_auto_download_like_title),
+                        subtitle = stringResource(R.string.settings_auto_download_like_subtitle),
+                        checked = autoDownloadOnLike,
+                        onCheckedChange = onToggleAutoDownloadOnLike
+                    )
+                    SwitchRow(
+                        icon = Icons.Default.LibraryAdd,
+                        title = stringResource(R.string.settings_auto_download_saved_title),
+                        subtitle = stringResource(R.string.settings_auto_download_saved_subtitle),
+                        checked = autoDownloadSavedCollections,
+                        onCheckedChange = onToggleAutoDownloadSavedCollections
                     )
                 }
 

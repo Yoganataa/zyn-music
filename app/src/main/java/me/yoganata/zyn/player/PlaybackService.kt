@@ -19,12 +19,15 @@ import androidx.media3.exoplayer.DefaultRenderersFactory
 import androidx.media3.exoplayer.ExoPlayer
 import androidx.media3.exoplayer.audio.AudioSink
 import androidx.media3.exoplayer.audio.DefaultAudioSink
+import androidx.media3.session.LibraryResult
+import androidx.media3.session.MediaLibraryService
 import androidx.media3.session.MediaSession
-import androidx.media3.session.MediaSessionService
 import androidx.media3.session.SessionCommand
+import androidx.media3.session.SessionError
 import androidx.media3.session.SessionResult
 import com.google.common.util.concurrent.Futures
 import com.google.common.util.concurrent.ListenableFuture
+import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.Job
@@ -38,13 +41,16 @@ import me.yoganata.zyn.widget.PlaybackWidgetProvider
 import java.util.Locale
 
 /**
- * Background audio playback service based on Media3 [MediaSessionService].
+ * Background audio playback service based on Media3 [MediaLibraryService].
  *
- * Uses [DefaultLoadControl] with a 15–30 second buffer so playback stays stable
- * with the screen off without wasting RAM on Android 7–10 devices. Audio
- * offload is enabled through [TrackSelectionParameters] so the device DSP
- * decodes AAC/MP3 while the screen is off; ExoPlayer falls back to software
- * decoding when the format or device does not support it.
+ * The library half serves Android Auto and other media browsers from the
+ * local Room tables; the session half keeps the existing queue, notification,
+ * and crossfade behaviour. Uses [DefaultLoadControl] with a 15–30 second
+ * buffer so playback stays stable with the screen off without wasting RAM on
+ * Android 7–10 devices. Audio offload is enabled through
+ * [TrackSelectionParameters] so the device DSP decodes AAC/MP3 while the
+ * screen is off; ExoPlayer falls back to software decoding when the format
+ * or device does not support it.
  *
  * The default gapless transition keeps one player. The optional crossfade
  * prepares a second player only when the user selects it, overlaps the two
@@ -55,9 +61,10 @@ import java.util.Locale
  * each other during the overlap.
  */
 @OptIn(UnstableApi::class)
-class PlaybackService : MediaSessionService() {
+class PlaybackService : MediaLibraryService() {
 
-    private var mediaSession: MediaSession? = null
+    private var mediaSession: MediaLibraryService.MediaLibrarySession? = null
+    private var mediaLibrary: MediaLibrary? = null
     private lateinit var primaryPlayer: ExoPlayer
     private var secondaryPlayer: ExoPlayer? = null
     private lateinit var sessionPlayer: SwappablePlayer
@@ -108,9 +115,12 @@ class PlaybackService : MediaSessionService() {
         primaryPlayer = createPlayer(audioAttributes)
         sessionPlayer = SwappablePlayer(primaryPlayer)
 
-        mediaSession = MediaSession.Builder(this, sessionPlayer)
-            .setCallback(SessionCallback())
-            .build()
+        mediaLibrary = MediaLibrary(this)
+        mediaSession = MediaLibraryService.MediaLibrarySession.Builder(
+            this,
+            sessionPlayer,
+            SessionCallback()
+        ).build()
         applyNotificationButtons()
         sessionPlayer.addListener(widgetListener)
         PlaybackWidgetProvider.refresh(this, sessionPlayer)
@@ -370,7 +380,7 @@ class PlaybackService : MediaSessionService() {
         if (wasActive) primaryPlayer.volume = duckFactor
     }
 
-    private inner class SessionCallback : MediaSession.Callback {
+    private inner class SessionCallback : MediaLibraryService.MediaLibrarySession.Callback {
 
         override fun onConnectAsync(
             session: MediaSession,
@@ -397,6 +407,154 @@ class PlaybackService : MediaSessionService() {
                 .build()
             return Futures.immediateFuture(result)
         }
+
+        override fun onGetLibraryRoot(
+            session: MediaLibraryService.MediaLibrarySession,
+            browser: MediaSession.ControllerInfo,
+            params: MediaLibraryService.LibraryParams?
+        ): ListenableFuture<LibraryResult<MediaItem>> {
+            val library = mediaLibrary ?: return Futures.immediateFuture(
+                LibraryResult.ofError(SessionError.ERROR_UNKNOWN, params)
+            )
+            return Futures.immediateFuture(
+                LibraryResult.ofItem(library.rootItem, params)
+            )
+        }
+
+        @Suppress("TooGenericExceptionCaught")
+        override fun onGetChildren(
+            session: MediaLibraryService.MediaLibrarySession,
+            browser: MediaSession.ControllerInfo,
+            parentId: String,
+            page: Int,
+            pageSize: Int,
+            params: MediaLibraryService.LibraryParams?
+        ): ListenableFuture<LibraryResult<com.google.common.collect.ImmutableList<MediaItem>>> =
+            libraryFuture {
+                val library = mediaLibrary ?: return@libraryFuture ioError(params)
+                try {
+                    val items = library.children(parentId, page, pageSize)
+                    LibraryResult.ofItemList(
+                        com.google.common.collect.ImmutableList.copyOf(items),
+                        params
+                    )
+                } catch (e: CancellationException) {
+                    throw e
+                } catch (e: Exception) {
+                    android.util.Log.w("Zyn", "Auto children failed", e)
+                    ioError(params)
+                }
+            }
+
+        @Suppress("TooGenericExceptionCaught")
+        override fun onGetItem(
+            session: MediaLibraryService.MediaLibrarySession,
+            browser: MediaSession.ControllerInfo,
+            mediaId: String
+        ): ListenableFuture<LibraryResult<MediaItem>> =
+            libraryFuture {
+                val library = mediaLibrary ?: return@libraryFuture ioError<MediaItem>(null)
+                try {
+                    val item = library.item(mediaId)
+                    if (item == null) {
+                        LibraryResult.ofError(SessionError.ERROR_BAD_VALUE, null)
+                    } else {
+                        LibraryResult.ofItem(item, null)
+                    }
+                } catch (e: CancellationException) {
+                    throw e
+                } catch (e: Exception) {
+                    android.util.Log.w("Zyn", "Auto item failed", e)
+                    ioError<MediaItem>(null)
+                }
+            }
+
+        @Suppress("TooGenericExceptionCaught")
+        override fun onSearch(
+            session: MediaLibraryService.MediaLibrarySession,
+            browser: MediaSession.ControllerInfo,
+            query: String,
+            params: MediaLibraryService.LibraryParams?
+        ): ListenableFuture<LibraryResult<Void>> =
+            libraryFuture {
+                val library = mediaLibrary ?: return@libraryFuture ioError<Void>(params)
+                try {
+                    val count = library.search(query, 0, Int.MAX_VALUE).size
+                    session.notifySearchResultChanged(browser, query, count, params)
+                    LibraryResult.ofVoid(params)
+                } catch (e: CancellationException) {
+                    throw e
+                } catch (e: Exception) {
+                    android.util.Log.w("Zyn", "Auto search failed", e)
+                    ioError<Void>(params)
+                }
+            }
+
+        @Suppress("TooGenericExceptionCaught")
+        override fun onGetSearchResult(
+            session: MediaLibraryService.MediaLibrarySession,
+            browser: MediaSession.ControllerInfo,
+            query: String,
+            page: Int,
+            pageSize: Int,
+            params: MediaLibraryService.LibraryParams?
+        ): ListenableFuture<LibraryResult<com.google.common.collect.ImmutableList<MediaItem>>> =
+            libraryFuture {
+                val library = mediaLibrary ?: return@libraryFuture ioError(params)
+                try {
+                    val items = library.search(query, page, pageSize)
+                    LibraryResult.ofItemList(
+                        com.google.common.collect.ImmutableList.copyOf(items),
+                        params
+                    )
+                } catch (e: CancellationException) {
+                    throw e
+                } catch (e: Exception) {
+                    android.util.Log.w("Zyn", "Auto search results failed", e)
+                    ioError(params)
+                }
+            }
+
+        override fun onSetMediaItems(
+            session: MediaSession,
+            controller: MediaSession.ControllerInfo,
+            mediaItems: MutableList<MediaItem>,
+            startIndex: Int,
+            startPositionMs: Long
+        ): ListenableFuture<MediaSession.MediaItemsWithStartPosition> =
+            libraryFuture {
+                val library = mediaLibrary ?: throw CancellationException()
+                val firstId = mediaItems.firstOrNull()?.mediaId
+                    ?: throw CancellationException()
+                val request = library.resolveForPlayback(firstId)
+                    ?: throw CancellationException()
+                if (PlaybackCommandBus.sendPlayRequest(request)) {
+                    MediaSession.MediaItemsWithStartPosition(
+                        request.songs.map { item ->
+                            MediaItem.Builder()
+                                .setMediaId(item.videoId)
+                                .setMediaMetadata(
+                                    androidx.media3.common.MediaMetadata.Builder()
+                                        .setTitle(item.title)
+                                        .setArtist(item.artist)
+                                        .build()
+                                )
+                                .build()
+                        },
+                        request.startIndex.coerceIn(request.songs.indices),
+                        startPositionMs
+                    )
+                } else {
+                    // No UI collector: play the one resolved song on this player.
+                    val fallback = library.item(firstId)
+                        ?: throw CancellationException()
+                    MediaSession.MediaItemsWithStartPosition(
+                        listOf(fallback),
+                        0,
+                        startPositionMs
+                    )
+                }
+            }
 
         override fun onCustomCommand(
             session: MediaSession,
@@ -467,6 +625,37 @@ class PlaybackService : MediaSessionService() {
     }
 
     /**
+     * Runs [block] on the service scope and completes a [SettableFuture] with
+     * its result, so library callbacks stay one-liners without a coroutines
+     * future bridge on the classpath. The broad catch is deliberate: any
+     * library read failure completes the future exceptionally instead of
+     * hanging the car browser.
+     */
+    @Suppress("TooGenericExceptionCaught")
+    private fun <T> libraryFuture(
+        block: suspend () -> T
+    ): ListenableFuture<T> {
+        val future = com.google.common.util.concurrent.SettableFuture.create<T>()
+        scope.launch {
+            try {
+                future.set(block())
+            } catch (e: CancellationException) {
+                throw e
+            } catch (e: Exception) {
+                android.util.Log.w("Zyn", "Auto library call failed", e)
+                future.setException(e)
+            }
+        }
+        return future
+    }
+
+    /** IO failure result for Auto browsing; keeps the car UI usable. */
+    private fun <T : Any> ioError(
+        params: MediaLibraryService.LibraryParams?
+    ): LibraryResult<T> =
+        LibraryResult.ofError<T>(SessionError.ERROR_IO, params)
+
+    /**
      * Sends a notification command to the UI queue. Without a collector (the
      * activity was removed but playback continues) previous still restarts the
      * current item on the session player; the other commands need the queue.
@@ -480,9 +669,9 @@ class PlaybackService : MediaSessionService() {
         }
     }
 
-    override fun onGetSession(controllerInfo: MediaSession.ControllerInfo): MediaSession? {
-        return mediaSession
-    }
+    override fun onGetSession(
+        controllerInfo: MediaSession.ControllerInfo
+    ): MediaLibraryService.MediaLibrarySession? = mediaSession
 
     /**
      * Widget transport arrives as a service intent because a broadcast receiver
@@ -515,6 +704,7 @@ class PlaybackService : MediaSessionService() {
         silenceJob?.cancel()
         crossfadeJob?.cancel()
         mediaSession?.release()
+        mediaLibrary?.close()
         mediaSession = null
         if (::primaryPlayer.isInitialized) primaryPlayer.release()
         secondaryPlayer?.release()

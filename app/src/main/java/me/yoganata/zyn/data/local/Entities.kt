@@ -359,6 +359,9 @@ interface OfflineDao {
     @Query("SELECT localPath FROM offline_songs WHERE videoId = :videoId LIMIT 1")
     suspend fun getLocalPath(videoId: String): String?
 
+    @Query("SELECT * FROM offline_songs ORDER BY savedAt DESC")
+    suspend fun getAll(): List<OfflineSongEntity>
+
     @Insert(onConflict = OnConflictStrategy.REPLACE)
     suspend fun insert(entity: OfflineSongEntity)
 

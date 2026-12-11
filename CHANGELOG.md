@@ -9,6 +9,18 @@ and versions follow [Semantic Versioning](https://semver.org/).
 
 ### Added
 
+- **Android Auto**: the playback service is now a media library, so the car
+  can browse Liked songs, History, Downloads, on-device files, and local
+  playlists, and search the same library. Browsing is offline-first.
+- **Auto-download** (Settings → Device library): downloading a liked song the
+  moment you favorite it, and downloading an album when you bookmark it. Both
+  off by default; local files are never downloaded.
+- **Block AI artists** (Settings → Pemutaran): hides artists from the
+  community AI-artist blocklist, refreshed at most once a day and matched by
+  handle.
+- **Lyrics romanization**: the lyrics panel gained Original / Translated /
+  Romanized chips. Romanization runs through the same AI provider as
+  translation and keeps the karaoke timings.
 - **Skip silence** (Settings → Pemutaran) cuts confirmed quiet passages while a
   track plays, using a small PCM detector in the service plus ExoPlayer's own
   silence skipping.

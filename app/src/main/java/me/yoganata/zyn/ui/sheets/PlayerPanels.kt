@@ -90,6 +90,9 @@ internal fun PlayerPanel(
     onSeek: (Long) -> Unit,
     onLoadLyrics: () -> Unit,
     onTranslateLyrics: () -> Unit,
+    onRomanizeLyrics: () -> Unit,
+    lyricsDisplayMode: me.yoganata.zyn.data.model.LyricsDisplayMode,
+    onSelectLyricsMode: (me.yoganata.zyn.data.model.LyricsDisplayMode) -> Unit,
     onLoadRelated: () -> Unit,
     onJumpQueue: (Int) -> Unit,
     onRemoveQueue: (Collection<Int>) -> Unit,
@@ -111,7 +114,10 @@ internal fun PlayerPanel(
             liteMode = state.liteMode,
             isPlaying = state.isPlaying,
             onSeek = onSeek,
-            onTranslateLyrics = onTranslateLyrics
+            onTranslateLyrics = onTranslateLyrics,
+            onRomanizeLyrics = onRomanizeLyrics,
+            lyricsDisplayMode = lyricsDisplayMode,
+            onSelectLyricsMode = onSelectLyricsMode
         )
         else -> RelatedPanel(
             songs = relatedSongs,
@@ -475,7 +481,10 @@ private fun LyricsPanel(
     liteMode: Boolean,
     isPlaying: Boolean,
     onSeek: (Long) -> Unit,
-    onTranslateLyrics: () -> Unit
+    onTranslateLyrics: () -> Unit,
+    onRomanizeLyrics: () -> Unit,
+    lyricsDisplayMode: me.yoganata.zyn.data.model.LyricsDisplayMode,
+    onSelectLyricsMode: (me.yoganata.zyn.data.model.LyricsDisplayMode) -> Unit
 ) {
     when (lyricsState) {
         LyricsState.Idle -> LyricsMessage(stringResource(R.string.lyrics_loading))
@@ -490,17 +499,27 @@ private fun LyricsPanel(
         is LyricsState.Loaded -> {
             val hasTranslation = lyricsState.translatedText.isNotBlank() ||
                 lyricsState.translatedLines.isNotEmpty()
+            val hasRomanization = lyricsState.romanizedText.isNotBlank() ||
+                lyricsState.romanizedLines.isNotEmpty()
+            val activeTimed = when (lyricsDisplayMode) {
+                me.yoganata.zyn.data.model.LyricsDisplayMode.ROMANIZED ->
+                    lyricsState.romanizedLines.ifEmpty { lyricsState.lines }
+                me.yoganata.zyn.data.model.LyricsDisplayMode.TRANSLATED ->
+                    lyricsState.translatedLines.ifEmpty { lyricsState.lines }
+                me.yoganata.zyn.data.model.LyricsDisplayMode.ORIGINAL -> lyricsState.lines
+            }
+            val activeText = when (lyricsDisplayMode) {
+                me.yoganata.zyn.data.model.LyricsDisplayMode.ROMANIZED ->
+                    lyricsState.romanizedText.ifBlank { lyricsState.text }
+                me.yoganata.zyn.data.model.LyricsDisplayMode.TRANSLATED ->
+                    lyricsState.translatedText.ifBlank { lyricsState.text }
+                me.yoganata.zyn.data.model.LyricsDisplayMode.ORIGINAL -> lyricsState.text
+            }
             Column(modifier = Modifier.fillMaxSize()) {
                 Box(modifier = Modifier.weight(1f)) {
-                    if (karaokeEnabled && lyricsState.lines.isNotEmpty()) {
+                    if (karaokeEnabled && activeTimed.isNotEmpty()) {
                         KaraokeLyrics(
-                            lines = if (hasTranslation &&
-                                lyricsState.translatedLines.isNotEmpty()
-                            ) {
-                                lyricsState.translatedLines
-                            } else {
-                                lyricsState.lines
-                            },
+                            lines = activeTimed,
                             positionProvider = positionProvider,
                             durationMs = durationMs,
                             liteMode = liteMode,
@@ -509,11 +528,7 @@ private fun LyricsPanel(
                         )
                     } else {
                         PlainLyrics(
-                            text = if (hasTranslation) {
-                                lyricsState.translatedText.ifBlank { lyricsState.text }
-                            } else {
-                                lyricsState.text
-                            },
+                            text = activeText,
                             showTimingNote = karaokeEnabled
                         )
                     }
@@ -521,30 +536,85 @@ private fun LyricsPanel(
                 Row(
                     modifier = Modifier
                         .fillMaxWidth()
-                        .padding(horizontal = 20.dp, vertical = 8.dp),
-                    horizontalArrangement = Arrangement.End,
+                        .padding(horizontal = 12.dp, vertical = 8.dp),
+                    horizontalArrangement = Arrangement.SpaceBetween,
                     verticalAlignment = Alignment.CenterVertically
                 ) {
+                    Row(horizontalArrangement = Arrangement.spacedBy(4.dp)) {
+                        LyricsModeChip(
+                            label = stringResource(R.string.lyrics_mode_original),
+                            selected = lyricsDisplayMode ==
+                                me.yoganata.zyn.data.model.LyricsDisplayMode.ORIGINAL,
+                            onClick = {
+                                onSelectLyricsMode(
+                                    me.yoganata.zyn.data.model.LyricsDisplayMode.ORIGINAL
+                                )
+                            }
+                        )
+                        LyricsModeChip(
+                            label = stringResource(R.string.lyrics_mode_translated),
+                            selected = lyricsDisplayMode ==
+                                me.yoganata.zyn.data.model.LyricsDisplayMode.TRANSLATED,
+                            enabled = !lyricsState.isTranslating,
+                            onClick = {
+                                if (hasTranslation) {
+                                    onSelectLyricsMode(
+                                        me.yoganata.zyn.data.model.LyricsDisplayMode.TRANSLATED
+                                    )
+                                } else {
+                                    onTranslateLyrics()
+                                }
+                            }
+                        )
+                        LyricsModeChip(
+                            label = stringResource(R.string.lyrics_mode_romanized),
+                            selected = lyricsDisplayMode ==
+                                me.yoganata.zyn.data.model.LyricsDisplayMode.ROMANIZED,
+                            enabled = !lyricsState.isTranslating,
+                            onClick = {
+                                if (hasRomanization) {
+                                    onSelectLyricsMode(
+                                        me.yoganata.zyn.data.model.LyricsDisplayMode.ROMANIZED
+                                    )
+                                } else {
+                                    onRomanizeLyrics()
+                                }
+                            }
+                        )
+                    }
                     if (lyricsState.isTranslating) {
                         CircularProgressIndicator(modifier = Modifier.size(18.dp))
-                        Spacer(Modifier.width(8.dp))
-                    }
-                    TextButton(
-                        onClick = onTranslateLyrics,
-                        enabled = !lyricsState.isTranslating
-                    ) {
-                        Icon(
-                            imageVector = Icons.Default.Translate,
-                            contentDescription = null,
-                            modifier = Modifier.size(18.dp)
-                        )
-                        Spacer(Modifier.width(6.dp))
-                        Text(stringResource(R.string.lyrics_translate_action))
                     }
                 }
             }
         }
     }
+}
+
+@Composable
+private fun LyricsModeChip(
+    label: String,
+    selected: Boolean,
+    enabled: Boolean = true,
+    onClick: () -> Unit
+) {
+    androidx.compose.material3.AssistChip(
+        onClick = onClick,
+        label = { Text(label) },
+        enabled = enabled,
+        colors = androidx.compose.material3.AssistChipDefaults.assistChipColors(
+            containerColor = if (selected) {
+                MaterialTheme.colorScheme.primaryContainer
+            } else {
+                MaterialTheme.colorScheme.surfaceVariant
+            },
+            labelColor = if (selected) {
+                MaterialTheme.colorScheme.onPrimaryContainer
+            } else {
+                MaterialTheme.colorScheme.onSurfaceVariant
+            }
+        )
+    )
 }
 
 @Composable

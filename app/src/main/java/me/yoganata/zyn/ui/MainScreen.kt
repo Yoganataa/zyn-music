@@ -189,24 +189,30 @@ fun MainScreen(viewModel: MainViewModel) {
     val activeDownloads by viewModel.activeDownloads.collectAsState()
     val playerState by viewModel.playerState.collectAsState()
     val explicitFilter = playerState.explicitFilter
+    val blockAiArtists = viewModel.blockAiArtists
 
-    val visibleHomeSongs = remember(homeSongs, explicitFilter) {
-        homeSongs.filter { explicitFilter.allows(it.isExplicit) }
+    fun visibleSongs(songs: List<Song>): List<Song> = songs.filter { song ->
+        explicitFilter.allows(song.isExplicit) &&
+            (!blockAiArtists || !viewModel.isAiBlockedArtist(song.artist))
     }
-    val visibleChipSongs = remember(chipSongs, explicitFilter) {
-        chipSongs.filter { explicitFilter.allows(it.isExplicit) }
+
+    val visibleHomeSongs = remember(homeSongs, explicitFilter, blockAiArtists) {
+        visibleSongs(homeSongs)
     }
-    val visibleExploreSongs = remember(exploreSongs, explicitFilter) {
-        exploreSongs.filter { explicitFilter.allows(it.isExplicit) }
+    val visibleChipSongs = remember(chipSongs, explicitFilter, blockAiArtists) {
+        visibleSongs(chipSongs)
     }
-    val visibleExploreVideos = remember(exploreVideos, explicitFilter) {
-        exploreVideos.filter { explicitFilter.allows(it.isExplicit) }
+    val visibleExploreSongs = remember(exploreSongs, explicitFilter, blockAiArtists) {
+        visibleSongs(exploreSongs)
+    }
+    val visibleExploreVideos = remember(exploreVideos, explicitFilter, blockAiArtists) {
+        visibleSongs(exploreVideos)
     }
     val statusMessage by viewModel.statusMessage.collectAsState()
     val lyricsState by viewModel.lyricsState.collectAsState()
     val relatedSongs by viewModel.relatedSongs.collectAsState()
-    val visibleRelatedSongs = remember(relatedSongs, explicitFilter) {
-        relatedSongs.filter { explicitFilter.allows(it.isExplicit) }
+    val visibleRelatedSongs = remember(relatedSongs, explicitFilter, blockAiArtists) {
+        visibleSongs(relatedSongs)
     }
     val isLoadingRelated by viewModel.isLoadingRelated.collectAsState()
     val queueUndo by viewModel.queueUndo.collectAsState()
@@ -477,7 +483,7 @@ fun MainScreen(viewModel: MainViewModel) {
                                     onCloseRemotePlaylist = viewModel::closeRemotePlaylist,
                                     onLoadMoreRemotePlaylist = viewModel::loadMoreRemotePlaylist,
                                     onPlayRemotePlaylist = viewModel::playRemotePlaylist,
-                                    onToggleSavedAlbum = viewModel.libraryCollection::toggleAlbum,
+                                    onToggleSavedAlbum = viewModel::toggleSavedAlbum,
                                     onToggleSavedArtist = viewModel.libraryCollection::toggleArtist,
                                     onClearRecentSearches = viewModel::clearRecentSearches,
                                     onOpenNewReleases = viewModel::openNewReleases,
@@ -541,7 +547,7 @@ fun MainScreen(viewModel: MainViewModel) {
                                     onCloseRemotePlaylist = viewModel::closeRemotePlaylist,
                                     onLoadMoreRemotePlaylist = viewModel::loadMoreRemotePlaylist,
                                     onPlayRemotePlaylist = viewModel::playRemotePlaylist,
-                                    onToggleSavedAlbum = viewModel.libraryCollection::toggleAlbum,
+                                    onToggleSavedAlbum = viewModel::toggleSavedAlbum,
                                     onToggleSavedArtist = viewModel.libraryCollection::toggleArtist,
                                     updateVersion = availableUpdate?.versionName,
                                     updateState = updateState,
@@ -652,6 +658,9 @@ fun MainScreen(viewModel: MainViewModel) {
                             onOpenSleepTimer = { showSleepTimer = true },
                             onLoadLyrics = viewModel::loadLyricsForCurrent,
                             onTranslateLyrics = viewModel::translateLyricsForCurrent,
+                            onRomanizeLyrics = viewModel::romanizeLyricsForCurrent,
+                            lyricsDisplayMode = viewModel.lyricsDisplayMode,
+                            onSelectLyricsMode = viewModel::setLyricsMode,
                             onLoadRelated = viewModel::loadRelated,
                             onJumpQueue = viewModel::jumpToQueueIndex,
                             onRemoveQueue = viewModel::removeQueueItems,
@@ -695,6 +704,12 @@ fun MainScreen(viewModel: MainViewModel) {
                     onSaveLyricsAiSettings = viewModel::setLyricsAiSettings,
                     localLibraryGranted = viewModel.localLibraryGranted,
                     onRequestLocalLibrary = viewModel::requestLocalLibrary,
+                    autoDownloadOnLike = viewModel.autoDownloadOnLike,
+                    autoDownloadSavedCollections = viewModel.autoDownloadSavedCollections,
+                    onToggleAutoDownloadOnLike = viewModel::setAutoDownloadOnLike,
+                    onToggleAutoDownloadSavedCollections = viewModel::setAutoDownloadSavedCollections,
+                    blockAiArtists = viewModel.blockAiArtists,
+                    onToggleBlockAiArtists = viewModel::setBlockAiArtists,
                     onSelectCoverQuality = viewModel::setCoverQuality,
                     onSelectQuality = viewModel::setAudioQuality,
                     onSelectTransition = viewModel::setTransitionMode,

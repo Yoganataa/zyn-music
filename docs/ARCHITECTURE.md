@@ -124,6 +124,14 @@ also carry ExoPlayer's own `skipSilenceEnabled` for the coarse cut. The switch
 travels from `PlaybackCoordinator` as the `ACTION_SKIP_SILENCE` session
 command, and the service re-reads it after a handoff.
 
+Android Auto is served by the same session: `PlaybackService` is a
+`MediaLibraryService`, and `MediaLibrary` builds the car tree from local Room
+tables plus the device library (offline-first, no network while browsing).
+`MediaLibraryIds` holds the pure id/paging rules. Playing from Auto goes
+through `PlaybackCommandBus` play requests so the app queue, history, and
+stats stay the single writers; without a UI collector the service plays the
+one resolved item itself.
+
 ## Data and remote
 
 - Room is version 5 with migrations `1→2`, `2→3`, `3→4`, and `4→5` (no schema
@@ -145,10 +153,17 @@ command, and the service re-reads it after a handoff.
   metadata, explicit-only wins over hide-explicit, and local tracks (no badge)
   are treated as clean.
 - `LyricsTranslator` (`data/remote/LyricsTranslator.kt`) is a small
-  OpenAI-compatible chat client for lyric translation. The base URL, model,
-  API key, and target language live in Settings (`AppPreferences`); the key
-  stays in the app-private prefs file and is never written to a backup. Any
-  provider failure returns the original lines, so the panel never blanks.
+  OpenAI-compatible chat client for lyric translation and romanization. The
+  base URL, model, API key, and target language live in Settings
+  (`AppPreferences`); the key stays in the app-private prefs file and is never
+  written to a backup. Any provider failure returns the original lines, so
+  the panel never blanks. The lyrics panel shows Original / Translated /
+  Romanized as chips; translating or romanizing auto-switches to that mode.
+- `AiArtistBlocklist` (`data/remote/AiArtistBlocklist.kt`) downloads the
+  community AI-artist list (channel ids and `@handle`s) at most once a day
+  and caches the body in prefs. Matching is by handle or channel id only —
+  Zyn rows carry no channel id, so handle matching is what ships. Blocking is
+  off by default and filters Home, Explore, and Related at the UI boundary.
 - The device-local library lives in `data/local/LocalLibrary.kt`: picked
   imports persist as JSON in `filesDir/local_library.json`, and the MediaStore
   scan runs only after the user grants media access. Local songs carry

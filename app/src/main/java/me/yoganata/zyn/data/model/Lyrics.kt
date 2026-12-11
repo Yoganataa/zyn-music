@@ -23,5 +23,14 @@ data class Lyrics(
     val plain: String,
     val lines: List<LyricLine>,
     val translatedPlain: String = "",
-    val translatedLines: List<LyricLine> = emptyList()
+    val translatedLines: List<LyricLine> = emptyList(),
+    val romanizedPlain: String = "",
+    val romanizedLines: List<LyricLine> = emptyList()
 )
+
+/** Which lyrics text the player shows when several versions exist. */
+enum class LyricsDisplayMode {
+    ORIGINAL,
+    TRANSLATED,
+    ROMANIZED
+}

@@ -252,10 +252,47 @@ class AppPreferences(context: Context) {
         get() = prefs.getString(KEY_LYRICS_AI_API_KEY, "").orEmpty()
         set(value) = prefs.edit().putString(KEY_LYRICS_AI_API_KEY, value.trim()).apply()
 
+    /** Lyrics display: original, translated, or romanized. */
+    var lyricsDisplayMode: me.yoganata.zyn.data.model.LyricsDisplayMode
+        get() = runCatching {
+            me.yoganata.zyn.data.model.LyricsDisplayMode.valueOf(
+                prefs.getString(
+                    KEY_LYRICS_DISPLAY_MODE,
+                    me.yoganata.zyn.data.model.LyricsDisplayMode.ORIGINAL.name
+                )!!
+            )
+        }.getOrDefault(me.yoganata.zyn.data.model.LyricsDisplayMode.ORIGINAL)
+        set(value) = prefs.edit().putString(KEY_LYRICS_DISPLAY_MODE, value.name).apply()
+
     /** Target language code for lyric translation, e.g. "id" or "en". */
     var lyricsTranslationLanguage: String
         get() = prefs.getString(KEY_LYRICS_TRANSLATION_LANGUAGE, "").orEmpty()
         set(value) = prefs.edit().putString(KEY_LYRICS_TRANSLATION_LANGUAGE, value.trim()).apply()
+
+    /** Download liked songs automatically. Off by default. */
+    var autoDownloadOnLike: Boolean
+        get() = prefs.getBoolean(KEY_AUTO_DOWNLOAD_ON_LIKE, false)
+        set(value) = prefs.edit().putBoolean(KEY_AUTO_DOWNLOAD_ON_LIKE, value).apply()
+
+    /** Download saved albums and playlists automatically. Off by default. */
+    var autoDownloadSavedCollections: Boolean
+        get() = prefs.getBoolean(KEY_AUTO_DOWNLOAD_SAVED_COLLECTIONS, false)
+        set(value) = prefs.edit().putBoolean(KEY_AUTO_DOWNLOAD_SAVED_COLLECTIONS, value).apply()
+
+    /** Hide tracks by artists on the community AI-artist blocklist. */
+    var blockAiArtists: Boolean
+        get() = prefs.getBoolean(KEY_BLOCK_AI_ARTISTS, false)
+        set(value) = prefs.edit().putBoolean(KEY_BLOCK_AI_ARTISTS, value).apply()
+
+    /** Cached AI-artist blocklist body; parsed on demand, never parsed here. */
+    var aiBlocklistCache: String
+        get() = prefs.getString(KEY_AI_BLOCKLIST_CACHE, "").orEmpty()
+        set(value) = prefs.edit().putString(KEY_AI_BLOCKLIST_CACHE, value).apply()
+
+    /** Last successful AI blocklist refresh. */
+    var aiBlocklistUpdatedAt: Long
+        get() = prefs.getLong(KEY_AI_BLOCKLIST_UPDATED_AT, 0L)
+        set(value) = prefs.edit().putLong(KEY_AI_BLOCKLIST_UPDATED_AT, value).apply()
 
     /** True once the user has granted media access for the local library. */
     var localLibraryGranted: Boolean
@@ -318,6 +355,12 @@ class AppPreferences(context: Context) {
         private const val KEY_LYRICS_AI_MODEL = "lyrics_ai_model"
         private const val KEY_LYRICS_AI_API_KEY = "lyrics_ai_api_key"
         private const val KEY_LYRICS_TRANSLATION_LANGUAGE = "lyrics_translation_language"
+        private const val KEY_LYRICS_DISPLAY_MODE = "lyrics_display_mode"
         private const val KEY_LOCAL_LIBRARY_GRANTED = "local_library_granted"
+        private const val KEY_AUTO_DOWNLOAD_ON_LIKE = "auto_download_on_like"
+        private const val KEY_AUTO_DOWNLOAD_SAVED_COLLECTIONS = "auto_download_saved_collections"
+        private const val KEY_BLOCK_AI_ARTISTS = "block_ai_artists"
+        private const val KEY_AI_BLOCKLIST_CACHE = "ai_blocklist_cache"
+        private const val KEY_AI_BLOCKLIST_UPDATED_AT = "ai_blocklist_updated_at"
     }
 }
