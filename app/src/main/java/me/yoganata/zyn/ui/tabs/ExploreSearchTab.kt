@@ -980,7 +980,11 @@ private fun RemotePlaylistDetail(
                 null
             },
             downloadEnabled = !isPreparing,
-            onSaveAll = if (songs.isNotEmpty()) {
+            onSaveAll = if (state.kind == ExploreSearch.RemoteKind.PLAYLIST && songs.isNotEmpty()) {
+                // A community playlist has no library row, so Save copies it to
+                // a local playlist. Albums and artists are saved by the header
+                // bookmark instead; copying their songs to a playlist named
+                // after them was a second, different Save on the same screen.
                 { viewModel.saveRemoteCollectionToLibrary() }
             } else {
                 null

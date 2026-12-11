@@ -133,6 +133,11 @@ and versions follow [Semantic Versioning](https://semver.org/).
 
 ### Fixed
 
+- Album and artist pages no longer carry a second **Save** that copied their
+  songs into a local playlist named after the collection, which reported
+  "already in your collection" and left a stray playlist. The header bookmark
+  saves the album or follows the artist; Save now appears only on community
+  playlists, where there is no library row to bookmark.
 - An album opened from a song fills the artist on rows whose own metadata omits
   it, so the track list no longer reads "Unknown Artist" on a single.
 - Album pages reuse the album cover for track rows, so the list, a saved copy,

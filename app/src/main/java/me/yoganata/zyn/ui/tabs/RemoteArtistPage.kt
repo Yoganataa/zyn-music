@@ -246,13 +246,10 @@ private fun ArtistBody(
                 } else {
                     null
                 },
-                downloadEnabled = !isPreparing,
-                onSaveAll = if (songs.isNotEmpty()) {
-                    { viewModel.saveRemoteCollectionToLibrary() }
-                } else {
-                    null
-                },
-                saveEnabled = !isPreparing
+                downloadEnabled = !isPreparing
+                // No Save here: the header bookmark follows the artist. Copying
+                // the top songs into a playlist named after the artist gave a
+                // second, different Save with a misleading result message.
             )
         }
         if (isPreparing) {
