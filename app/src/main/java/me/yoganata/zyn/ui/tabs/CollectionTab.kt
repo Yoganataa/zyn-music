@@ -1614,14 +1614,13 @@ internal fun DetailActionRow(
         horizontalArrangement = Arrangement.spacedBy(8.dp),
         verticalArrangement = Arrangement.spacedBy(8.dp)
     ) {
-        // One filled primary, everything else quiet icons: the eye should land
-        // on Play once, not scan three equal pills. Secondary actions stay
-        // 48 dp targets with labels for discoverability.
+        // Compact pill row: one filled Play with its label, everything else a
+        // quiet labelled chip so the row reads at a glance without wrapping.
         Button(
             onClick = onPlayAll,
             enabled = playEnabled,
             shape = RoundedCornerShape(50),
-            modifier = Modifier.heightIn(min = 48.dp)
+            modifier = Modifier.heightIn(min = 44.dp)
         ) {
             Icon(
                 imageVector = if (isActiveQueue && isPlaying) {
@@ -1647,14 +1646,14 @@ internal fun DetailActionRow(
             onClick = onShuffleAll,
             enabled = playEnabled,
             shape = RoundedCornerShape(50),
-            modifier = Modifier.heightIn(min = 48.dp)
+            modifier = Modifier.heightIn(min = 44.dp)
         ) {
             Icon(
                 imageVector = Icons.Default.Shuffle,
                 contentDescription = null,
-                modifier = Modifier.size(18.dp)
+                modifier = Modifier.size(16.dp)
             )
-            Spacer(Modifier.width(6.dp))
+            Spacer(Modifier.width(4.dp))
             Text(stringResource(R.string.collection_shuffle))
         }
         if (onSaveAll != null) {

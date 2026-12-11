@@ -226,10 +226,10 @@ fun SongRow(
             .clip(RoundedCornerShape(16.dp))
             .clickable(onClick = onPlayClick)
             .background(rowColor)
-            .padding(horizontal = 12.dp, vertical = 8.dp),
+            .padding(horizontal = 12.dp, vertical = 6.dp),
         verticalAlignment = Alignment.CenterVertically
     ) {
-        SongThumbnail(url = song.thumbnailUrl, size = 52.dp)
+        SongThumbnail(url = song.thumbnailUrl, size = 48.dp)
         Spacer(Modifier.width(12.dp))
         Column(modifier = Modifier.weight(1f)) {
             Text(
