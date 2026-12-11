@@ -59,6 +59,9 @@ Both pickers can be reopened later from Settings.
   see the songs that already played. Each row's menu moves it up or down or
   removes it, and touching and holding a song in Next in queue or Continue
   playing lets you drag it to a new place.
+- The player artwork fills the screen by default, with the cover fading into the
+  page tint. **Settings → Tampilan → Tampilan player** switches to the rounded
+  **Kartu** cover; both keep the same controls and tabs.
 - The sleep timer opens a sheet with 1, 5, 10, 15, 25, 30, 45, and 60-minute
   presets, **−1 menit** and **+1 menit** steps while a timer runs, a custom
   minute field, **Akhir lagu ini**, and **Matikan**. The header shows the

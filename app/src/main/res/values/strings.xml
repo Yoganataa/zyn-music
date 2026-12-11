@@ -346,6 +346,10 @@
     <string name="settings_animations_lite_subtitle">Lebih singkat saat mode ringan</string>
     <string name="settings_cover_title">Sampul album</string>
     <string name="settings_cover_subtitle">Kualitas gambar sampul</string>
+    <string name="settings_player_layout_title">Tampilan player</string>
+    <string name="settings_player_layout_subtitle">Penuh atau berbentuk kartu</string>
+    <string name="player_layout_full_bleed">Layar penuh</string>
+    <string name="player_layout_card">Kartu</string>
     <string name="settings_audio_title">Audio</string>
     <string name="settings_audio_subtitle">Kualitas audio</string>
     <string name="settings_section_storage">Penyimpanan</string>

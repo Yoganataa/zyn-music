@@ -33,6 +33,7 @@ import me.yoganata.zyn.MusicApplication
 import me.yoganata.zyn.R
 import me.yoganata.zyn.data.local.AppPreferences
 import me.yoganata.zyn.data.local.AudioQuality
+import me.yoganata.zyn.data.local.PlayerLayout
 import me.yoganata.zyn.data.local.QueueSnapshot
 import me.yoganata.zyn.data.local.TransitionMode
 import me.yoganata.zyn.data.local.toHistoryEntity
@@ -85,6 +86,7 @@ class PlaybackCoordinator(
             animationsEnabled = prefs.animationsEnabled,
             karaokeEnabled = prefs.karaokeEnabled,
             coverQuality = prefs.coverQuality,
+            playerLayout = prefs.playerLayout,
             personalizationEnabled = prefs.personalizationEnabled,
             discoveryLevel = prefs.discoveryLevel,
             favoriteArtists = prefs.favoriteArtists,

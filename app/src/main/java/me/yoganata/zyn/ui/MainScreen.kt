@@ -708,6 +708,7 @@ fun MainScreen(viewModel: MainViewModel) {
                     blockAiArtists = viewModel.blockAiArtists,
                     onToggleBlockAiArtists = viewModel::setBlockAiArtists,
                     onSelectCoverQuality = viewModel::setCoverQuality,
+                    onSelectPlayerLayout = viewModel::setPlayerLayout,
                     onSelectQuality = viewModel::setAudioQuality,
                     onSelectTransition = viewModel::setTransitionMode,
                     onSelectLanguage = { language ->

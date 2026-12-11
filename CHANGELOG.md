@@ -104,6 +104,12 @@ and versions follow [Semantic Versioning](https://semver.org/).
 
 ### Changed
 
+- The player opens with full-bleed artwork: the cover runs to the top edge
+  under the header, the header rides on a scrim, and the bottom of the cover
+  fades into the page tint instead of ending at a card edge. **Settings →
+  Tampilan → Tampilan player** switches back to the rounded **Kartu** cover;
+  both layouts share the same header, seek bar, controls, and tabs. Full-bleed
+  decodes the screen-width artwork (capped at 1080 px, 720 px in lite mode).
 - Status messages now draw above full-screen overlays, so a saved backup, a
   restored library, and a download result stay visible while Settings is open.
 - Explore is now a full-screen search page: the brand header, page title, and

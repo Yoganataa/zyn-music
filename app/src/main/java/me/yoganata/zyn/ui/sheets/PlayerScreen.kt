@@ -68,6 +68,8 @@ import androidx.compose.ui.draw.clip
 import androidx.compose.ui.draw.clipToBounds
 import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.lerp
+import androidx.compose.ui.layout.ContentScale
 import androidx.compose.ui.layout.onSizeChanged
 import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.res.stringResource
@@ -76,7 +78,9 @@ import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.IntSize
 import androidx.compose.ui.unit.dp
+import coil3.compose.AsyncImage
 import me.yoganata.zyn.R
+import me.yoganata.zyn.data.local.PlayerLayout
 import me.yoganata.zyn.data.model.Song
 import me.yoganata.zyn.player.QueueRemoval
 import me.yoganata.zyn.player.RepeatOption
@@ -85,9 +89,11 @@ import me.yoganata.zyn.ui.PlayerUiState
 import me.yoganata.zyn.ui.components.SongThumbnail
 import me.yoganata.zyn.ui.components.LocalSongActions
 import me.yoganata.zyn.ui.components.SongMenuItems
+import me.yoganata.zyn.ui.components.coverImageRequest
 import me.yoganata.zyn.ui.components.rememberAnimatedArtworkGradient
 import me.yoganata.zyn.ui.components.rememberReadyCover
 import me.yoganata.zyn.ui.theme.LocalMotion
+import me.yoganata.zyn.ui.theme.Motion
 import me.yoganata.zyn.util.Formatters
 
 /**
@@ -139,12 +145,23 @@ fun PlayerScreen(
     var activePanel by remember { mutableIntStateOf(0) } // 0=artwork, 1=queue, 2=lyrics, 3=related
     val motion = LocalMotion.current
     val gradient = rememberAnimatedArtworkGradient(song.thumbnailUrl, motion)
-    // The player cover is the one hero image, so it always asks YouTube for the
-    // largest square it publishes instead of upscaling the 120 px list thumbnail.
-    val coverUrl = remember(song.thumbnailUrl) {
-        Formatters.thumbnailUrlFor(song.thumbnailUrl, PLAYER_COVER_PX)
+    // Full-bleed art spans the screen width, so the hero cover follows the
+    // measured width instead of the 544 px card size. Lite mode stays at 720 px
+    // to keep the bitmap near 2 MB on the 2 GB target.
+    var playerSize by remember { mutableStateOf(IntSize.Zero) }
+    var headerAndArtHeight by remember { mutableIntStateOf(0) }
+    val fullBleed = state.playerLayout == PlayerLayout.FULL_BLEED
+    val heroDecodePx = if (fullBleed) {
+        val cap = if (state.liteMode) FULL_BLEED_COVER_PX_LITE else FULL_BLEED_COVER_PX
+        val width = playerSize.width
+        if (width > 0) width.coerceIn(PLAYER_COVER_PX, cap) else PLAYER_COVER_PX
+    } else {
+        PLAYER_COVER_PX
     }
-    val readyCover = rememberReadyCover(coverUrl, PLAYER_COVER_PX)
+    val coverUrl = remember(song.thumbnailUrl, heroDecodePx) {
+        Formatters.thumbnailUrlFor(song.thumbnailUrl, heroDecodePx)
+    }
+    val readyCover = rememberReadyCover(coverUrl, heroDecodePx)
     val snackbarHostState = remember { SnackbarHostState() }
     val undoMessage = stringResource(R.string.player_queue_removed)
     val undoLabel = stringResource(R.string.player_undo)
@@ -178,192 +195,230 @@ fun PlayerScreen(
     Box(
         modifier = Modifier
             .fillMaxSize()
+            .onSizeChanged { playerSize = it }
             .background(Brush.verticalGradient(gradient))
     ) {
         Box(modifier = Modifier.fillMaxSize()) {
             Column(
                 modifier = Modifier
                     .fillMaxSize()
-                    .statusBarsPadding()
                     .navigationBarsPadding()
-                    .padding(horizontal = 24.dp, vertical = 8.dp)
             ) {
-                PlayerHeader(
-                    state = state,
-                    isInPlaylist = isInPlaylist,
-                    onOpenSleepTimer = onOpenSleepTimer,
-                    onToggleOffline = onToggleOffline,
-                    onAddToPlaylist = onAddToPlaylist,
-                    onDislikeSong = onDislikeSong,
-                    onHideArtist = onHideArtist,
-                    onClose = onClose
-                )
-
-                var panelSize by remember { mutableStateOf(IntSize.Zero) }
-                val density = LocalDensity.current
-                val artworkSize = with(density) {
-                    minOf(panelSize.width, panelSize.height).toDp()
-                }.coerceAtMost(340.dp)
-
+                // The artwork region owns the header in full-bleed mode, so the
+                // cover can run to the top edge behind it.
                 Box(
                     modifier = Modifier
                         .fillMaxWidth()
                         .weight(1f)
                         .clipToBounds()
-                        .onSizeChanged { panelSize = it },
-                    contentAlignment = Alignment.Center
+                        .onSizeChanged { headerAndArtHeight = it.height }
                 ) {
-                    AnimatedContent(
-                        targetState = activePanel,
-                        modifier = Modifier.fillMaxSize(),
-                        contentAlignment = Alignment.Center,
-                        transitionSpec = {
-                            (fadeIn(motion.spec(motion.medium)) +
-                                scaleIn(
-                                    animationSpec = motion.spec(motion.long),
-                                    initialScale = motion.scale
-                                )) togetherWith
-                                (fadeOut(motion.spec(motion.short)) +
-                                    scaleOut(
-                                        animationSpec = motion.spec(motion.medium),
-                                        targetScale = motion.scale
-                                    ))
-                        },
-                        label = "player-panel"
-                    ) { panel ->
-                        if (panel == 0) {
+                    if (fullBleed && activePanel == 0) {
+                        FullBleedCover(
+                            url = readyCover,
+                            decodePx = heroDecodePx,
+                            gradient = gradient,
+                            heightFraction = if (playerSize.height > 0) {
+                                headerAndArtHeight.toFloat() / playerSize.height
+                            } else {
+                                0.6f
+                            },
+                            motion = motion,
+                            modifier = Modifier.fillMaxSize()
+                        )
+                    }
+                    Column(modifier = Modifier.fillMaxSize()) {
+                        PlayerHeader(
+                            state = state,
+                            isInPlaylist = isInPlaylist,
+                            onOpenSleepTimer = onOpenSleepTimer,
+                            onToggleOffline = onToggleOffline,
+                            onAddToPlaylist = onAddToPlaylist,
+                            onDislikeSong = onDislikeSong,
+                            onHideArtist = onHideArtist,
+                            onClose = onClose,
+                            modifier = Modifier
+                                .statusBarsPadding()
+                                .padding(horizontal = 24.dp)
+                        )
+
+                        var panelSize by remember { mutableStateOf(IntSize.Zero) }
+                        val density = LocalDensity.current
+                        val artworkSize = with(density) {
+                            minOf(panelSize.width, panelSize.height).toDp()
+                        }.coerceAtMost(340.dp)
+
+                        Box(
+                            modifier = Modifier
+                                .fillMaxWidth()
+                                .weight(1f)
+                                .clipToBounds()
+                                .onSizeChanged { panelSize = it },
+                            contentAlignment = Alignment.Center
+                        ) {
                             AnimatedContent(
-                                targetState = readyCover,
+                                targetState = activePanel,
                                 modifier = Modifier.fillMaxSize(),
                                 contentAlignment = Alignment.Center,
                                 transitionSpec = {
-                                    fadeIn(motion.spec(motion.medium)) togetherWith
-                                        fadeOut(motion.spec(motion.short))
+                                    (fadeIn(motion.spec(motion.medium)) +
+                                        scaleIn(
+                                            animationSpec = motion.spec(motion.long),
+                                            initialScale = motion.scale
+                                        )) togetherWith
+                                        (fadeOut(motion.spec(motion.short)) +
+                                            scaleOut(
+                                                animationSpec = motion.spec(motion.medium),
+                                                targetScale = motion.scale
+                                            ))
                                 },
-                                label = "player-cover"
-                            ) { coverUrl ->
-                                // The panel enforces tight constraints, which
-                                // would stretch the cover to its full width.
-                                // Loosen the minimums so the square artwork
-                                // keeps its own size and stays centered.
-                                Box(
-                                    modifier = Modifier.fillMaxSize(),
-                                    contentAlignment = Alignment.Center,
-                                    propagateMinConstraints = false
-                                ) {
-                                    SongThumbnail(
-                                        url = coverUrl,
-                                        size = artworkSize,
-                                        decodeSizePx = PLAYER_COVER_PX,
-                                        cornerRadius = 28.dp
+                                label = "player-panel"
+                            ) { panel ->
+                                if (panel == 0) {
+                                    // Full-bleed artwork is the backdrop above;
+                                    // only the card layout draws a cover here.
+                                    if (!fullBleed) {
+                                        AnimatedContent(
+                                            targetState = readyCover,
+                                            modifier = Modifier.fillMaxSize(),
+                                            contentAlignment = Alignment.Center,
+                                            transitionSpec = {
+                                                fadeIn(motion.spec(motion.medium)) togetherWith
+                                                    fadeOut(motion.spec(motion.short))
+                                            },
+                                            label = "player-cover"
+                                        ) { coverUrl ->
+                                            // The panel enforces tight constraints,
+                                            // which would stretch the cover to its
+                                            // full width. Loosen the minimums so
+                                            // the square artwork keeps its size.
+                                            Box(
+                                                modifier = Modifier.fillMaxSize(),
+                                                contentAlignment = Alignment.Center,
+                                                propagateMinConstraints = false
+                                            ) {
+                                                SongThumbnail(
+                                                    url = coverUrl,
+                                                    size = artworkSize,
+                                                    decodeSizePx = heroDecodePx,
+                                                    cornerRadius = 28.dp
+                                                )
+                                            }
+                                        }
+                                    }
+                                } else {
+                                    PlayerPanel(
+                                        panel = panel,
+                                        state = state,
+                                        lyricsState = lyricsState,
+                                        relatedSongs = relatedSongs,
+                                        isLoadingRelated = isLoadingRelated,
+                                        positionProvider = positionProvider,
+                                        onSeek = onSeek,
+                                        onLoadLyrics = onLoadLyrics,
+                                        onTranslateLyrics = onTranslateLyrics,
+                                        onRomanizeLyrics = onRomanizeLyrics,
+                                        lyricsDisplayMode = lyricsDisplayMode,
+                                        onSelectLyricsMode = onSelectLyricsMode,
+                                        onLoadRelated = onLoadRelated,
+                                        onJumpQueue = onJumpQueue,
+                                        onRemoveQueue = onRemoveQueue,
+                                        onMoveQueue = onMoveQueue,
+                                        onPlayRelated = onPlayRelated
                                     )
                                 }
                             }
-                        } else {
-                            PlayerPanel(
-                                panel = panel,
-                                state = state,
-                                lyricsState = lyricsState,
-                                relatedSongs = relatedSongs,
-                                isLoadingRelated = isLoadingRelated,
-                                positionProvider = positionProvider,
-                                onSeek = onSeek,
-                                onLoadLyrics = onLoadLyrics,
-                                onTranslateLyrics = onTranslateLyrics,
-                                onRomanizeLyrics = onRomanizeLyrics,
-                                lyricsDisplayMode = lyricsDisplayMode,
-                                onSelectLyricsMode = onSelectLyricsMode,
-                                onLoadRelated = onLoadRelated,
-                                onJumpQueue = onJumpQueue,
-                                onRemoveQueue = onRemoveQueue,
-                                onMoveQueue = onMoveQueue,
-                                onPlayRelated = onPlayRelated
-                            )
                         }
                     }
                 }
 
-                AnimatedContent(
-                    targetState = song,
-                    contentKey = { it.videoId },
+                Column(
                     modifier = Modifier
                         .fillMaxWidth()
-                        .padding(top = 14.dp),
-                    transitionSpec = {
-                        fadeIn(motion.spec(motion.medium)) togetherWith
-                            fadeOut(motion.spec(motion.short))
-                    },
-                    label = "player-track"
-                ) { current ->
-                    Column(modifier = Modifier.fillMaxWidth()) {
-                        // The title owns the full width so long names get their
-                        // two lines at the largest font scale. The actions ride
-                        // with the artist line instead of squeezing it.
-                        Text(
-                            text = current.title,
-                            style = MaterialTheme.typography.headlineSmall,
-                            maxLines = 2,
-                            overflow = TextOverflow.Ellipsis
-                        )
-                        Row(
-                            modifier = Modifier.fillMaxWidth(),
-                            verticalAlignment = Alignment.CenterVertically
-                        ) {
+                        .padding(start = 24.dp, end = 24.dp, top = 8.dp, bottom = 8.dp)
+                ) {
+                    AnimatedContent(
+                        targetState = song,
+                        contentKey = { it.videoId },
+                        modifier = Modifier
+                            .fillMaxWidth()
+                            .padding(top = 14.dp),
+                        transitionSpec = {
+                            fadeIn(motion.spec(motion.medium)) togetherWith
+                                fadeOut(motion.spec(motion.short))
+                        },
+                        label = "player-track"
+                    ) { current ->
+                        Column(modifier = Modifier.fillMaxWidth()) {
+                            // The title owns the full width so long names get their
+                            // two lines at the largest font scale. The actions ride
+                            // with the artist line instead of squeezing it.
                             Text(
-                                text = current.artist,
-                                style = MaterialTheme.typography.bodyLarge,
-                                color = MaterialTheme.colorScheme.onSurfaceVariant,
-                                maxLines = 1,
-                                overflow = TextOverflow.Ellipsis,
-                                modifier = Modifier.weight(1f)
+                                text = current.title,
+                                style = MaterialTheme.typography.headlineSmall,
+                                maxLines = 2,
+                                overflow = TextOverflow.Ellipsis
                             )
-                            IconButton(onClick = onAddToPlaylist) {
-                                Icon(
-                                    imageVector = if (isInPlaylist) Icons.Default.CheckCircle
-                                    else Icons.Default.AddCircleOutline,
-                                    contentDescription = stringResource(
-                                        if (isInPlaylist) R.string.content_saved_playlist
-                                        else R.string.content_add_playlist
-                                    ),
-                                    tint = if (isInPlaylist) MaterialTheme.colorScheme.primary
-                                    else MaterialTheme.colorScheme.onBackground
+                            Row(
+                                modifier = Modifier.fillMaxWidth(),
+                                verticalAlignment = Alignment.CenterVertically
+                            ) {
+                                Text(
+                                    text = current.artist,
+                                    style = MaterialTheme.typography.bodyLarge,
+                                    color = MaterialTheme.colorScheme.onSurfaceVariant,
+                                    maxLines = 1,
+                                    overflow = TextOverflow.Ellipsis,
+                                    modifier = Modifier.weight(1f)
                                 )
-                            }
-                            IconButton(onClick = onToggleFavorite) {
-                                Icon(
-                                    imageVector = if (isFavorite) Icons.Default.Favorite
-                                    else Icons.Default.FavoriteBorder,
-                                    contentDescription = stringResource(R.string.content_favorite),
-                                    tint = if (isFavorite) MaterialTheme.colorScheme.primary
-                                    else MaterialTheme.colorScheme.onBackground
-                                )
+                                IconButton(onClick = onAddToPlaylist) {
+                                    Icon(
+                                        imageVector = if (isInPlaylist) Icons.Default.CheckCircle
+                                        else Icons.Default.AddCircleOutline,
+                                        contentDescription = stringResource(
+                                            if (isInPlaylist) R.string.content_saved_playlist
+                                            else R.string.content_add_playlist
+                                        ),
+                                        tint = if (isInPlaylist) MaterialTheme.colorScheme.primary
+                                        else MaterialTheme.colorScheme.onBackground
+                                    )
+                                }
+                                IconButton(onClick = onToggleFavorite) {
+                                    Icon(
+                                        imageVector = if (isFavorite) Icons.Default.Favorite
+                                        else Icons.Default.FavoriteBorder,
+                                        contentDescription = stringResource(R.string.content_favorite),
+                                        tint = if (isFavorite) MaterialTheme.colorScheme.primary
+                                        else MaterialTheme.colorScheme.onBackground
+                                    )
+                                }
                             }
                         }
                     }
+
+                    WaveSeekBar(
+                        songId = song.videoId,
+                        isPlaying = state.isPlaying,
+                        durationMs = state.durationMs,
+                        positionProvider = positionProvider,
+                        onSeek = onSeek,
+                        modifier = Modifier.padding(top = 8.dp)
+                    )
+
+                    TransportControls(
+                        state = state,
+                        onTogglePlayPause = onTogglePlayPause,
+                        onPrevious = onPrevious,
+                        onNext = onNext,
+                        onToggleShuffle = onToggleShuffle,
+                        onCycleRepeat = onCycleRepeat
+                    )
+
+                    PlayerTabs(
+                        activePanel = activePanel,
+                        onSelect = { panel -> activePanel = if (activePanel == panel) 0 else panel }
+                    )
                 }
-
-                WaveSeekBar(
-                    songId = song.videoId,
-                    isPlaying = state.isPlaying,
-                    durationMs = state.durationMs,
-                    positionProvider = positionProvider,
-                    onSeek = onSeek,
-                    modifier = Modifier.padding(top = 8.dp)
-                )
-
-                TransportControls(
-                    state = state,
-                    onTogglePlayPause = onTogglePlayPause,
-                    onPrevious = onPrevious,
-                    onNext = onNext,
-                    onToggleShuffle = onToggleShuffle,
-                    onCycleRepeat = onCycleRepeat
-                )
-
-                PlayerTabs(
-                    activePanel = activePanel,
-                    onSelect = { panel -> activePanel = if (activePanel == panel) 0 else panel }
-                )
             }
 
             SnackbarHost(
@@ -377,6 +432,76 @@ fun PlayerScreen(
     }
 }
 
+/**
+ * Full-bleed artwork: the cover runs to the top edge, a scrim keeps the header
+ * readable, and the bottom fades into the exact color the page gradient has at
+ * that height so the artwork and the page never show a seam.
+ */
+@Composable
+private fun FullBleedCover(
+    url: String,
+    decodePx: Int,
+    gradient: List<Color>,
+    heightFraction: Float,
+    motion: Motion,
+    modifier: Modifier = Modifier
+) {
+    val fadeColor = remember(gradient, heightFraction) {
+        gradientColorAt(gradient, heightFraction)
+    }
+    Box(modifier = modifier.background(Brush.verticalGradient(gradient))) {
+        AnimatedContent(
+            targetState = url,
+            modifier = Modifier.fillMaxSize(),
+            contentAlignment = Alignment.Center,
+            transitionSpec = {
+                fadeIn(motion.spec(motion.medium)) togetherWith
+                    fadeOut(motion.spec(motion.short))
+            },
+            label = "player-full-bleed"
+        ) { coverUrl ->
+            if (coverUrl.isNotBlank()) {
+                AsyncImage(
+                    model = coverImageRequest(coverUrl, decodePx),
+                    contentDescription = null,
+                    contentScale = ContentScale.Crop,
+                    modifier = Modifier.fillMaxSize()
+                )
+            }
+        }
+        Box(
+            modifier = Modifier
+                .fillMaxSize()
+                .background(
+                    Brush.verticalGradient(
+                        0.62f to Color.Transparent,
+                        1f to fadeColor
+                    )
+                )
+        )
+        // The header floats on the artwork, so the top needs its own scrim.
+        Box(
+            modifier = Modifier
+                .fillMaxWidth()
+                .height(184.dp)
+                .background(
+                    Brush.verticalGradient(
+                        0f to Color.Black.copy(alpha = 0.38f),
+                        1f to Color.Transparent
+                    )
+                )
+        )
+    }
+}
+
+/** Color of the page [gradient] at [fraction], using its evenly spaced stops. */
+private fun gradientColorAt(colors: List<Color>, fraction: Float): Color {
+    if (colors.size < 2) return colors.firstOrNull() ?: Color.Black
+    val scaled = fraction.coerceIn(0f, 1f) * (colors.size - 1)
+    val index = scaled.toInt().coerceAtMost(colors.size - 2)
+    return lerp(colors[index], colors[index + 1], scaled - index)
+}
+
 @Composable
 private fun PlayerHeader(
     state: PlayerUiState,
@@ -386,7 +511,8 @@ private fun PlayerHeader(
     onAddToPlaylist: () -> Unit,
     onDislikeSong: () -> Unit,
     onHideArtist: () -> Unit,
-    onClose: () -> Unit
+    onClose: () -> Unit,
+    modifier: Modifier = Modifier
 ) {
     var showMenu by remember { mutableStateOf(false) }
     val song = state.currentSong
@@ -401,7 +527,7 @@ private fun PlayerHeader(
     }
 
     Row(
-        modifier = Modifier
+        modifier = modifier
             .fillMaxWidth()
             .height(56.dp),
         verticalAlignment = Alignment.CenterVertically
@@ -663,8 +789,10 @@ private fun PlayerTab(
 }
 
 /**
- * YouTube Music publishes square artwork up to 544 px. One decoded hero image
- * costs about 1.2 MB on the 2 GB target, while reusing the 120 px list URL made
- * the 340 dp cover visibly blurry.
+ * Card artwork asks for the 544 px square it draws, which costs about 1.2 MB
+ * on the 2 GB target. Full-bleed art spans the screen, so it follows the
+ * measured width up to 1080 px; lite mode caps it at 720 px.
  */
 private const val PLAYER_COVER_PX = 544
+private const val FULL_BLEED_COVER_PX = 1080
+private const val FULL_BLEED_COVER_PX_LITE = 720

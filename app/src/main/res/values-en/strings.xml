@@ -348,6 +348,10 @@
     <string name="settings_animations_lite_subtitle">Shorter in lite mode</string>
     <string name="settings_cover_title">Album cover</string>
     <string name="settings_cover_subtitle">Cover image quality</string>
+    <string name="settings_player_layout_title">Player appearance</string>
+    <string name="settings_player_layout_subtitle">Full-bleed or card cover</string>
+    <string name="player_layout_full_bleed">Full-bleed</string>
+    <string name="player_layout_card">Card</string>
     <string name="settings_audio_title">Audio</string>
     <string name="settings_audio_subtitle">Playback quality</string>
     <string name="settings_section_storage">Storage</string>

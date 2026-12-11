@@ -40,6 +40,7 @@ import androidx.compose.material.icons.automirrored.filled.ArrowBack
 import androidx.compose.material.icons.automirrored.filled.KeyboardArrowRight
 import androidx.compose.material.icons.automirrored.filled.OpenInNew
 import androidx.compose.material.icons.filled.AutoAwesome
+import androidx.compose.material.icons.filled.AspectRatio
 import androidx.compose.material.icons.filled.Backup
 import androidx.compose.material.icons.filled.Insights
 import androidx.compose.material.icons.filled.Restore
@@ -105,6 +106,7 @@ import me.yoganata.zyn.data.local.AppLanguage
 import me.yoganata.zyn.data.local.AudioQuality
 import me.yoganata.zyn.data.local.CoverQuality
 import me.yoganata.zyn.data.local.DeviceProfile
+import me.yoganata.zyn.data.local.PlayerLayout
 import me.yoganata.zyn.data.local.TransitionMode
 import me.yoganata.zyn.data.model.DiscoveryLevel
 import me.yoganata.zyn.data.model.ExplicitFilter
@@ -147,6 +149,7 @@ fun SettingsScreen(
     blockAiArtists: Boolean,
     onToggleBlockAiArtists: (Boolean) -> Unit,
     onSelectCoverQuality: (CoverQuality) -> Unit,
+    onSelectPlayerLayout: (PlayerLayout) -> Unit,
     onSelectQuality: (AudioQuality) -> Unit,
     onSelectTransition: (TransitionMode) -> Unit,
     onSelectLanguage: (AppLanguage) -> Unit,
@@ -202,6 +205,10 @@ fun SettingsScreen(
         CoverQuality.LOW -> stringResource(R.string.cover_low)
         CoverQuality.MEDIUM -> stringResource(R.string.cover_medium)
         CoverQuality.HIGH -> stringResource(R.string.cover_high)
+    }
+    val playerLayoutLabel = when (state.playerLayout) {
+        PlayerLayout.FULL_BLEED -> stringResource(R.string.player_layout_full_bleed)
+        PlayerLayout.CARD -> stringResource(R.string.player_layout_card)
     }
     val languageLabel = when (state.appLanguage) {
         AppLanguage.INDONESIAN -> stringResource(R.string.language_indonesian)
@@ -403,6 +410,13 @@ fun SettingsScreen(
                 SettingsSectionLabel(stringResource(R.string.settings_section_display))
                 SettingsGroup {
                     ChoiceRow(
+                        icon = Icons.Default.AspectRatio,
+                        title = stringResource(R.string.settings_player_layout_title),
+                        subtitle = stringResource(R.string.settings_player_layout_subtitle),
+                        value = playerLayoutLabel,
+                        onClick = { activeSheet = SettingsSheetTarget.PLAYER_LAYOUT }
+                    )
+                    ChoiceRow(
                         icon = Icons.Default.Image,
                         title = stringResource(R.string.settings_cover_title),
                         subtitle = stringResource(R.string.settings_cover_subtitle),
@@ -577,6 +591,17 @@ fun SettingsScreen(
                 ),
                 selectedIndex = state.coverQuality.ordinal,
                 onSelect = { index -> onSelectCoverQuality(CoverQuality.entries[index]) },
+                onDismiss = { activeSheet = null }
+            )
+
+            SettingsSheetTarget.PLAYER_LAYOUT -> ChoiceSheet(
+                title = stringResource(R.string.settings_player_layout_title),
+                options = listOf(
+                    ChoiceSheetOption(stringResource(R.string.player_layout_full_bleed)),
+                    ChoiceSheetOption(stringResource(R.string.player_layout_card))
+                ),
+                selectedIndex = state.playerLayout.ordinal,
+                onSelect = { index -> onSelectPlayerLayout(PlayerLayout.entries[index]) },
                 onDismiss = { activeSheet = null }
             )
 
@@ -1432,6 +1457,7 @@ private enum class SettingsSheetTarget {
     TRANSITION,
     AUDIO,
     COVER,
+    PLAYER_LAYOUT,
     LANGUAGE,
     DISCOVERY,
     HIDDEN_ARTISTS,

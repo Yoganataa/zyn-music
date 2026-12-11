@@ -55,6 +55,16 @@ enum class CoverQuality(val maxDecodePx: Int) {
 }
 
 /**
+ * Player artwork treatment. [FULL_BLEED] runs the cover edge to edge under the
+ * header and fades it into the page tint; [CARD] keeps the rounded square.
+ * Both share the same player chrome, so this never forks the screen.
+ */
+enum class PlayerLayout {
+    FULL_BLEED,
+    CARD
+}
+
+/**
  * App display language.
  *
  * A fresh install follows the device: Indonesian devices start in Indonesian
@@ -148,6 +158,15 @@ class AppPreferences(context: Context) {
                 .getOrDefault(deviceProfile.defaultCoverQuality)
         }
         set(value) = prefs.edit().putString(KEY_COVER_QUALITY, value.name).apply()
+
+    /** Player artwork treatment (default: full-bleed). */
+    var playerLayout: PlayerLayout
+        get() = runCatching {
+            PlayerLayout.valueOf(
+                prefs.getString(KEY_PLAYER_LAYOUT, PlayerLayout.FULL_BLEED.name)!!
+            )
+        }.getOrDefault(PlayerLayout.FULL_BLEED)
+        set(value) = prefs.edit().putString(KEY_PLAYER_LAYOUT, value.name).apply()
 
     /** Active track transition mode (default: [TransitionMode.GAPLESS]). */
     var transitionMode: TransitionMode
@@ -334,6 +353,7 @@ class AppPreferences(context: Context) {
         private const val KEY_LITE_MODE = "lite_mode"
         private const val KEY_ANIMATIONS = "animations_enabled"
         private const val KEY_COVER_QUALITY = "cover_quality"
+        private const val KEY_PLAYER_LAYOUT = "player_layout"
         private const val KEY_PERSONALIZATION = "personalization_enabled"
         private const val KEY_DISCOVERY = "discovery_level"
         private const val KEY_FAVORITE_ARTISTS = "favorite_artists"
