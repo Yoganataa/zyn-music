@@ -1658,33 +1658,29 @@ internal fun DetailActionRow(
             Text(stringResource(R.string.collection_shuffle))
         }
         if (onSaveAll != null) {
-            OutlinedButton(
+            IconButton(
                 onClick = onSaveAll,
                 enabled = saveEnabled,
-                shape = RoundedCornerShape(50)
+                modifier = Modifier.size(48.dp)
             ) {
                 Icon(
                     imageVector = Icons.Default.LibraryAdd,
-                    contentDescription = null,
-                    modifier = Modifier.size(18.dp)
+                    contentDescription = stringResource(R.string.playlist_save_to_library),
+                    modifier = Modifier.size(22.dp)
                 )
-                Spacer(Modifier.width(6.dp))
-                Text(stringResource(R.string.playlist_save_to_library))
             }
         }
         if (onDownloadAll != null) {
-            OutlinedButton(
+            IconButton(
                 onClick = onDownloadAll,
                 enabled = downloadEnabled,
-                shape = RoundedCornerShape(50)
+                modifier = Modifier.size(48.dp)
             ) {
                 Icon(
                     imageVector = Icons.Default.Download,
-                    contentDescription = null,
-                    modifier = Modifier.size(18.dp)
+                    contentDescription = stringResource(R.string.playlist_download_all),
+                    modifier = Modifier.size(22.dp)
                 )
-                Spacer(Modifier.width(6.dp))
-                Text(stringResource(R.string.playlist_download_all))
             }
         }
     }
