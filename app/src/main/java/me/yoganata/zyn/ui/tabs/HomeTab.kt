@@ -96,6 +96,7 @@ internal val OfflineGradient = listOf(Color(0xFF14332D), Color(0xFF23584B))
 internal val PopGradient = listOf(Color(0xFF3B2417), Color(0xFF6E4226))
 internal val PlaylistGradient = listOf(Color(0xFF242B45), Color(0xFF3C4A75))
 internal val HistoryGradient = listOf(Color(0xFF2E2238), Color(0xFF4C3A5E))
+internal val LocalGradient = listOf(Color(0xFF1F2A26), Color(0xFF365448))
 @Composable
 internal fun HomeTab(
     viewModel: MainViewModel,

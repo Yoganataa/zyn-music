@@ -50,7 +50,7 @@ import me.yoganata.zyn.ui.components.SectionHeader
 
 private val AlbumGradient = listOf(Color(0xFF23313F), Color(0xFF355066))
 private val ArtistGradient = listOf(Color(0xFF2C2438), Color(0xFF493A5C))
-private val LocalGradient = listOf(Color(0xFF1F2A26), Color(0xFF365448))
+// LocalGradient lives in HomeTab with the other hub gradients.
 
 @Composable
 private fun CollectionHeader(

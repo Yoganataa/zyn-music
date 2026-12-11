@@ -9,6 +9,8 @@ import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.foundation.background
+import androidx.compose.foundation.layout.Box
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.filled.QueueMusic
 import androidx.compose.material3.Icon
@@ -28,6 +30,10 @@ import coil3.compose.AsyncImage
  * distinct song covers fill the square two by two, and a lone third cover
  * takes the bottom half on its own. Playlists without covers keep the music
  * note fallback.
+ *
+ * @param fallbackColors Optional two-stop gradient behind the fallback icon,
+ * so sections without artwork (the device library) still carry their hub
+ * card's color.
  */
 @Composable
 fun PlaylistMosaic(
@@ -35,16 +41,28 @@ fun PlaylistMosaic(
     size: Dp,
     decodeSizePx: Int,
     modifier: Modifier = Modifier,
-    cornerRadius: Dp = 10.dp
+    cornerRadius: Dp = 10.dp,
+    fallbackColors: List<androidx.compose.ui.graphics.Color>? = null
 ) {
     val covers = remember(thumbnails) {
         thumbnails.filter { it.isNotBlank() }.distinct().take(4)
+    }
+    val fallbackBackground = if (fallbackColors != null && fallbackColors.size >= 2) {
+        androidx.compose.ui.graphics.Brush.linearGradient(fallbackColors)
+    } else {
+        null
     }
     Box(
         modifier = modifier
             .size(size)
             .clip(RoundedCornerShape(cornerRadius))
-            .background(MaterialTheme.colorScheme.surfaceVariant),
+            .then(
+                if (fallbackBackground != null) {
+                    Modifier.background(fallbackBackground)
+                } else {
+                    Modifier.background(MaterialTheme.colorScheme.surfaceVariant)
+                }
+            ),
         contentAlignment = Alignment.Center
     ) {
         if (covers.isEmpty()) {

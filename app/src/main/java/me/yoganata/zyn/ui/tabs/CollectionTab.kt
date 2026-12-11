@@ -36,6 +36,7 @@ import androidx.compose.material.icons.filled.LibraryAdd
 import androidx.compose.material.icons.filled.MoreVert
 import androidx.compose.material.icons.filled.Pause
 import androidx.compose.material.icons.filled.PlayArrow
+import androidx.compose.material.icons.filled.Refresh
 import androidx.compose.material.icons.filled.Search
 import androidx.compose.material.icons.filled.Settings
 import androidx.compose.material.icons.filled.Share
@@ -492,104 +493,90 @@ private fun LocalLibrarySection(
         if (hasPermission) viewModel.requestLocalLibrary()
     }
     val title = stringResource(R.string.tab_local)
-    Column(modifier = Modifier.fillMaxSize()) {
-        DetailHeader(
-            title = title,
-            subtitle = pluralStringResource(
-                R.plurals.playlist_song_count,
-                songs.size,
-                songs.size
-            ),
-            onBack = onBack,
-            onManage = { viewModel.refreshLocalLibrary() }
-        )
-        Row(
-            modifier = Modifier
-                .fillMaxWidth()
-                .padding(horizontal = 20.dp, vertical = 6.dp),
-            horizontalArrangement = Arrangement.spacedBy(10.dp)
-        ) {
-            TextButton(
-                onClick = {
-                    importLauncher.launch("audio/*")
-                }
-            ) {
-                Text(stringResource(R.string.local_import))
-            }
-            TextButton(
-                onClick = {
-                    if (granted) {
-                        viewModel.refreshLocalLibrary()
-                    } else {
-                        permissionLauncher.launch(
-                            if (android.os.Build.VERSION.SDK_INT >= 33) {
-                                android.Manifest.permission.READ_MEDIA_AUDIO
-                            } else {
-                                android.Manifest.permission.READ_EXTERNAL_STORAGE
-                            }
-                        )
-                    }
-                }
-            ) {
-                Text(
-                    stringResource(
-                        if (isScanning) R.string.local_scanning else R.string.local_scan
-                    )
-                )
-            }
-        }
-        if (!granted && songs.isEmpty()) {
-            Column(
-                modifier = Modifier
-                    .fillMaxSize()
-                    .padding(horizontal = 24.dp),
-                horizontalAlignment = Alignment.CenterHorizontally,
-                verticalArrangement = Arrangement.Center
-            ) {
-                Text(
-                    text = stringResource(R.string.local_empty_grant),
-                    style = MaterialTheme.typography.bodyMedium,
-                    color = MaterialTheme.colorScheme.onSurfaceVariant,
-                    textAlign = androidx.compose.ui.text.style.TextAlign.Center
-                )
-            }
-            return@Column
-        }
-        if (isScanning) {
-            Box(
+    SongCollectionDetail(
+        title = title,
+        songs = songs,
+        emptyText = if (granted || songs.isNotEmpty()) {
+            stringResource(R.string.empty_local)
+        } else {
+            stringResource(R.string.local_empty_grant)
+        },
+        state = state,
+        showDownload = false,
+        isActiveQueue = isActiveQueue,
+        isPlaying = isPlaying,
+        onBack = onBack,
+        onPlayAll = { viewModel.playAll(it, title, QueueSourceKey.LOCAL_LIBRARY) },
+        onPlayAllShuffled = {
+            viewModel.playAllShuffled(it, title, QueueSourceKey.LOCAL_LIBRARY)
+        },
+        onDownloadAll = null,
+        onPlaySong = { song, list ->
+            viewModel.playSongFromList(song, list, title, QueueSourceKey.LOCAL_LIBRARY)
+        },
+        onToggleFavorite = viewModel::toggleFavorite,
+        onToggleOffline = { /* Local files need no download. */ },
+        onAddToPlaylist = onAddToPlaylist,
+        onPlayNext = viewModel::playNextInQueue,
+        onAddToQueue = viewModel::addToQueue,
+        sortable = true,
+        coverThumbnails = songs.map { it.thumbnailUrl },
+        coverFallbackColors = LocalGradient,
+        headerActions = {
+            FlowRow(
                 modifier = Modifier
                     .fillMaxWidth()
-                    .padding(vertical = 12.dp),
-                contentAlignment = Alignment.Center
+                    .padding(horizontal = 20.dp, vertical = 6.dp),
+                horizontalArrangement = Arrangement.spacedBy(10.dp),
+                verticalArrangement = Arrangement.spacedBy(8.dp)
             ) {
-                CircularProgressIndicator()
+                OutlinedButton(
+                    onClick = { importLauncher.launch("audio/*") },
+                    shape = RoundedCornerShape(50)
+                ) {
+                    Icon(
+                        imageVector = Icons.Default.Add,
+                        contentDescription = null,
+                        modifier = Modifier.size(18.dp)
+                    )
+                    Spacer(Modifier.width(6.dp))
+                    Text(stringResource(R.string.local_import))
+                }
+                OutlinedButton(
+                    onClick = {
+                        if (granted) {
+                            viewModel.refreshLocalLibrary()
+                        } else {
+                            permissionLauncher.launch(
+                                if (android.os.Build.VERSION.SDK_INT >= 33) {
+                                    android.Manifest.permission.READ_MEDIA_AUDIO
+                                } else {
+                                    android.Manifest.permission.READ_EXTERNAL_STORAGE
+                                }
+                            )
+                        }
+                    },
+                    shape = RoundedCornerShape(50)
+                ) {
+                    if (isScanning) {
+                        CircularProgressIndicator(modifier = Modifier.size(18.dp))
+                    } else {
+                        Icon(
+                            imageVector = Icons.Default.Refresh,
+                            contentDescription = null,
+                            modifier = Modifier.size(18.dp)
+                        )
+                    }
+                    Spacer(Modifier.width(6.dp))
+                    Text(
+                        stringResource(
+                            if (isScanning) R.string.local_scanning else R.string.local_scan
+                        )
+                    )
+                }
             }
         }
-        SongCollectionDetail(
-            title = title,
-            songs = songs,
-            emptyText = stringResource(R.string.empty_local),
-            state = state,
-            showDownload = false,
-            isActiveQueue = isActiveQueue,
-            isPlaying = isPlaying,
-            onBack = onBack,
-            onPlayAll = { viewModel.playAll(it, title, QueueSourceKey.LOCAL_LIBRARY) },
-            onPlayAllShuffled = {
-                viewModel.playAllShuffled(it, title, QueueSourceKey.LOCAL_LIBRARY)
-            },
-            onDownloadAll = null,
-            onPlaySong = { song, list ->
-                viewModel.playSongFromList(song, list, title, QueueSourceKey.LOCAL_LIBRARY)
-            },
-            onToggleFavorite = viewModel::toggleFavorite,
-            onToggleOffline = { /* Local files need no download. */ },
-            onAddToPlaylist = onAddToPlaylist,
-            onPlayNext = viewModel::playNextInQueue,
-            onAddToQueue = viewModel::addToQueue,
-            sortable = true
-        )
-    }
+    )
 }
 
 /**
@@ -1308,7 +1295,10 @@ private fun SongCollectionDetail(
     onPlayNext: (Song) -> Unit,
     onAddToQueue: (Song) -> Unit,
     onManage: (() -> Unit)? = null,
-    sortable: Boolean = false
+    sortable: Boolean = false,
+    headerActions: (@Composable () -> Unit)? = null,
+    coverThumbnails: List<String>? = null,
+    coverFallbackColors: List<androidx.compose.ui.graphics.Color>? = null
 ) {
     var sortIndex by rememberSaveable { mutableIntStateOf(0) }
     val visibleSongs = remember(songs, sortIndex) {
@@ -1320,9 +1310,19 @@ private fun SongCollectionDetail(
     val totalSeconds = remember(visibleSongs) { visibleSongs.sumOf { it.durationSec } }
 
     Column(modifier = Modifier.fillMaxSize()) {
+        // With a hero cover the top bar only names the tab, exactly like the
+        // playlist page; the cover itself carries the section title and stats.
         DetailHeader(
-            title = title,
-            subtitle = playlistStatsText(visibleSongs.size, totalSeconds),
+            title = if (coverThumbnails != null) {
+                stringResource(R.string.tab_collection)
+            } else {
+                title
+            },
+            subtitle = if (coverThumbnails != null) {
+                ""
+            } else {
+                playlistStatsText(visibleSongs.size, totalSeconds)
+            },
             onBack = onBack,
             onManage = onManage,
             sortOrder = if (sortable) CollectionSortOrder.entries[sortIndex] else null,
@@ -1332,6 +1332,17 @@ private fun SongCollectionDetail(
                 null
             }
         )
+        if (coverThumbnails != null) {
+            CollectionDetailCover(
+                title = title,
+                subtitle = playlistStatsText(visibleSongs.size, totalSeconds),
+                thumbnails = coverThumbnails,
+                fallbackColors = coverFallbackColors
+            )
+        }
+        if (headerActions != null) {
+            headerActions()
+        }
         DetailActionRow(
             playEnabled = visibleSongs.isNotEmpty(),
             isActiveQueue = isActiveQueue,
@@ -1356,6 +1367,50 @@ private fun SongCollectionDetail(
             onAddToQueue = onAddToQueue,
             modifier = Modifier.weight(1f)
         )
+    }
+}
+
+/**
+ * Hero cover for a collection section: the same 108 dp collage the playlist
+ * page uses, so Local reads as a playlist with a device face instead of two
+ * stacked headers. Local rows carry no artwork, so the mosaic falls back to
+ * the note tile like an empty playlist does.
+ */
+@Composable
+private fun CollectionDetailCover(
+    title: String,
+    subtitle: String,
+    thumbnails: List<String>,
+    fallbackColors: List<androidx.compose.ui.graphics.Color>? = null
+) {
+    Row(
+        modifier = Modifier
+            .fillMaxWidth()
+            .padding(horizontal = 20.dp, vertical = 4.dp),
+        verticalAlignment = Alignment.CenterVertically
+    ) {
+        PlaylistMosaic(
+            thumbnails = thumbnails,
+            size = 108.dp,
+            decodeSizePx = 226,
+            cornerRadius = 16.dp,
+            fallbackColors = fallbackColors
+        )
+        Spacer(Modifier.width(16.dp))
+        Column(modifier = Modifier.weight(1f)) {
+            Text(
+                text = title,
+                style = MaterialTheme.typography.titleLarge,
+                maxLines = 3,
+                overflow = TextOverflow.Ellipsis
+            )
+            Spacer(Modifier.height(4.dp))
+            Text(
+                text = subtitle,
+                style = MaterialTheme.typography.bodySmall,
+                color = MaterialTheme.colorScheme.onSurfaceVariant
+            )
+        }
     }
 }
 
@@ -1475,11 +1530,13 @@ internal fun DetailHeader(
                 maxLines = 2,
                 overflow = TextOverflow.Ellipsis
             )
-            Text(
-                text = subtitle,
-                style = MaterialTheme.typography.bodySmall,
-                color = MaterialTheme.colorScheme.onSurfaceVariant
-            )
+            if (subtitle.isNotBlank()) {
+                Text(
+                    text = subtitle,
+                    style = MaterialTheme.typography.bodySmall,
+                    color = MaterialTheme.colorScheme.onSurfaceVariant
+                )
+            }
         }
         if (sortOrder != null && onSortChange != null) {
             var sortExpanded by remember { mutableStateOf(false) }
