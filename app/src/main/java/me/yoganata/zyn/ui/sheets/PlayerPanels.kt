@@ -37,8 +37,11 @@ import androidx.compose.material3.DropdownMenuItem
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
 import androidx.compose.material3.MaterialTheme
+import androidx.compose.material3.AssistChip
+import androidx.compose.material3.AssistChipDefaults
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
+import androidx.compose.foundation.layout.FlowRow
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
@@ -533,12 +536,12 @@ private fun LyricsPanel(
                         )
                     }
                 }
-                Row(
+                FlowRow(
                     modifier = Modifier
                         .fillMaxWidth()
                         .padding(horizontal = 12.dp, vertical = 8.dp),
-                    horizontalArrangement = Arrangement.SpaceBetween,
-                    verticalAlignment = Alignment.CenterVertically
+                    horizontalArrangement = Arrangement.spacedBy(4.dp),
+                    verticalArrangement = Arrangement.spacedBy(4.dp)
                 ) {
                     Row(horizontalArrangement = Arrangement.spacedBy(4.dp)) {
                         LyricsModeChip(
@@ -598,11 +601,11 @@ private fun LyricsModeChip(
     enabled: Boolean = true,
     onClick: () -> Unit
 ) {
-    androidx.compose.material3.AssistChip(
+    AssistChip(
         onClick = onClick,
         label = { Text(label) },
         enabled = enabled,
-        colors = androidx.compose.material3.AssistChipDefaults.assistChipColors(
+        colors = AssistChipDefaults.assistChipColors(
             containerColor = if (selected) {
                 MaterialTheme.colorScheme.primaryContainer
             } else {
@@ -640,7 +643,7 @@ private fun PlainLyrics(text: String, showTimingNote: Boolean) {
         modifier = Modifier
             .fillMaxSize()
             .verticalScroll(rememberScrollState())
-            .padding(vertical = 12.dp),
+            .padding(horizontal = 20.dp, vertical = 12.dp),
         horizontalAlignment = Alignment.CenterHorizontally
     ) {
         Text(

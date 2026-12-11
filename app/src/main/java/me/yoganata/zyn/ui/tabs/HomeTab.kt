@@ -517,11 +517,11 @@ private val CardTopClip = RoundedCornerShape(topStart = 16.dp, topEnd = 16.dp)
 private fun RecentSongCard(song: Song, onClick: () -> Unit) {
     Column(
         modifier = Modifier
-            .width(132.dp)
+            .width(136.dp)
             .clip(CardTopClip)
             .clickable(onClick = onClick)
     ) {
-        SongThumbnail(url = song.thumbnailUrl, size = 132.dp, cornerRadius = 16.dp)
+        SongThumbnail(url = song.thumbnailUrl, size = 136.dp, cornerRadius = 16.dp)
         Spacer(Modifier.height(8.dp))
         Text(
             text = song.title,
@@ -560,13 +560,13 @@ private fun PersonalSongCard(
 ) {
     var showMenu by remember { mutableStateOf(false) }
     val actions = LocalSongActions.current
-    Box(modifier = Modifier.width(132.dp)) {
+    Box(modifier = Modifier.width(136.dp)) {
         Column(
             modifier = Modifier
                 .clip(CardTopClip)
                 .clickable(onClick = onClick)
         ) {
-            SongThumbnail(url = song.thumbnailUrl, size = 132.dp, cornerRadius = 16.dp)
+            SongThumbnail(url = song.thumbnailUrl, size = 136.dp, cornerRadius = 16.dp)
             Spacer(Modifier.height(8.dp))
             Text(
                 text = song.title,
@@ -685,16 +685,16 @@ internal fun CollectionCard(
 ) {
     Column(
         modifier = modifier
-            .height(104.dp)
+            .height(112.dp)
             .clip(RoundedCornerShape(20.dp))
             .background(Brush.linearGradient(colors))
             .clickable(onClick = onClick)
-            .padding(14.dp),
+            .padding(16.dp),
         verticalArrangement = Arrangement.SpaceBetween
     ) {
         Box(
             modifier = Modifier
-                .size(36.dp)
+                .size(40.dp)
                 .clip(RoundedCornerShape(12.dp))
                 .background(Color.White.copy(alpha = 0.12f)),
             contentAlignment = Alignment.Center
@@ -703,7 +703,7 @@ internal fun CollectionCard(
                 imageVector = icon,
                 contentDescription = null,
                 tint = MaterialTheme.colorScheme.primary,
-                modifier = Modifier.size(20.dp)
+                modifier = Modifier.size(22.dp)
             )
         }
         Column {

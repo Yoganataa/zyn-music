@@ -693,7 +693,7 @@ private val PlaylistCardClip = RoundedCornerShape(topStart = 16.dp, topEnd = 16.
 private fun PlaylistCard(playlist: PlaylistSummary, onClick: () -> Unit) {
     Column(
         modifier = Modifier
-            .width(132.dp)
+            .width(136.dp)
             .clip(PlaylistCardClip)
             .clickable(onClick = onClick)
     ) {
@@ -701,7 +701,7 @@ private fun PlaylistCard(playlist: PlaylistSummary, onClick: () -> Unit) {
             url = remember(playlist.thumbnailUrl) {
                 Formatters.thumbnailUrlFor(playlist.thumbnailUrl, 226)
             },
-            size = 132.dp,
+            size = 136.dp,
             decodeSizePx = 226,
             cornerRadius = 16.dp
         )
