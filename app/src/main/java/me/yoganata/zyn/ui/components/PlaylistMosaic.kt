@@ -18,10 +18,9 @@ import androidx.compose.runtime.remember
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
-import androidx.compose.ui.layout.ContentScale
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
-import coil3.compose.AsyncImage
+import me.yoganata.zyn.util.Formatters
 
 /**
  * Collage cover for a local playlist, matching YouTube Music: up to four
@@ -44,6 +43,9 @@ fun PlaylistMosaic(
 ) {
     val covers = remember(thumbnails) {
         thumbnails.filter { it.isNotBlank() }.distinct().take(4)
+    }
+    val sized = remember(covers, decodeSizePx) {
+        covers.map { Formatters.thumbnailUrlFor(it, decodeSizePx) }
     }
     val fallbackBackground = if (fallbackColors != null && fallbackColors.size >= 2) {
         androidx.compose.ui.graphics.Brush.linearGradient(fallbackColors)
@@ -75,13 +77,12 @@ fun PlaylistMosaic(
             )
         } else {
             Column(modifier = Modifier.fillMaxSize()) {
-                covers.chunked(2).forEach { row ->
+                sized.chunked(2).forEach { row ->
                     Row(modifier = Modifier.fillMaxWidth().weight(1f)) {
                         row.forEach { url ->
-                            AsyncImage(
-                                model = coverImageRequest(url, decodeSizePx),
-                                contentDescription = null,
-                                contentScale = ContentScale.Crop,
+                            CoverImage(
+                                url = url,
+                                targetSizePx = decodeSizePx,
                                 modifier = Modifier
                                     .weight(1f)
                                     .fillMaxHeight()

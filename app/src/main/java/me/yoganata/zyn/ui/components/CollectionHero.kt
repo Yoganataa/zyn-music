@@ -25,12 +25,10 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
-import androidx.compose.ui.layout.ContentScale
 import androidx.compose.ui.platform.LocalConfiguration
 import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
-import coil3.compose.AsyncImage
 import me.yoganata.zyn.util.Formatters
 import kotlin.math.roundToInt
 
@@ -105,8 +103,12 @@ private fun CollectionCoverStrip(
     }
     val stripHeightPx = (screenWidthPx / COLLECTION_STRIP_ASPECT).roundToInt()
     val slotPx = (screenWidthPx / distinct.size.coerceAtLeast(1)).coerceAtLeast(1)
-    val sized = remember(distinct, slotPx, stripHeightPx) {
-        distinct.map { Formatters.thumbnailUrlFor(it, slotPx, stripHeightPx) }
+    val decodePx = minOf(STRIP_MAX_DECODE_PX, maxOf(slotPx, stripHeightPx))
+    // YouTube treats `=w-h` as a bounding box that keeps the aspect ratio, so
+    // asking for the wide slot (720x180) returns a 180x180 square and the 4:1
+    // crop upscales it. Ask for a square at the slot width; Crop takes the band.
+    val sized = remember(distinct, slotPx) {
+        distinct.map { Formatters.thumbnailUrlFor(it, slotPx) }
     }
     val fallback = remember(fallbackColors) {
         if (fallbackColors != null && fallbackColors.size >= 2) {
@@ -132,16 +134,9 @@ private fun CollectionCoverStrip(
         if (sized.isNotEmpty()) {
             Row(modifier = Modifier.fillMaxSize()) {
                 sized.forEach { url ->
-                    AsyncImage(
-                        model = coverImageRequest(
-                            url,
-                            targetSizePx = minOf(
-                                STRIP_MAX_DECODE_PX,
-                                maxOf(slotPx, stripHeightPx)
-                            )
-                        ),
-                        contentDescription = null,
-                        contentScale = ContentScale.Crop,
+                    CoverImage(
+                        url = url,
+                        targetSizePx = decodePx,
                         modifier = Modifier
                             .weight(1f)
                             .fillMaxHeight()

@@ -36,4 +36,53 @@ class FormattersTest {
             Formatters.thumbnailUrlFor("https://x/y=w120-h120-l90-rj", 720, 300)
         )
     }
+
+    @Test
+    fun thumbnailUrlFor_swapsVideoRenditionsAndKeepsTheQuery() {
+        val base = "https://i.ytimg.com/vi/abc/hqdefault.jpg?sqp=1&rs=2"
+        assertEquals(
+            "https://i.ytimg.com/vi/abc/mqdefault.jpg?sqp=1&rs=2",
+            Formatters.thumbnailUrlFor(base, 132)
+        )
+        assertEquals(
+            "https://i.ytimg.com/vi/abc/hqdefault.jpg?sqp=1&rs=2",
+            Formatters.thumbnailUrlFor(base, 360)
+        )
+        assertEquals(
+            "https://i.ytimg.com/vi/abc/sddefault.jpg?sqp=1&rs=2",
+            Formatters.thumbnailUrlFor(base, 544)
+        )
+        assertEquals(
+            "https://i.ytimg.com/vi/abc/maxresdefault.jpg?sqp=1&rs=2",
+            Formatters.thumbnailUrlFor(base, 720)
+        )
+        assertEquals(
+            "https://i.ytimg.com/vi/abc/maxresdefault.jpg",
+            Formatters.thumbnailUrlFor("https://i.ytimg.com/vi/abc/sddefault.jpg", 1080)
+        )
+    }
+
+    @Test
+    fun thumbnailCandidates_fallBackToSmallerRenditions() {
+        assertEquals(
+            listOf(
+                "https://i.ytimg.com/vi/abc/maxresdefault.jpg?sqp=1",
+                "https://i.ytimg.com/vi/abc/sddefault.jpg?sqp=1",
+                "https://i.ytimg.com/vi/abc/hqdefault.jpg?sqp=1",
+                "https://i.ytimg.com/vi/abc/mqdefault.jpg?sqp=1"
+            ),
+            Formatters.thumbnailCandidates("https://i.ytimg.com/vi/abc/maxresdefault.jpg?sqp=1")
+        )
+        assertEquals(
+            listOf(
+                "https://i.ytimg.com/vi/abc/hqdefault.jpg",
+                "https://i.ytimg.com/vi/abc/mqdefault.jpg"
+            ),
+            Formatters.thumbnailCandidates("https://i.ytimg.com/vi/abc/hqdefault.jpg")
+        )
+        assertEquals(
+            listOf("https://x/y=w120-h120"),
+            Formatters.thumbnailCandidates("https://x/y=w120-h120")
+        )
+    }
 }

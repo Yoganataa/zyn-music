@@ -231,7 +231,9 @@ fun rememberReadyCover(url: String, sizePx: Int): String {
                 SingletonImageLoader.get(context).execute(
                     ImageRequest.Builder(context)
                         .data(url)
-                        .size(sizePx, sizePx)
+                        // Matches coverCropRequest's 2:1 box, so the preloaded
+                        // bitmap is the one the player draws.
+                        .size(sizePx * 2, sizePx)
                         .build()
                 )
             }.onFailure { Log.w("Zyn", "Cover preload failed", it) }

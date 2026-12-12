@@ -50,6 +50,7 @@ import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableIntStateOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
@@ -121,7 +122,6 @@ fun SongThumbnail(
     val sourceUrl = remember(url, targetSizePx) {
         Formatters.thumbnailUrlFor(url, targetSizePx)
     }
-    val request = coverImageRequest(sourceUrl, targetSizePx)
     Box(
         modifier = Modifier
             .size(size)
@@ -137,10 +137,9 @@ fun SongThumbnail(
                 modifier = Modifier.size(size * 0.45f)
             )
         } else {
-            AsyncImage(
-                model = request,
-                contentDescription = null,
-                contentScale = ContentScale.Crop,
+            CoverImage(
+                url = sourceUrl,
+                targetSizePx = targetSizePx,
                 modifier = Modifier.fillMaxSize()
             )
         }
@@ -158,6 +157,51 @@ internal fun coverImageRequest(url: String, targetSizePx: Int): ImageRequest {
             .crossfade(false)
             .build()
     }
+}
+
+/**
+ * Decode box for an image that will be centre-cropped. Coil's default `FIT`
+ * scale shrinks a 16:9 still into a square box, and `ContentScale.Crop` then
+ * upscales it again. A box twice as wide as it is tall keeps the full target
+ * height for square, 4:3, and 16:9 sources alike; square art still decodes at
+ * the same size as before.
+ */
+@Composable
+internal fun coverCropRequest(url: String, targetSizePx: Int): ImageRequest {
+    val context = LocalContext.current
+    return remember(url, targetSizePx) {
+        ImageRequest.Builder(context)
+            .data(url)
+            .size(targetSizePx * 2, targetSizePx)
+            .crossfade(false)
+            .build()
+    }
+}
+
+/**
+ * Cover that retries a missing rendition with the next smaller one. Video
+ * thumbnails only exist at fixed sizes, and older videos can lack the larger
+ * files, so an `onError` must not leave an empty tile.
+ */
+@Composable
+internal fun CoverImage(
+    url: String,
+    targetSizePx: Int,
+    modifier: Modifier = Modifier,
+    contentScale: ContentScale = ContentScale.Crop
+) {
+    val candidates = remember(url) { Formatters.thumbnailCandidates(url) }
+    var attempt by remember(url) { mutableIntStateOf(0) }
+    val index = attempt.coerceIn(0, candidates.lastIndex)
+    AsyncImage(
+        model = coverCropRequest(candidates[index], targetSizePx),
+        contentDescription = null,
+        contentScale = contentScale,
+        onError = {
+            if (attempt < candidates.lastIndex) attempt += 1
+        },
+        modifier = modifier
+    )
 }
 
 /**

@@ -69,7 +69,6 @@ import androidx.compose.ui.draw.clipToBounds
 import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.lerp
-import androidx.compose.ui.layout.ContentScale
 import androidx.compose.ui.layout.onSizeChanged
 import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.res.stringResource
@@ -78,7 +77,6 @@ import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.IntSize
 import androidx.compose.ui.unit.dp
-import coil3.compose.AsyncImage
 import me.yoganata.zyn.R
 import me.yoganata.zyn.data.local.PlayerLayout
 import me.yoganata.zyn.data.model.Song
@@ -89,7 +87,7 @@ import me.yoganata.zyn.ui.PlayerUiState
 import me.yoganata.zyn.ui.components.SongThumbnail
 import me.yoganata.zyn.ui.components.LocalSongActions
 import me.yoganata.zyn.ui.components.SongMenuItems
-import me.yoganata.zyn.ui.components.coverImageRequest
+import me.yoganata.zyn.ui.components.CoverImage
 import me.yoganata.zyn.ui.components.rememberAnimatedArtworkGradient
 import me.yoganata.zyn.ui.components.rememberReadyCover
 import me.yoganata.zyn.ui.theme.LocalMotion
@@ -472,10 +470,9 @@ private fun FullBleedCover(
             label = "player-full-bleed"
         ) { coverUrl ->
             if (coverUrl.isNotBlank()) {
-                AsyncImage(
-                    model = coverImageRequest(coverUrl, decodePx),
-                    contentDescription = null,
-                    contentScale = ContentScale.Crop,
+                CoverImage(
+                    url = coverUrl,
+                    targetSizePx = decodePx,
                     modifier = Modifier.fillMaxSize()
                 )
             }

@@ -157,6 +157,12 @@ and versions follow [Semantic Versioning](https://semver.org/).
 
 ### Fixed
 
+- Video covers no longer stay at YouTube's 480 px `hqdefault` file. Those
+  URLs carry no size parameter, so the player and the collection strip kept
+  upscaling the same small still. Covers now pick the mq/hq/sd/maxres file
+  that fits the drawn size, retry a missing rendition with the next smaller
+  one, and decode in a 2:1 box so a centre crop keeps its pixels. Collection
+  strips also ask for a square source; YouTube answers a 4:1 box with 180 px.
 - Album covers fetch the source at the size they are drawn. Stored song
   thumbnails were 120 px and album cards pinned 226 px, so a larger decode
   box never produced a sharper image and Low/Medium/High looked identical.
