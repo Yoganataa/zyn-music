@@ -100,11 +100,11 @@ Open the player and choose **Lyrics**. Zyn looks the song up on LRCLIB:
   line to seek;
 - plain lyrics appear when the song has no timing data;
 - karaoke can be turned off in **Settings → Quick settings**;
-- under the lyrics, **Original / Translated / Romanized** chips switch the
-  text. **Translated** and **Romanized** run through your AI provider: set
-  the endpoint, model, API key, and target language in **Settings → Lyrics**.
-  The key stays on this device and never enters a backup; if either fails,
-  the original lyrics stay on screen.
+- the lyrics-language button in the player header switches **Original /
+  Translated / Romanized**. **Translated** and **Romanized** run through your
+  AI provider: set the endpoint, model, API key, and target language in
+  **Settings → Lyrics**. The key stays on this device and never enters a
+  backup; if either fails, the original lyrics stay on screen.
 
 Lyrics need a network connection. An offline download does not include lyrics.
 

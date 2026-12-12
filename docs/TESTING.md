@@ -19,7 +19,7 @@ dependency when a parser needs it.
 | InnerTube, locale, chips | `InnerTubeParserTest`, `ContentLocaleTest`, `HomeChipMapperTest` |
 | Queue and playback helpers | `QueueNavigatorTest`, `QueueOpsTest`, `QueueSnapshotCodecTest`, `CrossfadeCurveTest` |
 | Personalization and data | `RecommendationEngineTest`, `PersonalHomeCacheTest`, `SongEntitiesTest`, `AppLanguageTest`, `DeviceProfileTest`, `GenreCatalogTest` |
-| Lyrics | `LrcParserTest`, `KaraokeTimingTest` |
+| Lyrics | `LrcParserTest`, `KaraokeTimingTest`, `LyricsDisplayModeTest` |
 | Updates | `UpdateCheckerTest`, `UpdatePolicyTest` |
 | Formatting | `FormattersTest` |
 

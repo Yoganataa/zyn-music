@@ -1,6 +1,7 @@
 package me.yoganata.zyn.ui
 
 import me.yoganata.zyn.data.model.LyricLine
+import me.yoganata.zyn.data.model.LyricsDisplayMode
 
 /**
  * Lyrics loading state for the current song.
@@ -39,3 +40,24 @@ sealed interface LyricsState {
     /** The request failed because of the network or another error. */
     data object Error : LyricsState
 }
+
+/** True when this song already has a translated copy of its lyrics. */
+val LyricsState.Loaded.hasTranslation: Boolean
+    get() = translatedText.isNotBlank() || translatedLines.isNotEmpty()
+
+/** True when this song already has a romanized copy of its lyrics. */
+val LyricsState.Loaded.hasRomanization: Boolean
+    get() = romanizedText.isNotBlank() || romanizedLines.isNotEmpty()
+
+/**
+ * The mode that can actually be shown for this song. A saved mode from an
+ * earlier song falls back to the original until this one has that version.
+ */
+fun LyricsState.Loaded.effectiveDisplayMode(mode: LyricsDisplayMode): LyricsDisplayMode =
+    when (mode) {
+        LyricsDisplayMode.TRANSLATED ->
+            if (hasTranslation) LyricsDisplayMode.TRANSLATED else LyricsDisplayMode.ORIGINAL
+        LyricsDisplayMode.ROMANIZED ->
+            if (hasRomanization) LyricsDisplayMode.ROMANIZED else LyricsDisplayMode.ORIGINAL
+        LyricsDisplayMode.ORIGINAL -> LyricsDisplayMode.ORIGINAL
+    }

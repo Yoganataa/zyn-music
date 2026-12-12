@@ -472,6 +472,7 @@
     <string name="lyrics_mode_original">Asli</string>
     <string name="lyrics_mode_translated">Terjemahan</string>
     <string name="lyrics_mode_romanized">Romanisasi</string>
+    <string name="lyrics_mode_button">Mode lirik</string>
     <string name="auto_favorites">Favorit</string>
     <string name="auto_history">Riwayat</string>
     <string name="auto_downloads">Unduhan</string>

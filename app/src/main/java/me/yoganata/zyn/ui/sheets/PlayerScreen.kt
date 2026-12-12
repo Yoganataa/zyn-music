@@ -237,6 +237,19 @@ fun PlayerScreen(
                             onDislikeSong = onDislikeSong,
                             onHideArtist = onHideArtist,
                             onClose = onClose,
+                            lyricsModeAction = if (activePanel == 2) {
+                                {
+                                    LyricsModeButton(
+                                        lyricsState = lyricsState,
+                                        mode = lyricsDisplayMode,
+                                        onSelect = onSelectLyricsMode,
+                                        onTranslate = onTranslateLyrics,
+                                        onRomanize = onRomanizeLyrics
+                                    )
+                                }
+                            } else {
+                                null
+                            },
                             modifier = Modifier
                                 .statusBarsPadding()
                                 .padding(horizontal = 24.dp)
@@ -316,8 +329,6 @@ fun PlayerScreen(
                                         positionProvider = positionProvider,
                                         onSeek = onSeek,
                                         onLoadLyrics = onLoadLyrics,
-                                        onTranslateLyrics = onTranslateLyrics,
-                                        onRomanizeLyrics = onRomanizeLyrics,
                                         lyricsDisplayMode = lyricsDisplayMode,
                                         onSelectLyricsMode = onSelectLyricsMode,
                                         onLoadRelated = onLoadRelated,
@@ -512,6 +523,7 @@ private fun PlayerHeader(
     onDislikeSong: () -> Unit,
     onHideArtist: () -> Unit,
     onClose: () -> Unit,
+    lyricsModeAction: (@Composable () -> Unit)? = null,
     modifier: Modifier = Modifier
 ) {
     var showMenu by remember { mutableStateOf(false) }
@@ -557,6 +569,7 @@ private fun PlayerHeader(
                 overflow = TextOverflow.Ellipsis
             )
         }
+        lyricsModeAction?.invoke()
         Box {
             IconButton(onClick = { showMenu = true }) {
                 Icon(

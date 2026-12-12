@@ -157,8 +157,10 @@ one resolved item itself.
   base URL, model, API key, and target language live in Settings
   (`AppPreferences`); the key stays in the app-private prefs file and is never
   written to a backup. Any provider failure returns the original lines, so
-  the panel never blanks. The lyrics panel shows Original / Translated /
-  Romanized as chips; translating or romanizing auto-switches to that mode.
+  the panel never blanks. The player header opens the lyrics language menu
+  (Original / Translated / Romanized); translating or romanizing
+  auto-switches to that mode, and a mode saved for an earlier song falls back
+  to the original until this song has that version.
 - `AiArtistBlocklist` (`data/remote/AiArtistBlocklist.kt`) downloads the
   community AI-artist list (channel ids and `@handle`s) at most once a day
   and caches the body in prefs. Matching is by handle or channel id only —

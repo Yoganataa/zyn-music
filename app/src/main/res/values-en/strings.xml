@@ -473,6 +473,7 @@
     <string name="lyrics_mode_original">Original</string>
     <string name="lyrics_mode_translated">Translated</string>
     <string name="lyrics_mode_romanized">Romanized</string>
+    <string name="lyrics_mode_button">Lyrics mode</string>
     <string name="auto_favorites">Favorites</string>
     <string name="auto_history">History</string>
     <string name="auto_downloads">Downloads</string>

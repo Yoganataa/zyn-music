@@ -3,10 +3,11 @@ package me.yoganata.zyn.ui.sheets
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.combinedClickable
+import androidx.compose.foundation.gestures.animateScrollBy
 import androidx.compose.foundation.gestures.detectDragGesturesAfterLongPress
+import androidx.compose.foundation.gestures.scrollBy
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
-import androidx.compose.foundation.layout.BoxWithConstraints
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Row
@@ -26,6 +27,7 @@ import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.filled.Check
 import androidx.compose.material.icons.filled.Close
 import androidx.compose.material.icons.filled.KeyboardArrowDown
 import androidx.compose.material.icons.filled.KeyboardArrowUp
@@ -37,11 +39,8 @@ import androidx.compose.material3.DropdownMenuItem
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
 import androidx.compose.material3.MaterialTheme
-import androidx.compose.material3.AssistChip
-import androidx.compose.material3.AssistChipDefaults
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
-import androidx.compose.foundation.layout.FlowRow
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
@@ -56,14 +55,19 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.draw.drawWithContent
+import androidx.compose.ui.graphics.BlendMode
+import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.CompositingStrategy
 import androidx.compose.ui.graphics.drawscope.clipRect
+import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.hapticfeedback.HapticFeedbackType
 import androidx.compose.ui.input.pointer.pointerInput
 import androidx.compose.ui.layout.onSizeChanged
-import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.platform.LocalHapticFeedback
 import androidx.compose.ui.res.stringResource
+import androidx.compose.ui.semantics.contentDescription
+import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.text.style.TextOverflow
@@ -71,10 +75,14 @@ import androidx.compose.ui.unit.dp
 import kotlinx.coroutines.delay
 import me.yoganata.zyn.R
 import me.yoganata.zyn.data.model.LyricLine
+import me.yoganata.zyn.data.model.LyricsDisplayMode
 import me.yoganata.zyn.data.model.Song
 import me.yoganata.zyn.player.QueueOps
 import me.yoganata.zyn.ui.LyricsState
 import me.yoganata.zyn.ui.PlayerUiState
+import me.yoganata.zyn.ui.effectiveDisplayMode
+import me.yoganata.zyn.ui.hasRomanization
+import me.yoganata.zyn.ui.hasTranslation
 import me.yoganata.zyn.ui.components.SongThumbnail
 import me.yoganata.zyn.ui.components.LocalSongActions
 import me.yoganata.zyn.ui.components.SongMenuItems
@@ -92,8 +100,6 @@ internal fun PlayerPanel(
     positionProvider: () -> Long,
     onSeek: (Long) -> Unit,
     onLoadLyrics: () -> Unit,
-    onTranslateLyrics: () -> Unit,
-    onRomanizeLyrics: () -> Unit,
     lyricsDisplayMode: me.yoganata.zyn.data.model.LyricsDisplayMode,
     onSelectLyricsMode: (me.yoganata.zyn.data.model.LyricsDisplayMode) -> Unit,
     onLoadRelated: () -> Unit,
@@ -117,8 +123,6 @@ internal fun PlayerPanel(
             liteMode = state.liteMode,
             isPlaying = state.isPlaying,
             onSeek = onSeek,
-            onTranslateLyrics = onTranslateLyrics,
-            onRomanizeLyrics = onRomanizeLyrics,
             lyricsDisplayMode = lyricsDisplayMode,
             onSelectLyricsMode = onSelectLyricsMode
         )
@@ -472,8 +476,9 @@ private fun QueueRowMenu(
 }
 
 /**
- * Shows plain lyrics or the karaoke view depending on the preference and whether
- * LRCLIB provides timing.
+ * Shows plain lyrics or the karaoke view. The words own the whole panel; the
+ * original/translated/romanized switch lives in the player header so no chip
+ * ever covers a line at 320 dp.
  */
 @Composable
 private fun LyricsPanel(
@@ -484,10 +489,8 @@ private fun LyricsPanel(
     liteMode: Boolean,
     isPlaying: Boolean,
     onSeek: (Long) -> Unit,
-    onTranslateLyrics: () -> Unit,
-    onRomanizeLyrics: () -> Unit,
-    lyricsDisplayMode: me.yoganata.zyn.data.model.LyricsDisplayMode,
-    onSelectLyricsMode: (me.yoganata.zyn.data.model.LyricsDisplayMode) -> Unit
+    lyricsDisplayMode: LyricsDisplayMode,
+    onSelectLyricsMode: (LyricsDisplayMode) -> Unit
 ) {
     when (lyricsState) {
         LyricsState.Idle -> LyricsMessage(stringResource(R.string.lyrics_loading))
@@ -500,123 +503,176 @@ private fun LyricsPanel(
         LyricsState.NotFound -> LyricsMessage(stringResource(R.string.lyrics_not_found))
         LyricsState.Error -> LyricsMessage(stringResource(R.string.lyrics_error))
         is LyricsState.Loaded -> {
-            val hasTranslation = lyricsState.translatedText.isNotBlank() ||
-                lyricsState.translatedLines.isNotEmpty()
-            val hasRomanization = lyricsState.romanizedText.isNotBlank() ||
-                lyricsState.romanizedLines.isNotEmpty()
-            val activeTimed = when (lyricsDisplayMode) {
-                me.yoganata.zyn.data.model.LyricsDisplayMode.ROMANIZED ->
+            // A mode saved for an earlier song must not claim a translation
+            // this song does not have; fall back to the original until it does.
+            val effectiveMode = lyricsState.effectiveDisplayMode(lyricsDisplayMode)
+            val activeTimed = when (effectiveMode) {
+                LyricsDisplayMode.ROMANIZED ->
                     lyricsState.romanizedLines.ifEmpty { lyricsState.lines }
-                me.yoganata.zyn.data.model.LyricsDisplayMode.TRANSLATED ->
+                LyricsDisplayMode.TRANSLATED ->
                     lyricsState.translatedLines.ifEmpty { lyricsState.lines }
-                me.yoganata.zyn.data.model.LyricsDisplayMode.ORIGINAL -> lyricsState.lines
+                LyricsDisplayMode.ORIGINAL -> lyricsState.lines
             }
-            val activeText = when (lyricsDisplayMode) {
-                me.yoganata.zyn.data.model.LyricsDisplayMode.ROMANIZED ->
+            val activeText = when (effectiveMode) {
+                LyricsDisplayMode.ROMANIZED ->
                     lyricsState.romanizedText.ifBlank { lyricsState.text }
-                me.yoganata.zyn.data.model.LyricsDisplayMode.TRANSLATED ->
+                LyricsDisplayMode.TRANSLATED ->
                     lyricsState.translatedText.ifBlank { lyricsState.text }
-                me.yoganata.zyn.data.model.LyricsDisplayMode.ORIGINAL -> lyricsState.text
+                LyricsDisplayMode.ORIGINAL -> lyricsState.text
             }
-            Column(modifier = Modifier.fillMaxSize()) {
-                Box(modifier = Modifier.weight(1f)) {
-                    if (karaokeEnabled && activeTimed.isNotEmpty()) {
-                        KaraokeLyrics(
-                            lines = activeTimed,
-                            positionProvider = positionProvider,
-                            durationMs = durationMs,
-                            liteMode = liteMode,
-                            isPlaying = isPlaying,
-                            onSeek = onSeek
-                        )
-                    } else {
-                        PlainLyrics(
-                            text = activeText,
-                            showTimingNote = karaokeEnabled
-                        )
-                    }
-                }
-                FlowRow(
-                    modifier = Modifier
-                        .fillMaxWidth()
-                        .padding(horizontal = 12.dp, vertical = 8.dp),
-                    horizontalArrangement = Arrangement.spacedBy(4.dp),
-                    verticalArrangement = Arrangement.spacedBy(4.dp)
-                ) {
-                    Row(horizontalArrangement = Arrangement.spacedBy(4.dp)) {
-                        LyricsModeChip(
-                            label = stringResource(R.string.lyrics_mode_original),
-                            selected = lyricsDisplayMode ==
-                                me.yoganata.zyn.data.model.LyricsDisplayMode.ORIGINAL,
-                            onClick = {
-                                onSelectLyricsMode(
-                                    me.yoganata.zyn.data.model.LyricsDisplayMode.ORIGINAL
-                                )
-                            }
-                        )
-                        LyricsModeChip(
-                            label = stringResource(R.string.lyrics_mode_translated),
-                            selected = lyricsDisplayMode ==
-                                me.yoganata.zyn.data.model.LyricsDisplayMode.TRANSLATED,
-                            enabled = !lyricsState.isTranslating,
-                            onClick = {
-                                if (hasTranslation) {
-                                    onSelectLyricsMode(
-                                        me.yoganata.zyn.data.model.LyricsDisplayMode.TRANSLATED
-                                    )
-                                } else {
-                                    onTranslateLyrics()
-                                }
-                            }
-                        )
-                        LyricsModeChip(
-                            label = stringResource(R.string.lyrics_mode_romanized),
-                            selected = lyricsDisplayMode ==
-                                me.yoganata.zyn.data.model.LyricsDisplayMode.ROMANIZED,
-                            enabled = !lyricsState.isTranslating,
-                            onClick = {
-                                if (hasRomanization) {
-                                    onSelectLyricsMode(
-                                        me.yoganata.zyn.data.model.LyricsDisplayMode.ROMANIZED
-                                    )
-                                } else {
-                                    onRomanizeLyrics()
-                                }
-                            }
-                        )
-                    }
-                    if (lyricsState.isTranslating) {
-                        CircularProgressIndicator(modifier = Modifier.size(18.dp))
-                    }
+            Box(modifier = Modifier.fillMaxSize()) {
+                if (karaokeEnabled && activeTimed.isNotEmpty()) {
+                    KaraokeLyrics(
+                        lines = activeTimed,
+                        positionProvider = positionProvider,
+                        durationMs = durationMs,
+                        liteMode = liteMode,
+                        isPlaying = isPlaying,
+                        onSeek = onSeek
+                    )
+                } else {
+                    PlainLyrics(
+                        text = activeText,
+                        showTimingNote = karaokeEnabled
+                    )
                 }
             }
         }
     }
 }
 
+/** Height of the gradient that dissolves lyrics into the page at both edges. */
+private val LyricsFade = 48.dp
+
+/**
+ * Fades the list into the page instead of slicing a lyric glyph at the panel
+ * border. The offscreen layer keeps the mask from also erasing the page
+ * gradient behind the lyrics.
+ */
+private fun Modifier.lyricsEdgeFade(): Modifier = this
+    .graphicsLayer { compositingStrategy = CompositingStrategy.Offscreen }
+    .drawWithContent {
+        drawContent()
+        if (size.height <= 0f) return@drawWithContent
+        val stop = (LyricsFade.toPx() / size.height).coerceIn(0f, 0.5f)
+        drawRect(
+            brush = Brush.verticalGradient(
+                0f to Color.Transparent,
+                stop to Color.Black,
+                1f - stop to Color.Black,
+                1f to Color.Transparent
+            ),
+            blendMode = BlendMode.DstIn
+        )
+    }
+
+/**
+ * Opens the lyrics language menu from the player header. Keeping the control
+ * out of the panel means no chip covers the words, while the icon fits next to
+ * the overflow even at 320 dp and font scale 1.3.
+ */
 @Composable
-private fun LyricsModeChip(
+internal fun LyricsModeButton(
+    lyricsState: LyricsState,
+    mode: LyricsDisplayMode,
+    onSelect: (LyricsDisplayMode) -> Unit,
+    onTranslate: () -> Unit,
+    onRomanize: () -> Unit
+) {
+    val loaded = lyricsState as? LyricsState.Loaded
+    val isBusy = loaded?.isTranslating == true
+    // A mode saved for another song must not look active while the panel
+    // falls back to the original text.
+    val shownMode = loaded?.effectiveDisplayMode(mode) ?: mode
+    val label = stringResource(R.string.lyrics_mode_button)
+    var expanded by remember { mutableStateOf(false) }
+    Box {
+        IconButton(onClick = { expanded = true }) {
+            if (isBusy) {
+                CircularProgressIndicator(
+                    modifier = Modifier
+                        .size(20.dp)
+                        .semantics { contentDescription = label },
+                    strokeWidth = 2.dp
+                )
+            } else {
+                Icon(
+                    imageVector = Icons.Default.Translate,
+                    contentDescription = label,
+                    tint = if (shownMode == LyricsDisplayMode.ORIGINAL) {
+                        MaterialTheme.colorScheme.onBackground
+                    } else {
+                        MaterialTheme.colorScheme.primary
+                    }
+                )
+            }
+        }
+        DropdownMenu(
+            expanded = expanded,
+            onDismissRequest = { expanded = false },
+            containerColor = MaterialTheme.colorScheme.surfaceVariant
+        ) {
+            LyricsModeItem(
+                label = stringResource(R.string.lyrics_mode_original),
+                selected = shownMode == LyricsDisplayMode.ORIGINAL,
+                onClick = {
+                    expanded = false
+                    onSelect(LyricsDisplayMode.ORIGINAL)
+                }
+            )
+            LyricsModeItem(
+                label = stringResource(R.string.lyrics_mode_translated),
+                selected = shownMode == LyricsDisplayMode.TRANSLATED,
+                enabled = loaded != null && !isBusy,
+                onClick = {
+                    expanded = false
+                    if (loaded?.hasTranslation == true) {
+                        onSelect(LyricsDisplayMode.TRANSLATED)
+                    } else {
+                        onTranslate()
+                    }
+                }
+            )
+            LyricsModeItem(
+                label = stringResource(R.string.lyrics_mode_romanized),
+                selected = shownMode == LyricsDisplayMode.ROMANIZED,
+                enabled = loaded != null && !isBusy,
+                onClick = {
+                    expanded = false
+                    if (loaded?.hasRomanization == true) {
+                        onSelect(LyricsDisplayMode.ROMANIZED)
+                    } else {
+                        onRomanize()
+                    }
+                }
+            )
+        }
+    }
+}
+
+@Composable
+private fun LyricsModeItem(
     label: String,
     selected: Boolean,
     enabled: Boolean = true,
     onClick: () -> Unit
 ) {
-    AssistChip(
-        onClick = onClick,
-        label = { Text(label) },
+    DropdownMenuItem(
+        text = { Text(label) },
         enabled = enabled,
-        colors = AssistChipDefaults.assistChipColors(
-            containerColor = if (selected) {
-                MaterialTheme.colorScheme.primaryContainer
-            } else {
-                MaterialTheme.colorScheme.surfaceVariant
-            },
-            labelColor = if (selected) {
-                MaterialTheme.colorScheme.onPrimaryContainer
-            } else {
-                MaterialTheme.colorScheme.onSurfaceVariant
+        leadingIcon = {
+            Box(modifier = Modifier.size(18.dp), contentAlignment = Alignment.Center) {
+                if (selected) {
+                    Icon(
+                        imageVector = Icons.Default.Check,
+                        contentDescription = null,
+                        tint = MaterialTheme.colorScheme.primary,
+                        modifier = Modifier.size(18.dp)
+                    )
+                }
             }
-        )
+        },
+        onClick = onClick
     )
 }
 
@@ -642,13 +698,14 @@ private fun PlainLyrics(text: String, showTimingNote: Boolean) {
     Column(
         modifier = Modifier
             .fillMaxSize()
+            .lyricsEdgeFade()
             .verticalScroll(rememberScrollState())
-            .padding(horizontal = 20.dp, vertical = 12.dp),
+            .padding(start = 20.dp, end = 20.dp, top = 48.dp, bottom = 28.dp),
         horizontalAlignment = Alignment.CenterHorizontally
     ) {
         Text(
             text = text,
-            style = MaterialTheme.typography.bodyMedium,
+            style = MaterialTheme.typography.bodyLarge,
             color = MaterialTheme.colorScheme.onSurface,
             textAlign = TextAlign.Center
         )
@@ -700,24 +757,41 @@ private fun KaraokeLyrics(
         0f
     }
 
-    BoxWithConstraints(modifier = Modifier.fillMaxSize()) {
-        val density = LocalDensity.current
-        val centerOffset = with(density) {
-            -((maxHeight.toPx() / 2f) - 24.dp.toPx()).toInt()
-        }
+    Box(modifier = Modifier.fillMaxSize()) {
         LaunchedEffect(activeIndex, liteMode) {
-            if (activeIndex >= 0) {
+            if (activeIndex < 0) return@LaunchedEffect
+            // Center exactly instead of guessing an item offset: the target
+            // line is normally already composed just below the old one.
+            val info = listState.layoutInfo
+            val center = (info.viewportStartOffset + info.viewportEndOffset) / 2
+            val target = info.visibleItemsInfo.firstOrNull { it.index == activeIndex }
+            if (target != null) {
+                val delta = target.offset - (center - target.size / 2)
                 if (liteMode) {
-                    listState.scrollToItem(activeIndex, centerOffset)
+                    listState.scrollBy(delta.toFloat())
                 } else {
-                    listState.animateScrollToItem(activeIndex, centerOffset)
+                    listState.animateScrollBy(delta.toFloat())
+                }
+            } else {
+                listState.scrollToItem(activeIndex)
+                val item = listState.layoutInfo.visibleItemsInfo
+                    .firstOrNull { it.index == activeIndex }
+                if (item != null) {
+                    val layout = listState.layoutInfo
+                    val viewportCenter =
+                        (layout.viewportStartOffset + layout.viewportEndOffset) / 2
+                    listState.scrollBy(
+                        (item.offset - (viewportCenter - item.size / 2)).toFloat()
+                    )
                 }
             }
         }
         LazyColumn(
             state = listState,
-            modifier = Modifier.fillMaxSize(),
-            contentPadding = PaddingValues(vertical = 48.dp),
+            modifier = Modifier
+                .fillMaxSize()
+                .lyricsEdgeFade(),
+            contentPadding = PaddingValues(top = 48.dp, bottom = 48.dp),
             verticalArrangement = Arrangement.spacedBy(if (liteMode) 14.dp else 18.dp)
         ) {
             itemsIndexed(

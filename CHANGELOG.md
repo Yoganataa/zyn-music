@@ -18,9 +18,9 @@ and versions follow [Semantic Versioning](https://semver.org/).
 - **Block AI artists** (Settings → Pemutaran): hides artists from the
   community AI-artist blocklist, refreshed at most once a day and matched by
   handle.
-- **Lyrics romanization**: the lyrics panel gained Original / Translated /
-  Romanized chips. Romanization runs through the same AI provider as
-  translation and keeps the karaoke timings.
+- **Lyrics romanization**: the player header gained a lyrics-language button
+  with Original / Translated / Romanized. Romanization runs through the same
+  AI provider as translation and keeps the karaoke timings.
 - **Skip silence** (Settings → Pemutaran) cuts confirmed quiet passages while a
   track plays, using a small PCM detector in the service plus ExoPlayer's own
   silence skipping.
@@ -157,6 +157,10 @@ and versions follow [Semantic Versioning](https://semver.org/).
 
 ### Fixed
 
+- Lyrics keep the whole panel: the language menu moved to the player header,
+  so no control covers the words at 320 dp or font scale 1.3, and both edges
+  fade the lines into the page instead of slicing a glyph at the panel border.
+  The active line also scrolls to the exact center.
 - Album and artist pages no longer carry a second **Save** that copied their
   songs into a local playlist named after the collection, which reported
   "already in your collection" and left a stray playlist. The header bookmark
