@@ -133,9 +133,11 @@ and versions follow [Semantic Versioning](https://semver.org/).
   page (or the playlist) and keeps that title hidden until the hero title
   scrolls behind it, so child pages no longer say "Collection" above their own
   name. Empty sections also drop the disabled Play and Shuffle row.
-- Collection's hub is now content-first: a Recently played shelf of up to five
-  songs, then seven full-width rows with a 2x2 cover mosaic, name, count, and
-  chevron. The large gradient card grid and its dangling seventh card are gone.
+- Collection's hub is now content-first: a Pinned shelf and a Recently played
+  shelf of up to five songs lead into one stacked section deck. The Playlist
+  card opens in front with a cover strip and the first names inside; the other
+  six sections keep a tinted header peeking below and open their page in one
+  tap.
 - Status messages now draw above full-screen overlays, so a saved backup, a
   restored library, and a download result stay visible while Settings is open.
 - Explore is now a full-screen search page: the brand header, page title, and

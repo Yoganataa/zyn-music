@@ -275,6 +275,7 @@
     <string name="collection_pause">Pause</string>
     <string name="collection_resume">Resume</string>
     <string name="collection_shuffle">Shuffle</string>
+    <string name="collection_open">Open</string>
     <string name="collection_no_playlists">No local playlists yet</string>
     <string name="collection_pinned">Pinned</string>
     <string name="collection_pin">Pin to Library</string>

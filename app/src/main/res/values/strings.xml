@@ -273,6 +273,7 @@
     <string name="collection_pause">Jeda</string>
     <string name="collection_resume">Lanjutkan</string>
     <string name="collection_shuffle">Acak</string>
+    <string name="collection_open">Buka</string>
     <string name="collection_no_playlists">Belum ada playlist lokal</string>
     <string name="collection_pinned">Disematkan</string>
     <string name="collection_pin">Sematkan ke Koleksi</string>

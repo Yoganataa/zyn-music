@@ -186,11 +186,13 @@ and playlists were new.
 - The playlists, favorites, albums, and artists lists have a sort icon in the
   header. Switch between **Recently added** and **Name (A–Z)**; the choice
   applies to that list until you leave it.
-- Collection opens on a **Pinned** shelf and **Recently played**, followed by
-  full-width section rows. Pin a playlist from its row or page menu, and a
-  saved album or followed artist from its page header; the pin joins the top
-  shelf while the item stays in its own section. Un-saving or deleting the item
-  removes the pin.
+- Collection opens on a **Pinned** shelf and **Recently played**, followed by a
+  stacked section deck: the Playlist card opens in front with a cover strip and
+  the first names inside, and the other six sections keep a tinted header
+  peeking below. Tap any header to open that section. Pin a playlist from its
+  row or page menu, and a saved album or followed artist from its page header;
+  the pin joins the top shelf while the item stays in its own section.
+  Un-saving or deleting the item removes the pin.
 - Every collection page opens on artwork that matches its contents: a
   full-width strip for two to four covers, a square tile for one cover, and the
   title alone when there is no cover. The hero scrolls away and the bar above

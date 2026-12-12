@@ -1,7 +1,5 @@
 package me.yoganata.zyn.ui.tabs
 
-import androidx.compose.foundation.background
-import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
@@ -21,7 +19,6 @@ import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.lazy.layout.LazyLayoutCacheWindow
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
-import androidx.compose.material.icons.automirrored.filled.KeyboardArrowRight
 import androidx.compose.material.icons.outlined.Settings
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
@@ -31,7 +28,6 @@ import androidx.compose.runtime.Composable
 import androidx.compose.runtime.remember
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
-import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.res.pluralStringResource
 import androidx.compose.ui.res.stringResource
@@ -61,8 +57,6 @@ import me.yoganata.zyn.ui.components.UpdatePill
 private val AlbumGradient = listOf(Color(0xFF23313F), Color(0xFF355066))
 private val ArtistGradient = listOf(Color(0xFF2C2438), Color(0xFF493A5C))
 // LocalGradient lives in HomeTab with the other hub gradients.
-private const val HubMosaicSizeDp = 44
-private const val HubMosaicDecodePx = 120
 private val PinnedCardWidth = 120.dp
 private const val PinnedDecodePx = 320
 
@@ -173,17 +167,11 @@ internal fun CollectionHub(
             }
         }
         item(key = "collection_sections") {
-            Column(
-                modifier = Modifier.padding(horizontal = 20.dp, vertical = 8.dp),
-                verticalArrangement = Arrangement.spacedBy(8.dp)
-            ) {
-                rows.forEach { row ->
-                    CollectionSectionRow(
-                        row = row,
-                        onClick = { onOpenSection(row.section) }
-                    )
-                }
-            }
+            SectionDeck(
+                sections = rows,
+                onOpenSection = onOpenSection,
+                modifier = Modifier.padding(horizontal = 20.dp, vertical = 8.dp)
+            )
         }
     }
 }
@@ -277,7 +265,8 @@ private fun LazyListScope.pinnedShelf(
 }
 
 @Composable
-private fun PinnedCard(item: PinnedItem, onClick: () -> Unit) {    Column(
+private fun PinnedCard(item: PinnedItem, onClick: () -> Unit) {
+    Column(
         modifier = Modifier
             .width(PinnedCardWidth)
             .clickable(onClick = onClick)
@@ -306,7 +295,7 @@ private fun PinnedCard(item: PinnedItem, onClick: () -> Unit) {    Column(
     }
 }
 
-/** The seven library sections, each with its own gradient and cover preview. */
+/** The seven library sections, each with its own tint and cover preview. */
 @Composable
 private fun hubSections(
     playlists: List<PlaylistWithSongs>,
@@ -317,7 +306,7 @@ private fun hubSections(
     albums: List<LibraryAlbumEntity>,
     artists: List<LibraryArtistEntity>
 ): List<HubSection> {
-    // One cover per playlist, so the row reads as the playlists themselves
+    // One cover per playlist, so the deck reads as the playlists themselves
     // instead of a collage of whichever songs happen to be first inside them.
     val playlistCovers = remember(playlists) {
         playlists.mapNotNull { playlist ->
@@ -334,7 +323,9 @@ private fun hubSections(
             ),
             covers = playlistCovers,
             colors = PlaylistGradient,
-            section = SECTION_PLAYLISTS
+            section = SECTION_PLAYLISTS,
+            previewNames = playlists.map { it.playlist.name },
+            emptyText = stringResource(R.string.collection_no_playlists)
         ),
         HubSection(
             title = stringResource(R.string.tab_favorites),
@@ -345,7 +336,9 @@ private fun hubSections(
             ),
             covers = favorites.map { it.thumbnailUrl },
             colors = FavoriteGradient,
-            section = SECTION_FAVORITES
+            section = SECTION_FAVORITES,
+            previewNames = favorites.map { it.title },
+            emptyText = stringResource(R.string.empty_favorites)
         ),
         HubSection(
             title = stringResource(R.string.tab_albums),
@@ -356,7 +349,9 @@ private fun hubSections(
             ),
             covers = albums.map { it.thumbnailUrl },
             colors = AlbumGradient,
-            section = SECTION_ALBUMS
+            section = SECTION_ALBUMS,
+            previewNames = albums.map { it.title },
+            emptyText = stringResource(R.string.library_empty_albums)
         ),
         HubSection(
             title = stringResource(R.string.tab_artists),
@@ -367,7 +362,9 @@ private fun hubSections(
             ),
             covers = artists.map { it.thumbnailUrl },
             colors = ArtistGradient,
-            section = SECTION_ARTISTS
+            section = SECTION_ARTISTS,
+            previewNames = artists.map { it.name },
+            emptyText = stringResource(R.string.library_empty_artists)
         ),
         HubSection(
             title = stringResource(R.string.tab_offline),
@@ -378,7 +375,9 @@ private fun hubSections(
             ),
             covers = offlineSongs.map { it.thumbnailUrl },
             colors = OfflineGradient,
-            section = SECTION_OFFLINE
+            section = SECTION_OFFLINE,
+            previewNames = offlineSongs.map { it.title },
+            emptyText = stringResource(R.string.empty_offline)
         ),
         HubSection(
             title = stringResource(R.string.tab_local),
@@ -389,7 +388,9 @@ private fun hubSections(
             ),
             covers = localSongs.map { it.thumbnailUrl },
             colors = LocalGradient,
-            section = SECTION_LOCAL
+            section = SECTION_LOCAL,
+            previewNames = localSongs.map { it.title },
+            emptyText = stringResource(R.string.empty_local)
         ),
         HubSection(
             title = stringResource(R.string.tab_history),
@@ -400,63 +401,9 @@ private fun hubSections(
             ),
             covers = history.map { it.thumbnailUrl },
             colors = HistoryGradient,
-            section = SECTION_HISTORY
+            section = SECTION_HISTORY,
+            previewNames = history.map { it.title },
+            emptyText = stringResource(R.string.empty_history)
         )
     )
 }
-
-/** One full-width library section: its own covers, name, count, and chevron. */
-@Composable
-private fun CollectionSectionRow(
-    row: HubSection,
-    onClick: () -> Unit
-) {
-    val shape = RoundedCornerShape(16.dp)
-    Row(
-        modifier = Modifier
-            .fillMaxWidth()
-            .clip(shape)
-            .background(MaterialTheme.colorScheme.surface)
-            .border(1.dp, Color.White.copy(alpha = 0.12f), shape)
-            .clickable(onClick = onClick)
-            .padding(horizontal = 12.dp, vertical = 10.dp),
-        verticalAlignment = Alignment.CenterVertically
-    ) {
-        PlaylistMosaic(
-            thumbnails = row.covers,
-            size = HubMosaicSizeDp.dp,
-            decodeSizePx = HubMosaicDecodePx,
-            cornerRadius = 12.dp,
-            fallbackColors = row.colors
-        )
-        Spacer(Modifier.width(12.dp))
-        Column(modifier = Modifier.weight(1f)) {
-            Text(
-                text = row.title,
-                style = MaterialTheme.typography.titleSmall,
-                maxLines = 1,
-                overflow = TextOverflow.Ellipsis
-            )
-            Text(
-                text = row.countText,
-                style = MaterialTheme.typography.bodySmall,
-                color = MaterialTheme.colorScheme.onSurfaceVariant,
-                maxLines = 1
-            )
-        }
-        Icon(
-            imageVector = Icons.AutoMirrored.Filled.KeyboardArrowRight,
-            contentDescription = null,
-            tint = MaterialTheme.colorScheme.onSurfaceVariant,
-            modifier = Modifier.size(18.dp)
-        )
-    }
-}
-
-private data class HubSection(
-    val title: String,
-    val countText: String,
-    val covers: List<String>,
-    val colors: List<Color>,
-    val section: Int
-)
