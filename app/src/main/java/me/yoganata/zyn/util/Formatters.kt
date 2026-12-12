@@ -60,10 +60,17 @@ object Formatters {
      * Used to fetch high-resolution artwork only for the full player and
      * notification, while song lists keep small images to save data.
      */
-    fun thumbnailUrlFor(url: String, sizePx: Int): String {
+    fun thumbnailUrlFor(url: String, sizePx: Int): String =
+        thumbnailUrlFor(url, sizePx, sizePx)
+
+    /**
+     * Replaces the thumbnail size with an explicit [widthPx] × [heightPx].
+     * Artist banners are 12:5, so asking for a square would crop the photo.
+     */
+    fun thumbnailUrlFor(url: String, widthPx: Int, heightPx: Int): String {
         if (url.isBlank()) return url
         return thumbSizeRegex.replace(url) { match ->
-            "${match.groupValues[1]}w${sizePx}-h${sizePx}"
+            "${match.groupValues[1]}w${widthPx}-h${heightPx}"
         }
     }
 }

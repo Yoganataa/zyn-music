@@ -31,5 +31,9 @@ class FormattersTest {
         )
         assertEquals("https://x/y", Formatters.thumbnailUrlFor("https://x/y", 544))
         assertEquals("", Formatters.thumbnailUrlFor("", 544))
+        assertEquals(
+            "https://x/y=w720-h300-l90-rj",
+            Formatters.thumbnailUrlFor("https://x/y=w120-h120-l90-rj", 720, 300)
+        )
     }
 }

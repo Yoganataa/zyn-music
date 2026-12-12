@@ -110,6 +110,10 @@ and versions follow [Semantic Versioning](https://semver.org/).
   Tampilan → Tampilan player** switches back to the rounded **Kartu** cover;
   both layouts share the same header, seek bar, controls, and tabs. Full-bleed
   decodes the screen-width artwork (capped at 1080 px, 720 px in lite mode).
+- Artist pages open on YouTube's 12:5 artist banner: the photo runs the full
+  width under the floating bar, the name and monthly audience sit on its faded
+  lower edge, and the bar turns solid as the banner scrolls away. The banner
+  requests its real wide size from the thumbnail URL instead of a square crop.
 - Status messages now draw above full-screen overlays, so a saved backup, a
   restored library, and a download result stay visible while Settings is open.
 - Explore is now a full-screen search page: the brand header, page title, and

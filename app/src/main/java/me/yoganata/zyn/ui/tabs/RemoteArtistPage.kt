@@ -1,5 +1,6 @@
 package me.yoganata.zyn.ui.tabs
 
+import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
@@ -7,6 +8,7 @@ import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
+import androidx.compose.foundation.layout.aspectRatio
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
@@ -18,6 +20,7 @@ import androidx.compose.foundation.lazy.LazyListScope
 import androidx.compose.foundation.lazy.LazyRow
 import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.lazy.layout.LazyLayoutCacheWindow
+import androidx.compose.foundation.lazy.rememberLazyListState
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.filled.ArrowBack
@@ -40,12 +43,17 @@ import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
+import androidx.compose.ui.draw.drawBehind
+import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.layout.ContentScale
+import androidx.compose.ui.platform.LocalConfiguration
 import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.res.stringResource
-import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
+import coil3.compose.AsyncImage
 import me.yoganata.zyn.R
 import me.yoganata.zyn.data.model.CollectionSummary
 import me.yoganata.zyn.data.model.PlaylistSummary
@@ -60,7 +68,10 @@ import me.yoganata.zyn.ui.components.SectionEmptyState
 import me.yoganata.zyn.ui.components.SectionHeader
 import me.yoganata.zyn.ui.components.SongRow
 import me.yoganata.zyn.ui.components.SongThumbnail
+import me.yoganata.zyn.ui.components.coverImageRequest
+import me.yoganata.zyn.ui.theme.LocalLiteMode
 import me.yoganata.zyn.util.Formatters
+import kotlin.math.roundToInt
 
 /**
  * The full artist page: header facts, every top song, album and single
@@ -89,34 +100,42 @@ internal fun ArtistRemoteDetail(
 ) {
     val page = state.artistPage
     val context = LocalContext.current
-    Column(modifier = Modifier.fillMaxSize()) {
-        ArtistTopBar(
-            onBack = onBack,
-            isSaved = isSaved,
-            onShare = { shareRemoteCollection(context, state.summary, ExploreSearch.RemoteKind.ARTIST) },
-            onToggleSaved = onToggleSaved
-        )
-        when {
-            state.isLoading -> ArtistLoading()
-            page == null -> ArtistFailed(onRetry)
-            else -> ArtistBody(
-                viewModel = viewModel,
-                state = state,
-                page = page,
-                isPreparing = isPreparing,
-                currentSongId = currentSongId,
-                activeSourceKey = activeSourceKey,
-                isPlaying = isPlaying,
-                favoriteIds = favoriteIds,
-                offlineIds = offlineIds,
-                downloadProgress = downloadProgress,
-                onPlay = onPlay,
-                onOpenAlbum = onOpenAlbum,
-                onOpenArtist = onOpenArtist,
-                onAddToPlaylist = onAddToPlaylist
-            )
-        }
+    val share = {
+        shareRemoteCollection(context, state.summary, ExploreSearch.RemoteKind.ARTIST)
     }
+    if (page == null) {
+        Column(modifier = Modifier.fillMaxSize()) {
+            ArtistTopBar(
+                onBack = onBack,
+                isSaved = isSaved,
+                onShare = share,
+                onToggleSaved = onToggleSaved,
+                backgroundAlpha = { 1f }
+            )
+            if (state.isLoading) ArtistLoading() else ArtistFailed(onRetry)
+        }
+        return
+    }
+    ArtistBody(
+        viewModel = viewModel,
+        state = state,
+        page = page,
+        isPreparing = isPreparing,
+        isSaved = isSaved,
+        currentSongId = currentSongId,
+        activeSourceKey = activeSourceKey,
+        isPlaying = isPlaying,
+        favoriteIds = favoriteIds,
+        offlineIds = offlineIds,
+        downloadProgress = downloadProgress,
+        onBack = onBack,
+        onShare = share,
+        onToggleSaved = onToggleSaved,
+        onPlay = onPlay,
+        onOpenAlbum = onOpenAlbum,
+        onOpenArtist = onOpenArtist,
+        onAddToPlaylist = onAddToPlaylist
+    )
 }
 
 @Composable
@@ -124,11 +143,16 @@ private fun ArtistTopBar(
     onBack: () -> Unit,
     isSaved: Boolean,
     onShare: () -> Unit,
-    onToggleSaved: () -> Unit
+    onToggleSaved: () -> Unit,
+    backgroundAlpha: () -> Float
 ) {
+    val background = MaterialTheme.colorScheme.background
     Row(
         modifier = Modifier
             .fillMaxWidth()
+            .drawBehind {
+                drawRect(background.copy(alpha = backgroundAlpha()))
+            }
             .padding(horizontal = 4.dp, vertical = 4.dp),
         verticalAlignment = Alignment.CenterVertically
     ) {
@@ -207,12 +231,16 @@ private fun ArtistBody(
     state: ExploreSearch.RemotePlaylistState,
     page: ArtistBrowsePage,
     isPreparing: Boolean,
+    isSaved: Boolean,
     currentSongId: String?,
     activeSourceKey: String?,
     isPlaying: Boolean,
     favoriteIds: Set<String>,
     offlineIds: Set<String>,
     downloadProgress: Map<String, Float>,
+    onBack: () -> Unit,
+    onShare: () -> Unit,
+    onToggleSaved: () -> Unit,
     onPlay: (Boolean) -> Unit,
     onOpenAlbum: (PlaylistSummary) -> Unit,
     onOpenArtist: (PlaylistSummary) -> Unit,
@@ -223,71 +251,106 @@ private fun ArtistBody(
     val visibleSongs = if (showAllSongs) songs else songs.take(ARTIST_TOP_SONGS_PREVIEW)
     val sourceKey = QueueSourceKey.remoteArtist(state.summary.browseId)
     val bottomPadding = LocalBottomContentPadding.current
-    val coverUrl = remember(page.thumbnailUrl) {
-        Formatters.thumbnailUrlFor(page.thumbnailUrl, 226)
+    val listState = rememberLazyListState()
+    val configuration = LocalConfiguration.current
+    val density = LocalDensity.current
+    val liteMode = LocalLiteMode.current
+    val heroWidthPx = with(density) {
+        configuration.screenWidthDp.dp.roundToPx()
+    }.coerceAtMost(if (liteMode) ARTIST_HERO_DECODE_LITE_PX else ARTIST_HERO_DECODE_PX)
+    val heroHeightPx = (heroWidthPx / ARTIST_HERO_ASPECT).roundToInt()
+    val coverUrl = remember(page.thumbnailUrl, heroWidthPx) {
+        Formatters.thumbnailUrlFor(page.thumbnailUrl, heroWidthPx, heroHeightPx)
     }
-    LazyColumn(
-        modifier = Modifier.fillMaxSize(),
-        contentPadding = PaddingValues(bottom = bottomPadding),
-        cacheWindow = LazyLayoutCacheWindow(ahead = 320.dp, behind = 120.dp)
-    ) {
-        item(key = "artist_hero") {
-            ArtistHero(name = page.name, subtitle = page.subtitle, coverUrl = coverUrl)
+    // The bar stays transparent over the artwork and turns solid as the hero
+    // scrolls away, so the image can run to the top edge like the player.
+    val heroLayoutHeightPx = with(density) {
+        (configuration.screenWidthDp.dp / ARTIST_HERO_ASPECT).toPx()
+    }.coerceAtLeast(1f)
+    val barAlpha = {
+        if (listState.firstVisibleItemIndex > 0) {
+            1f
+        } else {
+            (listState.firstVisibleItemScrollOffset / heroLayoutHeightPx).coerceIn(0f, 1f)
         }
-        item(key = "artist_actions") {
-            DetailActionRow(
-                playEnabled = songs.isNotEmpty() && !isPreparing,
-                isActiveQueue = activeSourceKey == sourceKey,
-                isPlaying = isPlaying,
-                onPlayAll = { onPlay(false) },
-                onShuffleAll = { onPlay(true) },
-                onDownloadAll = if (songs.isNotEmpty()) {
-                    { viewModel.downloadRemotePlaylist() }
-                } else {
-                    null
-                },
-                downloadEnabled = !isPreparing
-                // No Save here: the header bookmark follows the artist. Copying
-                // the top songs into a playlist named after the artist gave a
-                // second, different Save with a misleading result message.
-            )
-        }
-        if (isPreparing) {
-            item(key = "artist_preparing") {
-                Column(modifier = Modifier.padding(horizontal = 20.dp, vertical = 4.dp)) {
-                    LinearProgressIndicator(
-                        modifier = Modifier
-                            .fillMaxWidth()
-                            .height(2.dp),
-                        color = MaterialTheme.colorScheme.primary,
-                        trackColor = Color.Transparent
-                    )
-                    Text(
-                        text = stringResource(R.string.search_playlist_preparing),
-                        style = MaterialTheme.typography.bodySmall,
-                        color = MaterialTheme.colorScheme.onSurfaceVariant
-                    )
+    }
+    Box(modifier = Modifier.fillMaxSize()) {
+        LazyColumn(
+            state = listState,
+            modifier = Modifier.fillMaxSize(),
+            contentPadding = PaddingValues(bottom = bottomPadding),
+            cacheWindow = LazyLayoutCacheWindow(ahead = 320.dp, behind = 120.dp)
+        ) {
+            item(key = "artist_hero") {
+                ArtistHero(
+                    name = page.name,
+                    subtitle = page.subtitle,
+                    coverUrl = coverUrl,
+                    decodePx = heroWidthPx
+                )
+            }
+            item(key = "artist_actions") {
+                DetailActionRow(
+                    playEnabled = songs.isNotEmpty() && !isPreparing,
+                    isActiveQueue = activeSourceKey == sourceKey,
+                    isPlaying = isPlaying,
+                    onPlayAll = { onPlay(false) },
+                    onShuffleAll = { onPlay(true) },
+                    onDownloadAll = if (songs.isNotEmpty()) {
+                        { viewModel.downloadRemotePlaylist() }
+                    } else {
+                        null
+                    },
+                    downloadEnabled = !isPreparing
+                    // No Save here: the header bookmark follows the artist. Copying
+                    // the top songs into a playlist named after the artist gave a
+                    // second, different Save with a misleading result message.
+                )
+            }
+            if (isPreparing) {
+                item(key = "artist_preparing") {
+                    Column(modifier = Modifier.padding(horizontal = 20.dp, vertical = 4.dp)) {
+                        LinearProgressIndicator(
+                            modifier = Modifier
+                                .fillMaxWidth()
+                                .height(2.dp),
+                            color = MaterialTheme.colorScheme.primary,
+                            trackColor = Color.Transparent
+                        )
+                        Text(
+                            text = stringResource(R.string.search_playlist_preparing),
+                            style = MaterialTheme.typography.bodySmall,
+                            color = MaterialTheme.colorScheme.onSurfaceVariant
+                        )
+                    }
                 }
             }
+            artistTopSongs(
+                viewModel = viewModel,
+                songs = visibleSongs,
+                canShowMore = songs.size > ARTIST_TOP_SONGS_PREVIEW,
+                showAll = showAllSongs,
+                onToggleShowAll = { showAllSongs = !showAllSongs },
+                sourceLabel = page.name,
+                sourceKey = sourceKey,
+                currentSongId = currentSongId,
+                favoriteIds = favoriteIds,
+                offlineIds = offlineIds,
+                downloadProgress = downloadProgress,
+                onAddToPlaylist = onAddToPlaylist
+            )
+            artistShelves(
+                page = page,
+                onOpenAlbum = onOpenAlbum,
+                onOpenArtist = onOpenArtist
+            )
         }
-        artistTopSongs(
-            viewModel = viewModel,
-            songs = visibleSongs,
-            canShowMore = songs.size > ARTIST_TOP_SONGS_PREVIEW,
-            showAll = showAllSongs,
-            onToggleShowAll = { showAllSongs = !showAllSongs },
-            sourceLabel = page.name,
-            sourceKey = sourceKey,
-            currentSongId = currentSongId,
-            favoriteIds = favoriteIds,
-            offlineIds = offlineIds,
-            downloadProgress = downloadProgress,
-            onAddToPlaylist = onAddToPlaylist
-        )
-        artistShelves(
-            page = page,
-            onOpenAlbum = onOpenAlbum,
-            onOpenArtist = onOpenArtist
+        ArtistTopBar(
+            onBack = onBack,
+            isSaved = isSaved,
+            onShare = onShare,
+            onToggleSaved = onToggleSaved,
+            backgroundAlpha = barAlpha
         )
     }
 }
@@ -397,37 +460,70 @@ private fun LazyListScope.artistShelves(
     }
 }
 
+/** Full-width artist banner that fades into the page and carries the name. */
 @Composable
-private fun ArtistHero(name: String, subtitle: String, coverUrl: String) {
-    Column(
+private fun ArtistHero(
+    name: String,
+    subtitle: String,
+    coverUrl: String,
+    decodePx: Int
+) {
+    val background = MaterialTheme.colorScheme.background
+    Box(
         modifier = Modifier
             .fillMaxWidth()
-            .padding(horizontal = 20.dp, vertical = 12.dp),
-        horizontalAlignment = Alignment.CenterHorizontally
+            .aspectRatio(ARTIST_HERO_ASPECT)
+            .background(MaterialTheme.colorScheme.surfaceVariant)
     ) {
-        SongThumbnail(
-            url = coverUrl,
-            size = 132.dp,
-            decodeSizePx = 226,
-            cornerRadius = 66.dp
+        AsyncImage(
+            model = coverImageRequest(coverUrl, decodePx),
+            contentDescription = null,
+            contentScale = ContentScale.Crop,
+            modifier = Modifier.fillMaxSize()
         )
-        Spacer(Modifier.height(10.dp))
-        Text(
-            text = name,
-            style = MaterialTheme.typography.headlineSmall,
-            textAlign = TextAlign.Center,
-            maxLines = 2,
-            overflow = TextOverflow.Ellipsis
+        // The top bar floats on the artwork, so the top needs its own scrim.
+        Box(
+            modifier = Modifier
+                .fillMaxWidth()
+                .height(104.dp)
+                .background(
+                    Brush.verticalGradient(
+                        0f to Color.Black.copy(alpha = 0.55f),
+                        1f to Color.Transparent
+                    )
+                )
         )
-        if (subtitle.isNotBlank()) {
+        // The banner ends inside the page color, never on a hard image edge.
+        Box(
+            modifier = Modifier
+                .matchParentSize()
+                .background(
+                    Brush.verticalGradient(
+                        0.48f to Color.Transparent,
+                        1f to background
+                    )
+                )
+        )
+        Column(
+            modifier = Modifier
+                .align(Alignment.BottomStart)
+                .padding(horizontal = 20.dp, vertical = 14.dp)
+        ) {
             Text(
-                text = subtitle,
-                style = MaterialTheme.typography.bodySmall,
-                color = MaterialTheme.colorScheme.onSurfaceVariant,
-                textAlign = TextAlign.Center,
+                text = name,
+                style = MaterialTheme.typography.headlineSmall,
                 maxLines = 2,
                 overflow = TextOverflow.Ellipsis
             )
+            if (subtitle.isNotBlank()) {
+                Text(
+                    text = subtitle,
+                    style = MaterialTheme.typography.bodySmall,
+                    color = MaterialTheme.colorScheme.onSurfaceVariant,
+                    maxLines = 1,
+                    overflow = TextOverflow.Ellipsis
+                )
+            }
         }
     }
 }
@@ -500,3 +596,8 @@ internal fun CollectionCard(
 }
 
 private const val ARTIST_TOP_SONGS_PREVIEW = 5
+
+/** The artist header artwork is a 12:5 banner, so the page uses the same ratio. */
+private const val ARTIST_HERO_ASPECT = 12f / 5f
+private const val ARTIST_HERO_DECODE_PX = 1080
+private const val ARTIST_HERO_DECODE_LITE_PX = 720
