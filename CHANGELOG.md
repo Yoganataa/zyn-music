@@ -121,6 +121,13 @@ and versions follow [Semantic Versioning](https://semver.org/).
   bar; the recap header uses the top song's cover. The wash reuses the player's
   32 px color extractor, so it adds only a tiny bitmap instead of a second
   full-size image.
+- Every collection page now opens on a full-bleed 4:1 strip of up to four
+  covers: Favorites, Offline, Local, History, Playlists, Albums, Artists, and
+  each local playlist. The title and stats sit below the strip instead of in a
+  fixed header, the strip scrolls away with the list, and the top bar floats
+  over it and turns solid as it leaves. A page without artwork keeps the strip
+  as a tinted band with the note tile; remote albums and playlists keep their
+  cover wash.
 - Status messages now draw above full-screen overlays, so a saved backup, a
   restored library, and a download result stay visible while Settings is open.
 - Explore is now a full-screen search page: the brand header, page title, and

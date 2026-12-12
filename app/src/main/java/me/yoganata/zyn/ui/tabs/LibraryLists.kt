@@ -15,6 +15,7 @@ import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.lazy.layout.LazyLayoutCacheWindow
+import androidx.compose.foundation.lazy.rememberLazyListState
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
@@ -38,8 +39,10 @@ import me.yoganata.zyn.ui.CollectionSortOrder
 import me.yoganata.zyn.ui.LocalBottomContentPadding
 import me.yoganata.zyn.ui.sortAlbums
 import me.yoganata.zyn.ui.sortArtists
-import me.yoganata.zyn.ui.components.SectionEmptyState
+import me.yoganata.zyn.ui.components.CollectionEmptyNote
+import me.yoganata.zyn.ui.components.CollectionHero
 import me.yoganata.zyn.ui.components.SongThumbnail
+import me.yoganata.zyn.ui.components.rememberCoverStripBarAlpha
 import me.yoganata.zyn.util.Formatters
 
 @Composable
@@ -53,25 +56,35 @@ internal fun LibraryAlbumList(
     val sortedAlbums = remember(albums, sortIndex) {
         sortAlbums(albums, CollectionSortOrder.entries[sortIndex])
     }
-    Column(modifier = Modifier.fillMaxSize()) {
-        DetailHeader(
-            title = stringResource(R.string.tab_albums),
-            subtitle = pluralStringResource(R.plurals.library_album_count, albums.size, albums.size),
-            onBack = onBack,
-            sortOrder = CollectionSortOrder.entries[sortIndex],
-            onSortChange = { sortIndex = it.ordinal }
-        )
-        if (sortedAlbums.isEmpty()) {
-            Box(modifier = Modifier.fillMaxSize()) {
-                SectionEmptyState(stringResource(R.string.library_empty_albums))
+    val covers = remember(sortedAlbums) { sortedAlbums.map { it.thumbnailUrl } }
+    val listState = rememberLazyListState()
+    Box(modifier = Modifier.fillMaxSize()) {
+        LazyColumn(
+            state = listState,
+            modifier = Modifier.fillMaxSize(),
+            contentPadding = PaddingValues(bottom = bottomPadding),
+            cacheWindow = LazyLayoutCacheWindow(ahead = 240.dp, behind = 80.dp)
+        ) {
+            item(key = "hero") {
+                CollectionHero(
+                    title = stringResource(R.string.tab_albums),
+                    subtitle = pluralStringResource(
+                        R.plurals.library_album_count,
+                        albums.size,
+                        albums.size
+                    ),
+                    covers = covers
+                )
             }
-        } else {
-            LazyColumn(
-                modifier = Modifier.fillMaxSize(),
-                contentPadding = PaddingValues(bottom = bottomPadding),
-                cacheWindow = LazyLayoutCacheWindow(ahead = 240.dp, behind = 80.dp)
-            ) {
-                items(items = sortedAlbums.chunked(2), key = { row -> row.joinToString("|") { it.browseId } }) { row ->
+            if (sortedAlbums.isEmpty()) {
+                item(key = "empty") {
+                    CollectionEmptyNote(stringResource(R.string.library_empty_albums))
+                }
+            } else {
+                items(
+                    items = sortedAlbums.chunked(2),
+                    key = { row -> row.joinToString("|") { it.browseId } }
+                ) { row ->
                     Row(
                         modifier = Modifier
                             .fillMaxWidth()
@@ -90,6 +103,15 @@ internal fun LibraryAlbumList(
                 }
             }
         }
+        DetailHeader(
+            title = stringResource(R.string.tab_collection),
+            subtitle = "",
+            onBack = onBack,
+            sortOrder = CollectionSortOrder.entries[sortIndex],
+            onSortChange = { sortIndex = it.ordinal },
+            modifier = Modifier.align(Alignment.TopCenter),
+            backgroundAlpha = rememberCoverStripBarAlpha(listState)
+        )
     }
 }
 
@@ -139,25 +161,35 @@ internal fun LibraryArtistList(
     val sortedArtists = remember(artists, sortIndex) {
         sortArtists(artists, CollectionSortOrder.entries[sortIndex])
     }
-    Column(modifier = Modifier.fillMaxSize()) {
-        DetailHeader(
-            title = stringResource(R.string.tab_artists),
-            subtitle = pluralStringResource(R.plurals.library_artist_count, artists.size, artists.size),
-            onBack = onBack,
-            sortOrder = CollectionSortOrder.entries[sortIndex],
-            onSortChange = { sortIndex = it.ordinal }
-        )
-        if (sortedArtists.isEmpty()) {
-            Box(modifier = Modifier.fillMaxSize()) {
-                SectionEmptyState(stringResource(R.string.library_empty_artists))
+    val covers = remember(sortedArtists) { sortedArtists.map { it.thumbnailUrl } }
+    val listState = rememberLazyListState()
+    Box(modifier = Modifier.fillMaxSize()) {
+        LazyColumn(
+            state = listState,
+            modifier = Modifier.fillMaxSize(),
+            contentPadding = PaddingValues(bottom = bottomPadding),
+            cacheWindow = LazyLayoutCacheWindow(ahead = 240.dp, behind = 80.dp)
+        ) {
+            item(key = "hero") {
+                CollectionHero(
+                    title = stringResource(R.string.tab_artists),
+                    subtitle = pluralStringResource(
+                        R.plurals.library_artist_count,
+                        artists.size,
+                        artists.size
+                    ),
+                    covers = covers
+                )
             }
-        } else {
-            LazyColumn(
-                modifier = Modifier.fillMaxSize(),
-                contentPadding = PaddingValues(bottom = bottomPadding),
-                cacheWindow = LazyLayoutCacheWindow(ahead = 240.dp, behind = 80.dp)
-            ) {
-                items(items = sortedArtists.chunked(2), key = { row -> row.joinToString("|") { it.browseId } }) { row ->
+            if (sortedArtists.isEmpty()) {
+                item(key = "empty") {
+                    CollectionEmptyNote(stringResource(R.string.library_empty_artists))
+                }
+            } else {
+                items(
+                    items = sortedArtists.chunked(2),
+                    key = { row -> row.joinToString("|") { it.browseId } }
+                ) { row ->
                     Row(
                         modifier = Modifier
                             .fillMaxWidth()
@@ -176,6 +208,15 @@ internal fun LibraryArtistList(
                 }
             }
         }
+        DetailHeader(
+            title = stringResource(R.string.tab_collection),
+            subtitle = "",
+            onBack = onBack,
+            sortOrder = CollectionSortOrder.entries[sortIndex],
+            onSortChange = { sortIndex = it.ordinal },
+            modifier = Modifier.align(Alignment.TopCenter),
+            backgroundAlpha = rememberCoverStripBarAlpha(listState)
+        )
     }
 }
 

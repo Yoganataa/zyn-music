@@ -20,8 +20,11 @@ import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.lazy.LazyColumn
+import androidx.compose.foundation.lazy.LazyListScope
+import androidx.compose.foundation.lazy.LazyListState
 import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.lazy.layout.LazyLayoutCacheWindow
+import androidx.compose.foundation.lazy.rememberLazyListState
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.filled.ArrowBack
@@ -71,6 +74,7 @@ import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
+import androidx.compose.ui.draw.drawBehind
 import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.input.pointer.pointerInput
@@ -80,7 +84,6 @@ import androidx.compose.ui.platform.LocalHapticFeedback
 import androidx.compose.ui.hapticfeedback.HapticFeedbackType
 import androidx.compose.ui.res.pluralStringResource
 import androidx.compose.ui.res.stringResource
-import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import me.yoganata.zyn.R
@@ -93,14 +96,15 @@ import me.yoganata.zyn.data.local.toSong
 import me.yoganata.zyn.data.model.Song
 import me.yoganata.zyn.data.model.PlaylistSummary
 import me.yoganata.zyn.player.QueueSourceKey
+import me.yoganata.zyn.ui.components.CollectionEmptyNote
+import me.yoganata.zyn.ui.components.CollectionHero
 import me.yoganata.zyn.ui.components.InlineSearchField
-import me.yoganata.zyn.ui.components.SectionEmptyState
 import me.yoganata.zyn.ui.components.PlaylistMosaic
 import me.yoganata.zyn.ui.components.SongListState
 import me.yoganata.zyn.ui.components.SongRow
 import me.yoganata.zyn.ui.components.SongThumbnail
 import me.yoganata.zyn.ui.components.playlistStatsText
-import me.yoganata.zyn.ui.components.rememberArtworkWash
+import me.yoganata.zyn.ui.components.rememberCoverStripBarAlpha
 import me.yoganata.zyn.ui.theme.LocalMotion
 import me.yoganata.zyn.ui.LocalBottomContentPadding
 import me.yoganata.zyn.ui.MainViewModel
@@ -518,7 +522,6 @@ private fun LocalLibrarySection(
         onPlayNext = viewModel::playNextInQueue,
         onAddToQueue = viewModel::addToQueue,
         sortable = true,
-        coverThumbnails = songs.map { it.thumbnailUrl },
         coverFallbackColors = LocalGradient,
         headerActions = {
             FlowRow(
@@ -629,39 +632,37 @@ private fun PlaylistListContent(
     val sortedPlaylists = remember(playlists, sortIndex) {
         sortPlaylists(playlists, CollectionSortOrder.entries[sortIndex])
     }
-    Column(modifier = Modifier.fillMaxSize()) {
-        DetailHeader(
-            title = stringResource(R.string.tab_playlists),
-            subtitle = pluralStringResource(R.plurals.collection_playlist_count, playlists.size, playlists.size),
-            onBack = onBack,
-            onAdd = onNewPlaylist,
-            sortOrder = sortOrder,
-            onSortChange = { sortIndex = it.ordinal }
-        )
-        if (playlists.isEmpty()) {
-            Column(
-                modifier = Modifier
-                    .fillMaxSize()
-                    .padding(24.dp),
-                horizontalAlignment = Alignment.CenterHorizontally,
-                verticalArrangement = Arrangement.Center
-            ) {
-                Text(
-                    text = stringResource(R.string.collection_no_playlists),
-                    style = MaterialTheme.typography.bodyMedium,
-                    color = MaterialTheme.colorScheme.onSurfaceVariant
+    // One cover per playlist keeps the strip a summary of the list itself
+    // instead of a collage of whichever songs happen to be inside them.
+    val covers = remember(sortedPlaylists) {
+        sortedPlaylists.mapNotNull { playlist ->
+            playlist.songs.firstOrNull { it.thumbnailUrl.isNotBlank() }?.thumbnailUrl
+        }
+    }
+    val listState = rememberLazyListState()
+    Box(modifier = Modifier.fillMaxSize()) {
+        LazyColumn(
+            state = listState,
+            modifier = Modifier.fillMaxSize(),
+            contentPadding = PaddingValues(bottom = bottomPadding),
+            cacheWindow = LazyLayoutCacheWindow(ahead = 240.dp, behind = 80.dp)
+        ) {
+            item(key = "hero") {
+                CollectionHero(
+                    title = stringResource(R.string.tab_playlists),
+                    subtitle = pluralStringResource(
+                        R.plurals.collection_playlist_count,
+                        playlists.size,
+                        playlists.size
+                    ),
+                    covers = covers
                 )
-                Spacer(Modifier.height(6.dp))
-                TextButton(onClick = onNewPlaylist) {
-                    Text(stringResource(R.string.playlist_create))
-                }
             }
-        } else {
-            LazyColumn(
-                modifier = Modifier.fillMaxSize(),
-                contentPadding = PaddingValues(bottom = bottomPadding),
-                cacheWindow = LazyLayoutCacheWindow(ahead = 240.dp, behind = 80.dp)
-            ) {
+            if (playlists.isEmpty()) {
+                item(key = "empty") {
+                    PlaylistEmptyNote(onNewPlaylist = onNewPlaylist)
+                }
+            } else {
                 items(
                     items = sortedPlaylists,
                     key = { it.playlist.playlistId }
@@ -675,6 +676,16 @@ private fun PlaylistListContent(
                 }
             }
         }
+        DetailHeader(
+            title = stringResource(R.string.tab_collection),
+            subtitle = "",
+            onBack = onBack,
+            onAdd = onNewPlaylist,
+            sortOrder = sortOrder,
+            onSortChange = { sortIndex = it.ordinal },
+            modifier = Modifier.align(Alignment.TopCenter),
+            backgroundAlpha = rememberCoverStripBarAlpha(listState)
+        )
     }
     pendingDelete?.let { playlist ->
         AlertDialog(
@@ -704,6 +715,29 @@ private fun PlaylistListContent(
                 }
             }
         )
+    }
+}
+
+/** Empty playlists keep the create action close to the list, below the hero. */
+@Composable
+private fun PlaylistEmptyNote(onNewPlaylist: () -> Unit) {
+    Column(
+        modifier = Modifier
+            .fillMaxWidth()
+            .height(220.dp)
+            .padding(24.dp),
+        horizontalAlignment = Alignment.CenterHorizontally,
+        verticalArrangement = Arrangement.Center
+    ) {
+        Text(
+            text = stringResource(R.string.collection_no_playlists),
+            style = MaterialTheme.typography.bodyMedium,
+            color = MaterialTheme.colorScheme.onSurfaceVariant
+        )
+        Spacer(Modifier.height(6.dp))
+        TextButton(onClick = onNewPlaylist) {
+            Text(stringResource(R.string.playlist_create))
+        }
     }
 }
 
@@ -749,71 +783,75 @@ private fun PlaylistDetailContent(
         }
     }
     val context = LocalContext.current
-    Column(modifier = Modifier.fillMaxSize()) {
-        val wash = rememberArtworkWash(songs.firstOrNull()?.thumbnailUrl.orEmpty())
-        Column(
-            modifier = Modifier
-                .fillMaxWidth()
-                .then(if (wash != null) Modifier.background(wash) else Modifier)
-        ) {
-            PlaylistDetailTop(
-                playlistName = playlist.playlist.name,
-                songs = songs,
-                visible = visible,
-                query = query,
-                totalSeconds = totalSeconds,
-                searchOpen = searchOpen,
-                reorderMode = reorderMode,
-                isActiveQueue = isActiveQueue,
-                isPlaying = isPlaying,
-                onBack = onBack,
-                onToggleSearch = {
-                    searchOpen = !searchOpen
-                    if (!searchOpen) query = ""
-                },
-                onDoneReorder = { reorderMode = false },
-                onRename = {
-                    showRename = true
-                    searchOpen = false
-                    query = ""
-                },
-                onSort = { showSort = true },
-                onShare = {
-                    sharePlaylist(context, playlist.playlist.name, songs)
-                    searchOpen = false
-                    query = ""
-                },
-                onReorderMode = {
-                    reorderMode = true
-                    searchOpen = false
-                    query = ""
-                },
-                onDelete = { confirmDelete = true },
-                onQueryChange = { query = it },
-                onCloseSearch = {
-                    searchOpen = false
-                    query = ""
-                },
-                onPlayAll = { onPlayAll(songs) },
-                onShuffleAll = { onPlayAllShuffled(songs) },
-                onDownloadAll = { onDownloadAll(songs) }
-            )
-        }
-        PlaylistSongsSection(
+    val closeSearch = {
+        searchOpen = false
+        query = ""
+    }
+    val toggleSearch = {
+        searchOpen = !searchOpen
+        if (!searchOpen) query = ""
+    }
+    val startRename = {
+        showRename = true
+        searchOpen = false
+        query = ""
+    }
+    val share = {
+        sharePlaylist(context, playlist.playlist.name, songs)
+        searchOpen = false
+        query = ""
+    }
+    val enterReorder = {
+        reorderMode = true
+        searchOpen = false
+        query = ""
+    }
+    if (reorderMode) {
+        PlaylistReorderPage(
+            playlistName = playlist.playlist.name,
+            songs = songs,
+            state = state,
+            onReorder = onReorder,
+            onBack = onBack,
+            onToggleSearch = toggleSearch,
+            onDoneReorder = { reorderMode = false },
+            onRename = startRename,
+            onSort = { showSort = true },
+            onShare = share,
+            onReorderMode = enterReorder,
+            onDelete = { confirmDelete = true }
+        )
+    } else {
+        PlaylistSongPage(
+            playlistName = playlist.playlist.name,
             songs = songs,
             visible = visible,
-            state = state,
-            reorderMode = reorderMode,
             ordered = ordered,
-            onReorder = onReorder,
+            state = state,
+            query = query,
+            totalSeconds = totalSeconds,
+            searchOpen = searchOpen,
+            isActiveQueue = isActiveQueue,
+            isPlaying = isPlaying,
+            onBack = onBack,
+            onToggleSearch = toggleSearch,
+            onRename = startRename,
+            onSort = { showSort = true },
+            onShare = share,
+            onReorderMode = enterReorder,
+            onDelete = { confirmDelete = true },
+            onQueryChange = { query = it },
+            onCloseSearch = closeSearch,
+            onPlayAll = { onPlayAll(songs) },
+            onShuffleAll = { onPlayAllShuffled(songs) },
+            onDownloadAll = { onDownloadAll(songs) },
             onPlaySong = onPlaySong,
             onToggleFavorite = onToggleFavorite,
             onToggleOffline = onToggleOffline,
             onAddToPlaylist = onAddToPlaylist,
             onPlayNext = onPlayNext,
             onAddToQueue = onAddToQueue,
-            onRemoveSong = onRemoveSong,
-            modifier = Modifier.weight(1f)
+            onRemoveSong = onRemoveSong
         )
     }
     if (showSort || showRename || confirmDelete) {
@@ -842,32 +880,85 @@ private fun PlaylistDetailContent(
     }
 }
 
-/** Reorderable or plain song list of one local playlist. */
+/** Reorder mode: a solid bar above the fixed-height drag rows. */
 @Composable
-private fun PlaylistSongsSection(
+private fun PlaylistReorderPage(
+    playlistName: String,
+    songs: List<Song>,
+    state: SongListState,
+    onReorder: (List<String>) -> Unit,
+    onBack: () -> Unit,
+    onToggleSearch: () -> Unit,
+    onDoneReorder: () -> Unit,
+    onRename: () -> Unit,
+    onSort: () -> Unit,
+    onShare: () -> Unit,
+    onReorderMode: () -> Unit,
+    onDelete: () -> Unit
+) {
+    Column(modifier = Modifier.fillMaxSize()) {
+        PlaylistDetailHeader(
+            title = playlistName,
+            searchOpen = false,
+            reorderMode = true,
+            onBack = onBack,
+            onToggleSearch = onToggleSearch,
+            onDoneReorder = onDoneReorder,
+            onRename = onRename,
+            onSort = onSort,
+            onShare = onShare,
+            onReorderMode = onReorderMode,
+            onDelete = onDelete
+        )
+        ReorderablePlaylistSongs(
+            songs = songs,
+            state = state,
+            onReorder = { next -> onReorder(next.map { it.videoId }) },
+            modifier = Modifier.weight(1f)
+        )
+    }
+}
+
+/** The normal local playlist view: hero, rows, and the floating bar. */
+@Composable
+private fun PlaylistSongPage(
+    playlistName: String,
     songs: List<Song>,
     visible: List<Song>,
-    state: SongListState,
-    reorderMode: Boolean,
     ordered: List<PlaylistSongEntity>,
-    onReorder: (List<String>) -> Unit,
+    state: SongListState,
+    query: String,
+    totalSeconds: Long,
+    searchOpen: Boolean,
+    isActiveQueue: Boolean,
+    isPlaying: Boolean,
+    onBack: () -> Unit,
+    onToggleSearch: () -> Unit,
+    onRename: () -> Unit,
+    onSort: () -> Unit,
+    onShare: () -> Unit,
+    onReorderMode: () -> Unit,
+    onDelete: () -> Unit,
+    onQueryChange: (String) -> Unit,
+    onCloseSearch: () -> Unit,
+    onPlayAll: () -> Unit,
+    onShuffleAll: () -> Unit,
+    onDownloadAll: () -> Unit,
     onPlaySong: (Song, List<Song>) -> Unit,
     onToggleFavorite: (Song) -> Unit,
     onToggleOffline: (Song) -> Unit,
     onAddToPlaylist: (Song) -> Unit,
     onPlayNext: (Song) -> Unit,
     onAddToQueue: (Song) -> Unit,
-    onRemoveSong: (Song, Int) -> Unit,
-    modifier: Modifier = Modifier
+    onRemoveSong: (Song, Int) -> Unit
 ) {
-    if (reorderMode) {
-        ReorderablePlaylistSongs(
-            songs = songs,
-            state = state,
-            onReorder = { next -> onReorder(next.map { it.videoId }) },
-            modifier = modifier
-        )
-    } else {
+    val listState = rememberLazyListState()
+    // The search field lives in the hero, so a tap on the bar brings the hero
+    // back into view instead of opening a field above the visible rows.
+    LaunchedEffect(searchOpen) {
+        if (searchOpen) listState.animateScrollToItem(0)
+    }
+    Box(modifier = Modifier.fillMaxSize()) {
         PlaylistSongList(
             songs = visible,
             state = state,
@@ -885,23 +976,98 @@ private fun PlaylistSongsSection(
             onRemoveSong = { song ->
                 onRemoveSong(song, ordered.indexOfFirst { it.videoId == song.videoId })
             },
-            modifier = modifier
+            modifier = Modifier.fillMaxSize(),
+            listState = listState,
+            header = {
+                item(key = "hero") {
+                    PlaylistHero(
+                        playlistName = playlistName,
+                        songs = songs,
+                        visibleCount = visible.size,
+                        query = query,
+                        totalSeconds = totalSeconds,
+                        searchOpen = searchOpen,
+                        isActiveQueue = isActiveQueue,
+                        isPlaying = isPlaying,
+                        onQueryChange = onQueryChange,
+                        onCloseSearch = onCloseSearch,
+                        onPlayAll = onPlayAll,
+                        onShuffleAll = onShuffleAll,
+                        onDownloadAll = onDownloadAll
+                    )
+                }
+            }
+        )
+        PlaylistDetailHeader(
+            title = stringResource(R.string.tab_playlists),
+            searchOpen = searchOpen,
+            reorderMode = false,
+            onBack = onBack,
+            onToggleSearch = onToggleSearch,
+            onDoneReorder = {},
+            onRename = onRename,
+            onSort = onSort,
+            onShare = onShare,
+            onReorderMode = onReorderMode,
+            onDelete = onDelete,
+            modifier = Modifier.align(Alignment.TopCenter),
+            backgroundAlpha = rememberCoverStripBarAlpha(listState)
         )
     }
 }
 
-/** Header, search field, and action row of one local playlist. */
+/** Strip, name, stats, search field, and actions of one local playlist. */
 @Composable
-private fun PlaylistDetailTop(
+private fun PlaylistHero(
     playlistName: String,
     songs: List<Song>,
-    visible: List<Song>,
+    visibleCount: Int,
     query: String,
     totalSeconds: Long,
     searchOpen: Boolean,
-    reorderMode: Boolean,
     isActiveQueue: Boolean,
     isPlaying: Boolean,
+    onQueryChange: (String) -> Unit,
+    onCloseSearch: () -> Unit,
+    onPlayAll: () -> Unit,
+    onShuffleAll: () -> Unit,
+    onDownloadAll: () -> Unit
+) {
+    val covers = remember(songs) { songs.map { it.thumbnailUrl } }
+    CollectionHero(
+        title = playlistName,
+        subtitle = if (query.isBlank()) {
+            playlistStatsText(songs.size, totalSeconds)
+        } else {
+            pluralStringResource(R.plurals.playlist_search_count, visibleCount, visibleCount)
+        },
+        covers = covers
+    ) {
+        if (searchOpen) {
+            InlineSearchField(
+                query = query,
+                placeholder = stringResource(R.string.playlist_search_hint),
+                onQueryChange = onQueryChange,
+                onClose = onCloseSearch
+            )
+        }
+        DetailActionRow(
+            playEnabled = songs.isNotEmpty(),
+            isActiveQueue = isActiveQueue,
+            isPlaying = isPlaying,
+            onPlayAll = onPlayAll,
+            onShuffleAll = onShuffleAll,
+            onDownloadAll = if (songs.isNotEmpty()) onDownloadAll else null
+        )
+    }
+}
+
+/** Top bar of one local playlist with search, rename, sort, share, reorder, and delete. */
+@Composable
+private fun PlaylistDetailHeader(
+    title: String,
+    searchOpen: Boolean,
+    reorderMode: Boolean,
     onBack: () -> Unit,
     onToggleSearch: () -> Unit,
     onDoneReorder: () -> Unit,
@@ -910,71 +1076,23 @@ private fun PlaylistDetailTop(
     onShare: () -> Unit,
     onReorderMode: () -> Unit,
     onDelete: () -> Unit,
-    onQueryChange: (String) -> Unit,
-    onCloseSearch: () -> Unit,
-    onPlayAll: () -> Unit,
-    onShuffleAll: () -> Unit,
-    onDownloadAll: () -> Unit
-) {
-    PlaylistDetailHeader(
-        searchOpen = searchOpen && !reorderMode,
-        reorderMode = reorderMode,
-        onBack = onBack,
-        onToggleSearch = onToggleSearch,
-        onDoneReorder = onDoneReorder,
-        onRename = onRename,
-        onSort = onSort,
-        onShare = onShare,
-        onReorderMode = onReorderMode,
-        onDelete = onDelete
-    )
-    if (!reorderMode) {
-        PlaylistDetailCover(
-            title = playlistName,
-            subtitle = if (query.isBlank()) {
-                playlistStatsText(songs.size, totalSeconds)
-            } else {
-                pluralStringResource(R.plurals.playlist_search_count, visible.size, visible.size)
-            },
-            songs = songs
-        )
-    }
-    if (searchOpen && !reorderMode) {
-        InlineSearchField(
-            query = query,
-            placeholder = stringResource(R.string.playlist_search_hint),
-            onQueryChange = onQueryChange,
-            onClose = onCloseSearch
-        )
-    }
-    DetailActionRow(
-        playEnabled = songs.isNotEmpty(),
-        isActiveQueue = isActiveQueue,
-        isPlaying = isPlaying,
-        onPlayAll = onPlayAll,
-        onShuffleAll = onShuffleAll,
-        onDownloadAll = if (songs.isNotEmpty()) onDownloadAll else null
-    )
-}
-
-/** Top bar of one local playlist with search, rename, sort, share, reorder, and delete. */
-@Composable
-private fun PlaylistDetailHeader(
-    searchOpen: Boolean,
-    reorderMode: Boolean,
-    onBack: () -> Unit,
-    onToggleSearch: () -> Unit,
-    onDoneReorder: () -> Unit,
-    onRename: () -> Unit,
-    onSort: () -> Unit,
-    onShare: () -> Unit,
-    onReorderMode: () -> Unit,
-    onDelete: () -> Unit
+    modifier: Modifier = Modifier,
+    backgroundAlpha: (() -> Float)? = null
 ) {
     var showMenu by remember { mutableStateOf(false) }
+    val barColor = MaterialTheme.colorScheme.background
     Row(
-        modifier = Modifier
+        modifier = modifier
             .fillMaxWidth()
+            .then(
+                if (backgroundAlpha == null) {
+                    Modifier
+                } else {
+                    Modifier.drawBehind {
+                        drawRect(barColor.copy(alpha = backgroundAlpha().coerceIn(0f, 1f)))
+                    }
+                }
+            )
             .padding(horizontal = 8.dp, vertical = 4.dp),
         verticalAlignment = Alignment.CenterVertically
     ) {
@@ -985,8 +1103,10 @@ private fun PlaylistDetailHeader(
             )
         }
         Text(
-            text = stringResource(R.string.tab_playlists),
+            text = title,
             style = MaterialTheme.typography.titleMedium,
+            maxLines = 1,
+            overflow = TextOverflow.Ellipsis,
             modifier = Modifier.weight(1f)
         )
         if (reorderMode) {
@@ -1059,44 +1179,6 @@ private fun PlaylistDetailHeader(
     }
 }
 
-/** Collage cover, name, and stats of one local playlist. */
-@Composable
-private fun PlaylistDetailCover(
-    title: String,
-    subtitle: String,
-    songs: List<Song>
-) {
-    val thumbnails = remember(songs) { songs.map { it.thumbnailUrl } }
-    Row(
-        modifier = Modifier
-            .fillMaxWidth()
-            .padding(horizontal = 20.dp, vertical = 4.dp),
-        verticalAlignment = Alignment.CenterVertically
-    ) {
-        PlaylistMosaic(
-            thumbnails = thumbnails,
-            size = 96.dp,
-            decodeSizePx = 226,
-            cornerRadius = 16.dp
-        )
-        Spacer(Modifier.width(16.dp))
-        Column(modifier = Modifier.weight(1f)) {
-            Text(
-                text = title,
-                style = MaterialTheme.typography.titleLarge,
-                maxLines = 3,
-                overflow = TextOverflow.Ellipsis
-            )
-            Spacer(Modifier.height(4.dp))
-            Text(
-                text = subtitle,
-                style = MaterialTheme.typography.bodySmall,
-                color = MaterialTheme.colorScheme.onSurfaceVariant
-            )
-        }
-    }
-}
-
 @Composable
 private fun PlaylistMenuItem(
     label: String,
@@ -1123,65 +1205,69 @@ private fun PlaylistSongList(
     onPlayNext: (Song) -> Unit,
     onAddToQueue: (Song) -> Unit,
     onRemoveSong: (Song) -> Unit,
-    modifier: Modifier = Modifier
+    modifier: Modifier = Modifier,
+    listState: LazyListState,
+    header: (LazyListScope.() -> Unit)? = null
 ) {
     val bottomPadding = LocalBottomContentPadding.current
-    if (songs.isEmpty()) {
-        Box(modifier = modifier.fillMaxSize()) {
-            SectionEmptyState(emptyText)
-        }
-        return
-    }
     LazyColumn(
+        state = listState,
         modifier = modifier.fillMaxSize(),
         contentPadding = PaddingValues(bottom = bottomPadding),
         cacheWindow = LazyLayoutCacheWindow(ahead = 320.dp, behind = 120.dp)
     ) {
-        items(items = songs, key = { it.videoId }) { song ->
-            val dismissState = rememberSwipeToDismissBoxState(
-                confirmValueChange = { value ->
-                    if (value == SwipeToDismissBoxValue.EndToStart) {
-                        onRemoveSong(song)
-                        true
-                    } else {
-                        false
+        header?.invoke(this)
+        if (songs.isEmpty()) {
+            item(key = "empty") {
+                CollectionEmptyNote(emptyText)
+            }
+        } else {
+            items(items = songs, key = { it.videoId }) { song ->
+                val dismissState = rememberSwipeToDismissBoxState(
+                    confirmValueChange = { value ->
+                        if (value == SwipeToDismissBoxValue.EndToStart) {
+                            onRemoveSong(song)
+                            true
+                        } else {
+                            false
+                        }
                     }
-                }
-            )
-            SwipeToDismissBox(
-                state = dismissState,
-                enableDismissFromStartToEnd = false,
-                backgroundContent = {
-                    Box(
-                        modifier = Modifier
-                            .fillMaxSize()
-                            .clip(RoundedCornerShape(16.dp))
-                            .background(MaterialTheme.colorScheme.errorContainer)
-                            .padding(horizontal = 20.dp),
-                        contentAlignment = Alignment.CenterEnd
-                    ) {
-                        Icon(
-                            imageVector = Icons.Default.DeleteOutline,
-                            contentDescription = stringResource(R.string.playlist_remove_song),
-                            tint = MaterialTheme.colorScheme.onErrorContainer
-                        )
-                    }
-                }
-            ) {
-                SongRow(
-                    song = song,
-                    isCurrent = song.videoId == state.currentSongId,
-                    isFavorite = song.videoId in state.favoriteIds,
-                    isOffline = song.videoId in state.offlineIds,
-                    onPlayClick = { onPlaySong(song) },
-                    onFavoriteClick = { onToggleFavorite(song) },
-                    onOfflineClick = { onToggleOffline(song) },
-                    onAddPlaylistClick = { onAddToPlaylist(song) },
-                    onPlayNextClick = { onPlayNext(song) },
-                    onAddToQueueClick = { onAddToQueue(song) },
-                    onRemoveFromPlaylist = { onRemoveSong(song) },
-                    downloadProgress = state.downloadProgress[song.videoId]
                 )
+                SwipeToDismissBox(
+                    state = dismissState,
+                    enableDismissFromStartToEnd = false,
+                    backgroundContent = {
+                        Box(
+                            modifier = Modifier
+                                .fillMaxSize()
+                                .clip(RoundedCornerShape(16.dp))
+                                .background(MaterialTheme.colorScheme.errorContainer)
+                                .padding(horizontal = 20.dp),
+                            contentAlignment = Alignment.CenterEnd
+                        ) {
+                            Icon(
+                                imageVector = Icons.Default.DeleteOutline,
+                                contentDescription = stringResource(R.string.playlist_remove_song),
+                                tint = MaterialTheme.colorScheme.onErrorContainer
+                            )
+                        }
+                    }
+                ) {
+                    SongRow(
+                        song = song,
+                        isCurrent = song.videoId == state.currentSongId,
+                        isFavorite = song.videoId in state.favoriteIds,
+                        isOffline = song.videoId in state.offlineIds,
+                        onPlayClick = { onPlaySong(song) },
+                        onFavoriteClick = { onToggleFavorite(song) },
+                        onOfflineClick = { onToggleOffline(song) },
+                        onAddPlaylistClick = { onAddToPlaylist(song) },
+                        onPlayNextClick = { onPlayNext(song) },
+                        onAddToQueueClick = { onAddToQueue(song) },
+                        onRemoveFromPlaylist = { onRemoveSong(song) },
+                        downloadProgress = state.downloadProgress[song.videoId]
+                    )
+                }
             }
         }
     }
@@ -1338,8 +1424,7 @@ private fun SongCollectionDetail(
     onManage: (() -> Unit)? = null,
     sortable: Boolean = false,
     headerActions: (@Composable () -> Unit)? = null,
-    coverThumbnails: List<String>? = null,
-    coverFallbackColors: List<androidx.compose.ui.graphics.Color>? = null
+    coverFallbackColors: List<Color>? = null
 ) {
     var sortIndex by rememberSaveable { mutableIntStateOf(0) }
     val visibleSongs = remember(songs, sortIndex) {
@@ -1349,21 +1434,65 @@ private fun SongCollectionDetail(
         )
     }
     val totalSeconds = remember(visibleSongs) { visibleSongs.sumOf { it.durationSec } }
+    val covers = remember(visibleSongs) { visibleSongs.map { it.thumbnailUrl } }
+    val listState = rememberLazyListState()
+    val bottomPadding = LocalBottomContentPadding.current
 
-    Column(modifier = Modifier.fillMaxSize()) {
-        // With a hero cover the top bar only names the tab, exactly like the
-        // playlist page; the cover itself carries the section title and stats.
+    Box(modifier = Modifier.fillMaxSize()) {
+        LazyColumn(
+            state = listState,
+            modifier = Modifier.fillMaxSize(),
+            contentPadding = PaddingValues(bottom = bottomPadding),
+            // Precompose about two rows ahead so the first scroll stays smooth.
+            cacheWindow = LazyLayoutCacheWindow(ahead = 320.dp, behind = 120.dp)
+        ) {
+            item(key = "hero") {
+                CollectionHero(
+                    title = title,
+                    subtitle = playlistStatsText(visibleSongs.size, totalSeconds),
+                    covers = covers,
+                    fallbackColors = coverFallbackColors
+                ) {
+                    if (headerActions != null) headerActions()
+                    DetailActionRow(
+                        playEnabled = visibleSongs.isNotEmpty(),
+                        isActiveQueue = isActiveQueue,
+                        isPlaying = isPlaying,
+                        onPlayAll = { onPlayAll(visibleSongs) },
+                        onShuffleAll = { onPlayAllShuffled(visibleSongs) },
+                        onDownloadAll = if (showDownload && visibleSongs.isNotEmpty()) {
+                            { onDownloadAll?.invoke(visibleSongs) }
+                        } else {
+                            null
+                        }
+                    )
+                }
+            }
+            if (visibleSongs.isEmpty()) {
+                item(key = "empty") { CollectionEmptyNote(emptyText) }
+            } else {
+                items(items = visibleSongs, key = { it.videoId }) { song ->
+                    SongRow(
+                        song = song,
+                        isCurrent = song.videoId == state.currentSongId,
+                        isFavorite = song.videoId in state.favoriteIds,
+                        isOffline = song.videoId in state.offlineIds,
+                        onPlayClick = { onPlaySong(song, visibleSongs) },
+                        onFavoriteClick = { onToggleFavorite(song) },
+                        onOfflineClick = { onToggleOffline(song) },
+                        onAddPlaylistClick = { onAddToPlaylist(song) },
+                        onPlayNextClick = { onPlayNext(song) },
+                        onAddToQueueClick = { onAddToQueue(song) },
+                        downloadProgress = state.downloadProgress[song.videoId]
+                    )
+                }
+            }
+        }
+        // The bar names the tab only; the hero carries the section title and
+        // stats, so the two never repeat each other.
         DetailHeader(
-            title = if (coverThumbnails != null) {
-                stringResource(R.string.tab_collection)
-            } else {
-                title
-            },
-            subtitle = if (coverThumbnails != null) {
-                ""
-            } else {
-                playlistStatsText(visibleSongs.size, totalSeconds)
-            },
+            title = stringResource(R.string.tab_collection),
+            subtitle = "",
             onBack = onBack,
             onManage = onManage,
             sortOrder = if (sortable) CollectionSortOrder.entries[sortIndex] else null,
@@ -1371,87 +1500,10 @@ private fun SongCollectionDetail(
                 { sortIndex = it.ordinal }
             } else {
                 null
-            }
+            },
+            modifier = Modifier.align(Alignment.TopCenter),
+            backgroundAlpha = rememberCoverStripBarAlpha(listState)
         )
-        if (coverThumbnails != null) {
-            CollectionDetailCover(
-                title = title,
-                subtitle = playlistStatsText(visibleSongs.size, totalSeconds),
-                thumbnails = coverThumbnails,
-                fallbackColors = coverFallbackColors
-            )
-        }
-        if (headerActions != null) {
-            headerActions()
-        }
-        DetailActionRow(
-            playEnabled = visibleSongs.isNotEmpty(),
-            isActiveQueue = isActiveQueue,
-            isPlaying = isPlaying,
-            onPlayAll = { onPlayAll(visibleSongs) },
-            onShuffleAll = { onPlayAllShuffled(visibleSongs) },
-            onDownloadAll = if (showDownload && visibleSongs.isNotEmpty()) {
-                { onDownloadAll?.invoke(visibleSongs) }
-            } else {
-                null
-            }
-        )
-        SongListContent(
-            songs = visibleSongs,
-            state = state,
-            emptyText = emptyText,
-            onPlaySong = { song -> onPlaySong(song, visibleSongs) },
-            onToggleFavorite = onToggleFavorite,
-            onToggleOffline = onToggleOffline,
-            onAddToPlaylist = onAddToPlaylist,
-            onPlayNext = onPlayNext,
-            onAddToQueue = onAddToQueue,
-            modifier = Modifier.weight(1f)
-        )
-    }
-}
-
-/**
- * Hero cover for a collection section: the same 108 dp collage the playlist
- * page uses, so Local reads as a playlist with a device face instead of two
- * stacked headers. Local rows carry no artwork, so the mosaic falls back to
- * the note tile like an empty playlist does.
- */
-@Composable
-private fun CollectionDetailCover(
-    title: String,
-    subtitle: String,
-    thumbnails: List<String>,
-    fallbackColors: List<androidx.compose.ui.graphics.Color>? = null
-) {
-    Row(
-        modifier = Modifier
-            .fillMaxWidth()
-            .padding(horizontal = 20.dp, vertical = 4.dp),
-        verticalAlignment = Alignment.CenterVertically
-    ) {
-        PlaylistMosaic(
-            thumbnails = thumbnails,
-            size = 96.dp,
-            decodeSizePx = 226,
-            cornerRadius = 16.dp,
-            fallbackColors = fallbackColors
-        )
-        Spacer(Modifier.width(16.dp))
-        Column(modifier = Modifier.weight(1f)) {
-            Text(
-                text = title,
-                style = MaterialTheme.typography.titleLarge,
-                maxLines = 3,
-                overflow = TextOverflow.Ellipsis
-            )
-            Spacer(Modifier.height(4.dp))
-            Text(
-                text = subtitle,
-                style = MaterialTheme.typography.bodySmall,
-                color = MaterialTheme.colorScheme.onSurfaceVariant
-            )
-        }
     }
 }
 
@@ -1550,11 +1602,23 @@ internal fun DetailHeader(
     onAdd: (() -> Unit)? = null,
     onManage: (() -> Unit)? = null,
     sortOrder: CollectionSortOrder? = null,
-    onSortChange: ((CollectionSortOrder) -> Unit)? = null
+    onSortChange: ((CollectionSortOrder) -> Unit)? = null,
+    modifier: Modifier = Modifier,
+    backgroundAlpha: (() -> Float)? = null
 ) {
+    val barColor = MaterialTheme.colorScheme.background
     Row(
-        modifier = Modifier
+        modifier = modifier
             .fillMaxWidth()
+            .then(
+                if (backgroundAlpha == null) {
+                    Modifier
+                } else {
+                    Modifier.drawBehind {
+                        drawRect(barColor.copy(alpha = backgroundAlpha().coerceIn(0f, 1f)))
+                    }
+                }
+            )
             .padding(horizontal = 8.dp, vertical = 4.dp),
         verticalAlignment = Alignment.CenterVertically
     ) {
@@ -1724,50 +1788,6 @@ internal fun DetailActionRow(
                     modifier = Modifier.size(22.dp)
                 )
             }
-        }
-    }
-}
-
-@Composable
-private fun SongListContent(
-    songs: List<Song>,
-    state: SongListState,
-    emptyText: String,
-    onPlaySong: (Song) -> Unit,
-    onToggleFavorite: (Song) -> Unit,
-    onToggleOffline: (Song) -> Unit,
-    onAddToPlaylist: (Song) -> Unit,
-    onPlayNext: (Song) -> Unit,
-    onAddToQueue: (Song) -> Unit,
-    modifier: Modifier = Modifier
-) {
-    val bottomPadding = LocalBottomContentPadding.current
-    if (songs.isEmpty()) {
-        Box(modifier = modifier.fillMaxSize()) {
-            SectionEmptyState(emptyText)
-        }
-        return
-    }
-    LazyColumn(
-        modifier = modifier.fillMaxSize(),
-        contentPadding = PaddingValues(bottom = bottomPadding),
-        // Precompose about two rows ahead so the first scroll stays smooth.
-        cacheWindow = LazyLayoutCacheWindow(ahead = 320.dp, behind = 120.dp)
-    ) {
-        items(items = songs, key = { it.videoId }) { song ->
-            SongRow(
-                song = song,
-                isCurrent = song.videoId == state.currentSongId,
-                isFavorite = song.videoId in state.favoriteIds,
-                isOffline = song.videoId in state.offlineIds,
-                onPlayClick = { onPlaySong(song) },
-                onFavoriteClick = { onToggleFavorite(song) },
-                onOfflineClick = { onToggleOffline(song) },
-                onAddPlaylistClick = { onAddToPlaylist(song) },
-                onPlayNextClick = { onPlayNext(song) },
-                onAddToQueueClick = { onAddToQueue(song) },
-                downloadProgress = state.downloadProgress[song.videoId]
-            )
         }
     }
 }

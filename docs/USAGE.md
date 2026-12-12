@@ -173,8 +173,9 @@ playlists were new.
   playlist** to create it with the song inside. Playlists that already contain
   the song show a check and cannot be picked twice. Playlists are under
   **Collection → Playlists**.
-- A local playlist uses a collage cover made from its first four songs, in the
-  list and on its page.
+- A local playlist opens on a full-width strip of its first four song covers,
+  with the playlist name and stats below it; the strip scrolls away under the
+  bar. Playlist rows keep the small collage cover.
 - A playlist header opens search, rename, sort, share, edit order, and delete.
   Swipe a row left or use its menu to remove it, then tap **Urungkan** to put
   it back. In edit order, drag the handle on a row to move it; sort rewrites
@@ -184,14 +185,19 @@ playlists were new.
 - The playlists, favorites, albums, and artists lists have a sort icon in the
   header. Switch between **Recently added** and **Name (A–Z)**; the choice
   applies to that list until you leave it.
+- Every collection page opens with the same full-width strip of up to four
+  covers, with the page title and stats below it. The strip scrolls away and
+  the bar above it turns solid; a page without artwork shows a tinted band
+  with the note tile instead.
 - A YouTube playlist, album, or artist page opened from search has **Simpan**,
   which copies every song into a new local playlist, and a share button. The
   header search filters the songs already loaded on that page. An album or
   artist page also has a bookmark: saved albums are listed under
   **Collection → Album** and followed artists under **Collection → Artis**.
   Those rows reopen the page and stay usable offline as a list while the songs
-  themselves still stream. Album and playlist headers take their tint from the
-  cover; a local playlist uses its first song's cover.
+  themselves still stream. Album and remote playlist headers take their tint
+  from the cover; local playlists and the collection sections use the cover
+  strip instead.
 - Explore remembers your last eight search terms and lists them under the empty
   search field; tap one to repeat it, or clear one with its ×.
 - **Collection → History** keeps the 50 most recent songs.
