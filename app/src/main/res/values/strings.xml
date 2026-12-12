@@ -350,6 +350,10 @@
     <string name="settings_player_layout_subtitle">Penuh atau berbentuk kartu</string>
     <string name="player_layout_full_bleed">Layar penuh</string>
     <string name="player_layout_card">Kartu</string>
+    <string name="settings_artist_layout_title">Tampilan halaman artis</string>
+    <string name="settings_artist_layout_subtitle">Banner lebar atau avatar ringkas</string>
+    <string name="artist_layout_banner">Banner</string>
+    <string name="artist_layout_compact">Avatar ringkas</string>
     <string name="settings_audio_title">Audio</string>
     <string name="settings_audio_subtitle">Kualitas audio</string>
     <string name="settings_section_storage">Penyimpanan</string>

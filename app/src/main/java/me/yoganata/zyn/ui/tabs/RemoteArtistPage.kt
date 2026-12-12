@@ -51,10 +51,12 @@ import androidx.compose.ui.platform.LocalConfiguration
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.res.stringResource
+import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import coil3.compose.AsyncImage
 import me.yoganata.zyn.R
+import me.yoganata.zyn.data.local.ArtistPageLayout
 import me.yoganata.zyn.data.model.CollectionSummary
 import me.yoganata.zyn.data.model.PlaylistSummary
 import me.yoganata.zyn.data.model.Song
@@ -69,6 +71,7 @@ import me.yoganata.zyn.ui.components.SectionHeader
 import me.yoganata.zyn.ui.components.SongRow
 import me.yoganata.zyn.ui.components.SongThumbnail
 import me.yoganata.zyn.ui.components.coverImageRequest
+import me.yoganata.zyn.ui.theme.LocalArtistPageLayout
 import me.yoganata.zyn.ui.theme.LocalLiteMode
 import me.yoganata.zyn.util.Formatters
 import kotlin.math.roundToInt
@@ -255,12 +258,19 @@ private fun ArtistBody(
     val configuration = LocalConfiguration.current
     val density = LocalDensity.current
     val liteMode = LocalLiteMode.current
+    val compact = LocalArtistPageLayout.current == ArtistPageLayout.COMPACT
     val heroWidthPx = with(density) {
         configuration.screenWidthDp.dp.roundToPx()
     }.coerceAtMost(if (liteMode) ARTIST_HERO_DECODE_LITE_PX else ARTIST_HERO_DECODE_PX)
     val heroHeightPx = (heroWidthPx / ARTIST_HERO_ASPECT).roundToInt()
     val coverUrl = remember(page.thumbnailUrl, heroWidthPx) {
         Formatters.thumbnailUrlFor(page.thumbnailUrl, heroWidthPx, heroHeightPx)
+    }
+    // The wide banner square-cropped cuts the subject, so the compact avatar
+    // uses the square thumbnail from the search result when it is available.
+    val avatarSource = state.summary.thumbnailUrl.ifBlank { page.thumbnailUrl }
+    val avatarUrl = remember(avatarSource) {
+        Formatters.thumbnailUrlFor(avatarSource, 226)
     }
     // The bar stays transparent over the artwork and turns solid as the hero
     // scrolls away, so the image can run to the top edge like the player.
@@ -274,14 +284,15 @@ private fun ArtistBody(
             (listState.firstVisibleItemScrollOffset / heroLayoutHeightPx).coerceIn(0f, 1f)
         }
     }
-    Box(modifier = Modifier.fillMaxSize()) {
-        LazyColumn(
-            state = listState,
-            modifier = Modifier.fillMaxSize(),
-            contentPadding = PaddingValues(bottom = bottomPadding),
-            cacheWindow = LazyLayoutCacheWindow(ahead = 320.dp, behind = 120.dp)
-        ) {
-            item(key = "artist_hero") {
+    val content: LazyListScope.() -> Unit = {
+        item(key = "artist_hero") {
+            if (compact) {
+                ArtistCompactHero(
+                    name = page.name,
+                    subtitle = page.subtitle,
+                    avatarUrl = avatarUrl
+                )
+            } else {
                 ArtistHero(
                     name = page.name,
                     subtitle = page.subtitle,
@@ -289,69 +300,118 @@ private fun ArtistBody(
                     decodePx = heroWidthPx
                 )
             }
-            item(key = "artist_actions") {
-                DetailActionRow(
-                    playEnabled = songs.isNotEmpty() && !isPreparing,
-                    isActiveQueue = activeSourceKey == sourceKey,
-                    isPlaying = isPlaying,
-                    onPlayAll = { onPlay(false) },
-                    onShuffleAll = { onPlay(true) },
-                    onDownloadAll = if (songs.isNotEmpty()) {
-                        { viewModel.downloadRemotePlaylist() }
-                    } else {
-                        null
-                    },
-                    downloadEnabled = !isPreparing
-                    // No Save here: the header bookmark follows the artist. Copying
-                    // the top songs into a playlist named after the artist gave a
-                    // second, different Save with a misleading result message.
-                )
-            }
-            if (isPreparing) {
-                item(key = "artist_preparing") {
-                    Column(modifier = Modifier.padding(horizontal = 20.dp, vertical = 4.dp)) {
-                        LinearProgressIndicator(
-                            modifier = Modifier
-                                .fillMaxWidth()
-                                .height(2.dp),
-                            color = MaterialTheme.colorScheme.primary,
-                            trackColor = Color.Transparent
-                        )
-                        Text(
-                            text = stringResource(R.string.search_playlist_preparing),
-                            style = MaterialTheme.typography.bodySmall,
-                            color = MaterialTheme.colorScheme.onSurfaceVariant
-                        )
-                    }
-                }
-            }
-            artistTopSongs(
-                viewModel = viewModel,
-                songs = visibleSongs,
-                canShowMore = songs.size > ARTIST_TOP_SONGS_PREVIEW,
-                showAll = showAllSongs,
-                onToggleShowAll = { showAllSongs = !showAllSongs },
-                sourceLabel = page.name,
-                sourceKey = sourceKey,
-                currentSongId = currentSongId,
-                favoriteIds = favoriteIds,
-                offlineIds = offlineIds,
-                downloadProgress = downloadProgress,
-                onAddToPlaylist = onAddToPlaylist
+        }
+        artistActions(
+            viewModel = viewModel,
+            songs = songs,
+            isPreparing = isPreparing,
+            activeSourceKey = activeSourceKey,
+            sourceKey = sourceKey,
+            isPlaying = isPlaying,
+            onPlay = onPlay
+        )
+        artistTopSongs(
+            viewModel = viewModel,
+            songs = visibleSongs,
+            canShowMore = songs.size > ARTIST_TOP_SONGS_PREVIEW,
+            showAll = showAllSongs,
+            onToggleShowAll = { showAllSongs = !showAllSongs },
+            sourceLabel = page.name,
+            sourceKey = sourceKey,
+            currentSongId = currentSongId,
+            favoriteIds = favoriteIds,
+            offlineIds = offlineIds,
+            downloadProgress = downloadProgress,
+            onAddToPlaylist = onAddToPlaylist
+        )
+        artistShelves(
+            page = page,
+            onOpenAlbum = onOpenAlbum,
+            onOpenArtist = onOpenArtist
+        )
+    }
+    if (compact) {
+        Column(modifier = Modifier.fillMaxSize()) {
+            ArtistTopBar(
+                onBack = onBack,
+                isSaved = isSaved,
+                onShare = onShare,
+                onToggleSaved = onToggleSaved,
+                backgroundAlpha = { 1f }
             )
-            artistShelves(
-                page = page,
-                onOpenAlbum = onOpenAlbum,
-                onOpenArtist = onOpenArtist
+            LazyColumn(
+                state = listState,
+                modifier = Modifier.fillMaxSize(),
+                contentPadding = PaddingValues(bottom = bottomPadding),
+                cacheWindow = LazyLayoutCacheWindow(ahead = 320.dp, behind = 120.dp),
+                content = content
             )
         }
-        ArtistTopBar(
-            onBack = onBack,
-            isSaved = isSaved,
-            onShare = onShare,
-            onToggleSaved = onToggleSaved,
-            backgroundAlpha = barAlpha
+    } else {
+        Box(modifier = Modifier.fillMaxSize()) {
+            LazyColumn(
+                state = listState,
+                modifier = Modifier.fillMaxSize(),
+                contentPadding = PaddingValues(bottom = bottomPadding),
+                cacheWindow = LazyLayoutCacheWindow(ahead = 320.dp, behind = 120.dp),
+                content = content
+            )
+            ArtistTopBar(
+                onBack = onBack,
+                isSaved = isSaved,
+                onShare = onShare,
+                onToggleSaved = onToggleSaved,
+                backgroundAlpha = barAlpha
+            )
+        }
+    }
+}
+
+/** Play, Shuffle, Download, and the preparation bar for one artist. */
+private fun LazyListScope.artistActions(
+    viewModel: MainViewModel,
+    songs: List<Song>,
+    isPreparing: Boolean,
+    activeSourceKey: String?,
+    sourceKey: String,
+    isPlaying: Boolean,
+    onPlay: (Boolean) -> Unit
+) {
+    item(key = "artist_actions") {
+        DetailActionRow(
+            playEnabled = songs.isNotEmpty() && !isPreparing,
+            isActiveQueue = activeSourceKey == sourceKey,
+            isPlaying = isPlaying,
+            onPlayAll = { onPlay(false) },
+            onShuffleAll = { onPlay(true) },
+            onDownloadAll = if (songs.isNotEmpty()) {
+                { viewModel.downloadRemotePlaylist() }
+            } else {
+                null
+            },
+            downloadEnabled = !isPreparing
+            // No Save here: the header bookmark follows the artist. Copying
+            // the top songs into a playlist named after the artist gave a
+            // second, different Save with a misleading result message.
         )
+    }
+    if (isPreparing) {
+        item(key = "artist_preparing") {
+            Column(modifier = Modifier.padding(horizontal = 20.dp, vertical = 4.dp)) {
+                LinearProgressIndicator(
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .height(2.dp),
+                    color = MaterialTheme.colorScheme.primary,
+                    trackColor = Color.Transparent
+                )
+                Text(
+                    text = stringResource(R.string.search_playlist_preparing),
+                    style = MaterialTheme.typography.bodySmall,
+                    color = MaterialTheme.colorScheme.onSurfaceVariant
+                )
+            }
+        }
     }
 }
 
@@ -456,6 +516,46 @@ private fun LazyListScope.artistShelves(
                     color = MaterialTheme.colorScheme.onSurfaceVariant
                 )
             }
+        }
+    }
+}
+
+/** Compact artist header: circular avatar centered over the page background. */
+@Composable
+private fun ArtistCompactHero(
+    name: String,
+    subtitle: String,
+    avatarUrl: String
+) {
+    Column(
+        modifier = Modifier
+            .fillMaxWidth()
+            .padding(horizontal = 20.dp, vertical = 12.dp),
+        horizontalAlignment = Alignment.CenterHorizontally
+    ) {
+        SongThumbnail(
+            url = avatarUrl,
+            size = 132.dp,
+            decodeSizePx = 226,
+            cornerRadius = 66.dp
+        )
+        Spacer(Modifier.height(10.dp))
+        Text(
+            text = name,
+            style = MaterialTheme.typography.headlineSmall,
+            textAlign = TextAlign.Center,
+            maxLines = 2,
+            overflow = TextOverflow.Ellipsis
+        )
+        if (subtitle.isNotBlank()) {
+            Text(
+                text = subtitle,
+                style = MaterialTheme.typography.bodySmall,
+                color = MaterialTheme.colorScheme.onSurfaceVariant,
+                textAlign = TextAlign.Center,
+                maxLines = 2,
+                overflow = TextOverflow.Ellipsis
+            )
         }
     }
 }
@@ -601,3 +701,4 @@ private const val ARTIST_TOP_SONGS_PREVIEW = 5
 private const val ARTIST_HERO_ASPECT = 12f / 5f
 private const val ARTIST_HERO_DECODE_PX = 1080
 private const val ARTIST_HERO_DECODE_LITE_PX = 720
+

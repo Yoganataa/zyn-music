@@ -87,6 +87,7 @@ class PlaybackCoordinator(
             karaokeEnabled = prefs.karaokeEnabled,
             coverQuality = prefs.coverQuality,
             playerLayout = prefs.playerLayout,
+            artistPageLayout = prefs.artistPageLayout,
             personalizationEnabled = prefs.personalizationEnabled,
             discoveryLevel = prefs.discoveryLevel,
             favoriteArtists = prefs.favoriteArtists,

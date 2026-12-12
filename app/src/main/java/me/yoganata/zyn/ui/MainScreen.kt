@@ -121,6 +121,7 @@ import me.yoganata.zyn.ui.sheets.RecapScreen
 import me.yoganata.zyn.ui.sheets.SettingsScreen
 import me.yoganata.zyn.ui.sheets.UpdateSheet
 import me.yoganata.zyn.ui.theme.LocalCoverQuality
+import me.yoganata.zyn.ui.theme.LocalArtistPageLayout
 import me.yoganata.zyn.ui.theme.LocalLiteMode
 import me.yoganata.zyn.ui.theme.LocalMotion
 import me.yoganata.zyn.ui.theme.Motion
@@ -370,6 +371,7 @@ fun MainScreen(viewModel: MainViewModel) {
 
     CompositionLocalProvider(
         LocalLiteMode provides playerState.liteMode,
+        LocalArtistPageLayout provides playerState.artistPageLayout,
         LocalMotion provides motion,
         LocalCoverQuality provides playerState.coverQuality,
         LocalBottomContentPadding provides contentBottomPadding,
@@ -709,6 +711,7 @@ fun MainScreen(viewModel: MainViewModel) {
                     onToggleBlockAiArtists = viewModel::setBlockAiArtists,
                     onSelectCoverQuality = viewModel::setCoverQuality,
                     onSelectPlayerLayout = viewModel::setPlayerLayout,
+                    onSelectArtistPageLayout = viewModel::setArtistPageLayout,
                     onSelectQuality = viewModel::setAudioQuality,
                     onSelectTransition = viewModel::setTransitionMode,
                     onSelectLanguage = { language ->

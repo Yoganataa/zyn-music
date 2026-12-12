@@ -46,8 +46,10 @@ Both pickers can be reopened later from Settings.
   **Playlist**, and **Pilihan** chips. Playlist cards open the full playlist,
   albums open their track list, and artist results open the full artist page —
   a full-width banner with the name and monthly audience, then top songs,
-  albums, singles, similar artists, and About. Every result list keeps loading
-  as you scroll, so long results are not cut off at the first page.
+  albums, singles, similar artists, and About. **Settings → Tampilan →
+  Tampilan halaman artis** swaps the banner for a compact circular avatar.
+  Every result list keeps loading as you scroll, so long results are not cut
+  off at the first page.
 - **Putar** starts a playlist or collection in source order and turns shuffle
   off. When that list is already the active queue, the same button pauses or
   resumes it instead of restarting from the first song. **Acak** always builds
@@ -188,7 +190,8 @@ playlists were new.
   artist page also has a bookmark: saved albums are listed under
   **Collection → Album** and followed artists under **Collection → Artis**.
   Those rows reopen the page and stay usable offline as a list while the songs
-  themselves still stream.
+  themselves still stream. Album and playlist headers take their tint from the
+  cover; a local playlist uses its first song's cover.
 - Explore remembers your last eight search terms and lists them under the empty
   search field; tap one to repeat it, or clear one with its ×.
 - **Collection → History** keeps the 50 most recent songs.
@@ -248,9 +251,9 @@ cache lifetimes.
 
 **Settings → Listening recap** totals the plays stored on the device: all-time
 listening time, plays, songs heard, and the ten most played songs and artists.
-The numbers come from local stats, so they work offline. **Clear
-personalization** in Settings removes them together with hidden songs and
-artists; favorites and playlists stay.
+The numbers come from local stats, so they work offline. The header takes its
+color from the top song's cover. **Clear personalization** in Settings removes
+them together with hidden songs and artists; favorites and playlists stay.
 
 ## When something goes wrong
 

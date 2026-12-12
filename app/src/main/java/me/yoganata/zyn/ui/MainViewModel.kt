@@ -34,6 +34,7 @@ import me.yoganata.zyn.data.local.DeviceProfile
 import me.yoganata.zyn.data.local.HiddenRecommendationEntity
 import me.yoganata.zyn.data.local.HiddenRecommendationType
 import me.yoganata.zyn.data.local.PlaylistWithSongs
+import me.yoganata.zyn.data.local.ArtistPageLayout
 import me.yoganata.zyn.data.local.PlayerLayout
 import me.yoganata.zyn.data.local.TransitionMode
 import me.yoganata.zyn.data.local.toFavoriteEntity
@@ -88,6 +89,8 @@ data class PlayerUiState(
     val coverQuality: CoverQuality = CoverQuality.MEDIUM,
     /** Artwork treatment: full-bleed cover or the rounded card. */
     val playerLayout: PlayerLayout = PlayerLayout.FULL_BLEED,
+    /** Artist page header: wide banner or compact avatar. */
+    val artistPageLayout: ArtistPageLayout = ArtistPageLayout.BANNER,
     val sourceLabel: String? = null,
     /** Stable identity of the list this queue came from, for Play toggle decisions. */
     val sourceKey: String? = null,
@@ -1557,6 +1560,12 @@ class MainViewModel(application: Application) : AndroidViewModel(application) {
     fun setPlayerLayout(layout: PlayerLayout) {
         prefs.playerLayout = layout
         playback.updateState { it.copy(playerLayout = layout) }
+    }
+
+    /** Saves the artist page header treatment. */
+    fun setArtistPageLayout(layout: ArtistPageLayout) {
+        prefs.artistPageLayout = layout
+        playback.updateState { it.copy(artistPageLayout = layout) }
     }
 
     /** Re-reads the image cache size from Coil. */

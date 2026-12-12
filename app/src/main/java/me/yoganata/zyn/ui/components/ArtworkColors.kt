@@ -13,6 +13,7 @@ import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
+import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.platform.LocalContext
 import coil3.BitmapImage
@@ -24,6 +25,7 @@ import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.withContext
 import me.yoganata.zyn.ui.theme.AppColors
+import me.yoganata.zyn.ui.theme.LocalMotion
 import me.yoganata.zyn.ui.theme.Motion
 
 /**
@@ -192,6 +194,25 @@ fun rememberAnimatedArtworkGradient(url: String, motion: Motion): List<Color> {
     val second by animateColorAsState(target[1], spec, label = "artwork-2")
     val third by animateColorAsState(target[2], spec, label = "artwork-3")
     return remember(first, second, third) { listOf(first, second, third) }
+}
+
+/**
+ * A page-header wash taken from [url]: the cover's palette at the top, fading
+ * into the page background. Returns null for a blank URL so empty pages keep
+ * the plain background. Uses the same 32 px extractor as the player, so a
+ * detail header adds only a tiny bitmap and never needs a blur.
+ */
+@Composable
+fun rememberArtworkWash(url: String): Brush? {
+    if (url.isBlank()) return null
+    val colors = rememberAnimatedArtworkGradient(url, LocalMotion.current)
+    return remember(colors) {
+        Brush.verticalGradient(
+            0f to colors[0].copy(alpha = 0.80f),
+            0.45f to colors[1].copy(alpha = 0.45f),
+            1f to Color.Transparent
+        )
+    }
 }
 
 /**

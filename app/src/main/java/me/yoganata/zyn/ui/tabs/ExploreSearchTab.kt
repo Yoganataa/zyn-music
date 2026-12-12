@@ -1,5 +1,6 @@
 package me.yoganata.zyn.ui.tabs
 
+import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.horizontalScroll
 import androidx.compose.foundation.layout.Arrangement
@@ -80,6 +81,7 @@ import me.yoganata.zyn.ui.components.SongRow
 import me.yoganata.zyn.ui.components.SongSubtitleText
 import me.yoganata.zyn.ui.components.SongThumbnail
 import me.yoganata.zyn.ui.components.playlistStatsText
+import me.yoganata.zyn.ui.components.rememberArtworkWash
 import me.yoganata.zyn.util.Formatters
 import kotlinx.coroutines.delay
 
@@ -943,54 +945,61 @@ private fun RemotePlaylistDetail(
     val coverUrl = remember(state.summary.thumbnailUrl) {
         Formatters.thumbnailUrlFor(state.summary.thumbnailUrl, 226)
     }
+    val wash = rememberArtworkWash(coverUrl)
     Column(modifier = Modifier.fillMaxSize()) {
-        RemoteCollectionHeader(
-            state = state,
-            coverUrl = coverUrl,
-            searchOpen = searchOpen,
-            saved = saved,
-            onBack = onBack,
-            onToggleSearch = {
-                searchOpen = !searchOpen
-                if (!searchOpen) query = ""
-            },
-            onShare = { shareRemoteCollection(context, state.summary, state.kind) },
-            onToggleSaved = onToggleSaved
-        )
-        if (searchOpen) {
-            InlineSearchField(
-                query = query,
-                placeholder = stringResource(R.string.playlist_search_hint),
-                onQueryChange = { query = it },
-                onClose = {
-                    searchOpen = false
-                    query = ""
-                }
+        Column(
+            modifier = Modifier
+                .fillMaxWidth()
+                .then(if (wash != null) Modifier.background(wash) else Modifier)
+        ) {
+            RemoteCollectionHeader(
+                state = state,
+                coverUrl = coverUrl,
+                searchOpen = searchOpen,
+                saved = saved,
+                onBack = onBack,
+                onToggleSearch = {
+                    searchOpen = !searchOpen
+                    if (!searchOpen) query = ""
+                },
+                onShare = { shareRemoteCollection(context, state.summary, state.kind) },
+                onToggleSaved = onToggleSaved
+            )
+            if (searchOpen) {
+                InlineSearchField(
+                    query = query,
+                    placeholder = stringResource(R.string.playlist_search_hint),
+                    onQueryChange = { query = it },
+                    onClose = {
+                        searchOpen = false
+                        query = ""
+                    }
+                )
+            }
+            DetailActionRow(
+                playEnabled = songs.isNotEmpty() && !state.isLoading && !isPreparing,
+                isActiveQueue = isActiveQueue,
+                isPlaying = isPlaying,
+                onPlayAll = { onPlay(false) },
+                onShuffleAll = { onPlay(true) },
+                onDownloadAll = if (songs.isNotEmpty()) {
+                    { viewModel.downloadRemotePlaylist() }
+                } else {
+                    null
+                },
+                downloadEnabled = !isPreparing,
+                onSaveAll = if (state.kind == ExploreSearch.RemoteKind.PLAYLIST && songs.isNotEmpty()) {
+                    // A community playlist has no library row, so Save copies it to
+                    // a local playlist. Albums and artists are saved by the header
+                    // bookmark instead; copying their songs to a playlist named
+                    // after them was a second, different Save on the same screen.
+                    { viewModel.saveRemoteCollectionToLibrary() }
+                } else {
+                    null
+                },
+                saveEnabled = !isPreparing
             )
         }
-        DetailActionRow(
-            playEnabled = songs.isNotEmpty() && !state.isLoading && !isPreparing,
-            isActiveQueue = isActiveQueue,
-            isPlaying = isPlaying,
-            onPlayAll = { onPlay(false) },
-            onShuffleAll = { onPlay(true) },
-            onDownloadAll = if (songs.isNotEmpty()) {
-                { viewModel.downloadRemotePlaylist() }
-            } else {
-                null
-            },
-            downloadEnabled = !isPreparing,
-            onSaveAll = if (state.kind == ExploreSearch.RemoteKind.PLAYLIST && songs.isNotEmpty()) {
-                // A community playlist has no library row, so Save copies it to
-                // a local playlist. Albums and artists are saved by the header
-                // bookmark instead; copying their songs to a playlist named
-                // after them was a second, different Save on the same screen.
-                { viewModel.saveRemoteCollectionToLibrary() }
-            } else {
-                null
-            },
-            saveEnabled = !isPreparing
-        )
         if (isPreparing) {
             LinearProgressIndicator(
                 modifier = Modifier

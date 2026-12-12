@@ -103,6 +103,7 @@ import java.util.Date
 import java.util.Locale
 import me.yoganata.zyn.R
 import me.yoganata.zyn.data.local.AppLanguage
+import me.yoganata.zyn.data.local.ArtistPageLayout
 import me.yoganata.zyn.data.local.AudioQuality
 import me.yoganata.zyn.data.local.CoverQuality
 import me.yoganata.zyn.data.local.DeviceProfile
@@ -150,6 +151,7 @@ fun SettingsScreen(
     onToggleBlockAiArtists: (Boolean) -> Unit,
     onSelectCoverQuality: (CoverQuality) -> Unit,
     onSelectPlayerLayout: (PlayerLayout) -> Unit,
+    onSelectArtistPageLayout: (ArtistPageLayout) -> Unit,
     onSelectQuality: (AudioQuality) -> Unit,
     onSelectTransition: (TransitionMode) -> Unit,
     onSelectLanguage: (AppLanguage) -> Unit,
@@ -209,6 +211,10 @@ fun SettingsScreen(
     val playerLayoutLabel = when (state.playerLayout) {
         PlayerLayout.FULL_BLEED -> stringResource(R.string.player_layout_full_bleed)
         PlayerLayout.CARD -> stringResource(R.string.player_layout_card)
+    }
+    val artistLayoutLabel = when (state.artistPageLayout) {
+        ArtistPageLayout.BANNER -> stringResource(R.string.artist_layout_banner)
+        ArtistPageLayout.COMPACT -> stringResource(R.string.artist_layout_compact)
     }
     val languageLabel = when (state.appLanguage) {
         AppLanguage.INDONESIAN -> stringResource(R.string.language_indonesian)
@@ -417,6 +423,13 @@ fun SettingsScreen(
                         onClick = { activeSheet = SettingsSheetTarget.PLAYER_LAYOUT }
                     )
                     ChoiceRow(
+                        icon = Icons.Default.Person,
+                        title = stringResource(R.string.settings_artist_layout_title),
+                        subtitle = stringResource(R.string.settings_artist_layout_subtitle),
+                        value = artistLayoutLabel,
+                        onClick = { activeSheet = SettingsSheetTarget.ARTIST_LAYOUT }
+                    )
+                    ChoiceRow(
                         icon = Icons.Default.Image,
                         title = stringResource(R.string.settings_cover_title),
                         subtitle = stringResource(R.string.settings_cover_subtitle),
@@ -602,6 +615,17 @@ fun SettingsScreen(
                 ),
                 selectedIndex = state.playerLayout.ordinal,
                 onSelect = { index -> onSelectPlayerLayout(PlayerLayout.entries[index]) },
+                onDismiss = { activeSheet = null }
+            )
+
+            SettingsSheetTarget.ARTIST_LAYOUT -> ChoiceSheet(
+                title = stringResource(R.string.settings_artist_layout_title),
+                options = listOf(
+                    ChoiceSheetOption(stringResource(R.string.artist_layout_banner)),
+                    ChoiceSheetOption(stringResource(R.string.artist_layout_compact))
+                ),
+                selectedIndex = state.artistPageLayout.ordinal,
+                onSelect = { index -> onSelectArtistPageLayout(ArtistPageLayout.entries[index]) },
                 onDismiss = { activeSheet = null }
             )
 
@@ -1458,6 +1482,7 @@ private enum class SettingsSheetTarget {
     AUDIO,
     COVER,
     PLAYER_LAYOUT,
+    ARTIST_LAYOUT,
     LANGUAGE,
     DISCOVERY,
     HIDDEN_ARTISTS,

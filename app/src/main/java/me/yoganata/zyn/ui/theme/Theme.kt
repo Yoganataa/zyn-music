@@ -15,6 +15,7 @@ import androidx.compose.ui.text.TextStyle
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
+import me.yoganata.zyn.data.local.ArtistPageLayout
 import me.yoganata.zyn.data.local.CoverQuality
 
 /**
@@ -121,6 +122,9 @@ private val AppShapes = Shapes(
 
 /** Lite mode lowers the image decode size and disables heavy animations. */
 val LocalLiteMode = staticCompositionLocalOf { false }
+
+/** Artist page header treatment, read by the remote artist page. */
+val LocalArtistPageLayout = staticCompositionLocalOf { ArtistPageLayout.BANNER }
 
 /** Cover quality used by [me.yoganata.zyn.ui.components.SongThumbnail]. */
 val LocalCoverQuality = staticCompositionLocalOf { CoverQuality.MEDIUM }

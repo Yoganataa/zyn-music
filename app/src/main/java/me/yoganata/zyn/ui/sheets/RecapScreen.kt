@@ -47,6 +47,7 @@ import me.yoganata.zyn.data.model.PlayStat
 import me.yoganata.zyn.ui.Recap
 import me.yoganata.zyn.ui.components.SongThumbnail
 import me.yoganata.zyn.ui.components.durationMinutesText
+import me.yoganata.zyn.ui.components.rememberArtworkWash
 import me.yoganata.zyn.util.Formatters
 
 /**
@@ -57,42 +58,56 @@ import me.yoganata.zyn.util.Formatters
 @Composable
 fun RecapScreen(state: Recap.Data?, onClose: () -> Unit) {
     BackHandler(onBack = onClose)
+    val topCover = state?.topSongs?.firstOrNull()?.song?.thumbnailUrl.orEmpty()
+    val wash = rememberArtworkWash(topCover)
     CompositionLocalProvider(LocalContentColor provides MaterialTheme.colorScheme.onBackground) {
-        Column(
+        Box(
             modifier = Modifier
                 .fillMaxSize()
                 .background(MaterialTheme.colorScheme.background)
-                .statusBarsPadding()
-                .navigationBarsPadding()
         ) {
-            Row(
-                modifier = Modifier
-                    .fillMaxWidth()
-                    .height(64.dp)
-                    .padding(horizontal = 8.dp),
-                verticalAlignment = Alignment.CenterVertically
-            ) {
-                IconButton(onClick = onClose) {
-                    Icon(
-                        imageVector = Icons.AutoMirrored.Filled.ArrowBack,
-                        contentDescription = stringResource(R.string.content_back)
-                    )
-                }
-                Text(
-                    text = stringResource(R.string.recap_title),
-                    style = MaterialTheme.typography.titleLarge,
-                    modifier = Modifier.weight(1f)
+            if (wash != null) {
+                Box(
+                    modifier = Modifier
+                        .matchParentSize()
+                        .background(wash)
                 )
             }
-            when {
-                state == null -> Box(
-                    modifier = Modifier.fillMaxSize(),
-                    contentAlignment = Alignment.Center
+            Column(
+                modifier = Modifier
+                    .fillMaxSize()
+                    .statusBarsPadding()
+                    .navigationBarsPadding()
+            ) {
+                Row(
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .height(64.dp)
+                        .padding(horizontal = 8.dp),
+                    verticalAlignment = Alignment.CenterVertically
                 ) {
-                    CircularProgressIndicator()
+                    IconButton(onClick = onClose) {
+                        Icon(
+                            imageVector = Icons.AutoMirrored.Filled.ArrowBack,
+                            contentDescription = stringResource(R.string.content_back)
+                        )
+                    }
+                    Text(
+                        text = stringResource(R.string.recap_title),
+                        style = MaterialTheme.typography.titleLarge,
+                        modifier = Modifier.weight(1f)
+                    )
                 }
-                state.totalPlays == 0 -> RecapEmpty()
-                else -> RecapContent(state)
+                when {
+                    state == null -> Box(
+                        modifier = Modifier.fillMaxSize(),
+                        contentAlignment = Alignment.Center
+                    ) {
+                        CircularProgressIndicator()
+                    }
+                    state.totalPlays == 0 -> RecapEmpty()
+                    else -> RecapContent(state)
+                }
             }
         }
     }

@@ -114,6 +114,13 @@ and versions follow [Semantic Versioning](https://semver.org/).
   width under the floating bar, the name and monthly audience sit on its faded
   lower edge, and the bar turns solid as the banner scrolls away. The banner
   requests its real wide size from the thumbnail URL instead of a square crop.
+  **Settings → Tampilan → Tampilan halaman artis** switches to the compact
+  circular avatar, which starts the top songs higher.
+- Album, playlist, and local playlist headers now take a full-width wash from
+  the cover's colors and fade it into the page instead of sitting on a flat
+  bar; the recap header uses the top song's cover. The wash reuses the player's
+  32 px color extractor, so it adds only a tiny bitmap instead of a second
+  full-size image.
 - Status messages now draw above full-screen overlays, so a saved backup, a
   restored library, and a download result stay visible while Settings is open.
 - Explore is now a full-screen search page: the brand header, page title, and

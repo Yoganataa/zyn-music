@@ -100,6 +100,7 @@ import me.yoganata.zyn.ui.components.SongListState
 import me.yoganata.zyn.ui.components.SongRow
 import me.yoganata.zyn.ui.components.SongThumbnail
 import me.yoganata.zyn.ui.components.playlistStatsText
+import me.yoganata.zyn.ui.components.rememberArtworkWash
 import me.yoganata.zyn.ui.theme.LocalMotion
 import me.yoganata.zyn.ui.LocalBottomContentPadding
 import me.yoganata.zyn.ui.MainViewModel
@@ -749,76 +750,71 @@ private fun PlaylistDetailContent(
     }
     val context = LocalContext.current
     Column(modifier = Modifier.fillMaxSize()) {
-        PlaylistDetailTop(
-            playlistName = playlist.playlist.name,
-            songs = songs,
-            visible = visible,
-            query = query,
-            totalSeconds = totalSeconds,
-            searchOpen = searchOpen,
-            reorderMode = reorderMode,
-            isActiveQueue = isActiveQueue,
-            isPlaying = isPlaying,
-            onBack = onBack,
-            onToggleSearch = {
-                searchOpen = !searchOpen
-                if (!searchOpen) query = ""
-            },
-            onDoneReorder = { reorderMode = false },
-            onRename = {
-                showRename = true
-                searchOpen = false
-                query = ""
-            },
-            onSort = { showSort = true },
-            onShare = {
-                sharePlaylist(context, playlist.playlist.name, songs)
-                searchOpen = false
-                query = ""
-            },
-            onReorderMode = {
-                reorderMode = true
-                searchOpen = false
-                query = ""
-            },
-            onDelete = { confirmDelete = true },
-            onQueryChange = { query = it },
-            onCloseSearch = {
-                searchOpen = false
-                query = ""
-            },
-            onPlayAll = { onPlayAll(songs) },
-            onShuffleAll = { onPlayAllShuffled(songs) },
-            onDownloadAll = { onDownloadAll(songs) }
-        )
-        if (reorderMode) {
-            ReorderablePlaylistSongs(
+        val wash = rememberArtworkWash(songs.firstOrNull()?.thumbnailUrl.orEmpty())
+        Column(
+            modifier = Modifier
+                .fillMaxWidth()
+                .then(if (wash != null) Modifier.background(wash) else Modifier)
+        ) {
+            PlaylistDetailTop(
+                playlistName = playlist.playlist.name,
                 songs = songs,
-                state = state,
-                onReorder = { next -> onReorder(next.map { it.videoId }) },
-                modifier = Modifier.weight(1f)
-            )
-        } else {
-            PlaylistSongList(
-                songs = visible,
-                state = state,
-                emptyText = if (songs.isEmpty()) {
-                    stringResource(R.string.empty_playlist)
-                } else {
-                    stringResource(R.string.playlist_search_no_match)
+                visible = visible,
+                query = query,
+                totalSeconds = totalSeconds,
+                searchOpen = searchOpen,
+                reorderMode = reorderMode,
+                isActiveQueue = isActiveQueue,
+                isPlaying = isPlaying,
+                onBack = onBack,
+                onToggleSearch = {
+                    searchOpen = !searchOpen
+                    if (!searchOpen) query = ""
                 },
-                onPlaySong = { song -> onPlaySong(song, visible) },
-                onToggleFavorite = onToggleFavorite,
-                onToggleOffline = onToggleOffline,
-                onAddToPlaylist = onAddToPlaylist,
-                onPlayNext = onPlayNext,
-                onAddToQueue = onAddToQueue,
-                onRemoveSong = { song ->
-                    onRemoveSong(song, ordered.indexOfFirst { it.videoId == song.videoId })
+                onDoneReorder = { reorderMode = false },
+                onRename = {
+                    showRename = true
+                    searchOpen = false
+                    query = ""
                 },
-                modifier = Modifier.weight(1f)
+                onSort = { showSort = true },
+                onShare = {
+                    sharePlaylist(context, playlist.playlist.name, songs)
+                    searchOpen = false
+                    query = ""
+                },
+                onReorderMode = {
+                    reorderMode = true
+                    searchOpen = false
+                    query = ""
+                },
+                onDelete = { confirmDelete = true },
+                onQueryChange = { query = it },
+                onCloseSearch = {
+                    searchOpen = false
+                    query = ""
+                },
+                onPlayAll = { onPlayAll(songs) },
+                onShuffleAll = { onPlayAllShuffled(songs) },
+                onDownloadAll = { onDownloadAll(songs) }
             )
         }
+        PlaylistSongsSection(
+            songs = songs,
+            visible = visible,
+            state = state,
+            reorderMode = reorderMode,
+            ordered = ordered,
+            onReorder = onReorder,
+            onPlaySong = onPlaySong,
+            onToggleFavorite = onToggleFavorite,
+            onToggleOffline = onToggleOffline,
+            onAddToPlaylist = onAddToPlaylist,
+            onPlayNext = onPlayNext,
+            onAddToQueue = onAddToQueue,
+            onRemoveSong = onRemoveSong,
+            modifier = Modifier.weight(1f)
+        )
     }
     if (showSort || showRename || confirmDelete) {
         PlaylistDetailDialogs(
@@ -842,6 +838,54 @@ private fun PlaylistDetailContent(
             onDismissSort = { showSort = false },
             onDismissRename = { showRename = false },
             onDismissDelete = { confirmDelete = false }
+        )
+    }
+}
+
+/** Reorderable or plain song list of one local playlist. */
+@Composable
+private fun PlaylistSongsSection(
+    songs: List<Song>,
+    visible: List<Song>,
+    state: SongListState,
+    reorderMode: Boolean,
+    ordered: List<PlaylistSongEntity>,
+    onReorder: (List<String>) -> Unit,
+    onPlaySong: (Song, List<Song>) -> Unit,
+    onToggleFavorite: (Song) -> Unit,
+    onToggleOffline: (Song) -> Unit,
+    onAddToPlaylist: (Song) -> Unit,
+    onPlayNext: (Song) -> Unit,
+    onAddToQueue: (Song) -> Unit,
+    onRemoveSong: (Song, Int) -> Unit,
+    modifier: Modifier = Modifier
+) {
+    if (reorderMode) {
+        ReorderablePlaylistSongs(
+            songs = songs,
+            state = state,
+            onReorder = { next -> onReorder(next.map { it.videoId }) },
+            modifier = modifier
+        )
+    } else {
+        PlaylistSongList(
+            songs = visible,
+            state = state,
+            emptyText = if (songs.isEmpty()) {
+                stringResource(R.string.empty_playlist)
+            } else {
+                stringResource(R.string.playlist_search_no_match)
+            },
+            onPlaySong = { song -> onPlaySong(song, visible) },
+            onToggleFavorite = onToggleFavorite,
+            onToggleOffline = onToggleOffline,
+            onAddToPlaylist = onAddToPlaylist,
+            onPlayNext = onPlayNext,
+            onAddToQueue = onAddToQueue,
+            onRemoveSong = { song ->
+                onRemoveSong(song, ordered.indexOfFirst { it.videoId == song.videoId })
+            },
+            modifier = modifier
         )
     }
 }

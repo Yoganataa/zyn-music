@@ -352,6 +352,10 @@
     <string name="settings_player_layout_subtitle">Full-bleed or card cover</string>
     <string name="player_layout_full_bleed">Full-bleed</string>
     <string name="player_layout_card">Card</string>
+    <string name="settings_artist_layout_title">Artist page appearance</string>
+    <string name="settings_artist_layout_subtitle">Wide banner or compact avatar</string>
+    <string name="artist_layout_banner">Banner</string>
+    <string name="artist_layout_compact">Compact avatar</string>
     <string name="settings_audio_title">Audio</string>
     <string name="settings_audio_subtitle">Playback quality</string>
     <string name="settings_section_storage">Storage</string>

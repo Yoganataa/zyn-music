@@ -65,6 +65,16 @@ enum class PlayerLayout {
 }
 
 /**
+ * Artist page header treatment. [BANNER] shows YouTube's 12:5 artist image
+ * edge to edge under the floating bar; [COMPACT] keeps the circular avatar so
+ * the top songs start higher. Both share the same actions and shelves.
+ */
+enum class ArtistPageLayout {
+    BANNER,
+    COMPACT
+}
+
+/**
  * App display language.
  *
  * A fresh install follows the device: Indonesian devices start in Indonesian
@@ -167,6 +177,15 @@ class AppPreferences(context: Context) {
             )
         }.getOrDefault(PlayerLayout.FULL_BLEED)
         set(value) = prefs.edit().putString(KEY_PLAYER_LAYOUT, value.name).apply()
+
+    /** Artist page header treatment (default: banner). */
+    var artistPageLayout: ArtistPageLayout
+        get() = runCatching {
+            ArtistPageLayout.valueOf(
+                prefs.getString(KEY_ARTIST_PAGE_LAYOUT, ArtistPageLayout.BANNER.name)!!
+            )
+        }.getOrDefault(ArtistPageLayout.BANNER)
+        set(value) = prefs.edit().putString(KEY_ARTIST_PAGE_LAYOUT, value.name).apply()
 
     /** Active track transition mode (default: [TransitionMode.GAPLESS]). */
     var transitionMode: TransitionMode
@@ -354,6 +373,7 @@ class AppPreferences(context: Context) {
         private const val KEY_ANIMATIONS = "animations_enabled"
         private const val KEY_COVER_QUALITY = "cover_quality"
         private const val KEY_PLAYER_LAYOUT = "player_layout"
+        private const val KEY_ARTIST_PAGE_LAYOUT = "artist_page_layout"
         private const val KEY_PERSONALIZATION = "personalization_enabled"
         private const val KEY_DISCOVERY = "discovery_level"
         private const val KEY_FAVORITE_ARTISTS = "favorite_artists"
