@@ -5,7 +5,7 @@ All notable changes to Zyn are recorded in this file.
 The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/),
 and versions follow [Semantic Versioning](https://semver.org/).
 
-## [Unreleased]
+## [0.1.3]
 
 ### Added
 
@@ -100,10 +100,9 @@ and versions follow [Semantic Versioning](https://semver.org/).
   deleting it removes the pin. Backup and restore carry pins too.
 - **Settings → Backup** saves favorites, playlists, history, listening stats,
   hidden recommendations, saved albums, followed artists, and pins to one JSON
-  file,
-  and restores it through the system file picker. Restore merges, so the library
-  already on the device is kept and restoring the same file twice adds nothing.
-  Offline audio stays out of the file.
+  file and restores it through the system file picker. Restore merges, so the
+  library already on the device is kept and restoring the same file twice adds
+  nothing. Offline audio stays out of the file.
 - Collection lists for playlists, favorites, saved albums, and followed artists
   have a sort menu with **Recently added** and **Name (A–Z)**.
 

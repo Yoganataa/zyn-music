@@ -6,7 +6,7 @@ Anonymous playback, no ads, no analytics, and personalization that stays on the 
 [![CI](https://github.com/Yoganataa/zyn-music/actions/workflows/ci.yml/badge.svg)](https://github.com/Yoganataa/zyn-music/actions/workflows/ci.yml)
 [![Android 7+](https://img.shields.io/badge/Android-7%2B-3DDC84?logo=android&logoColor=white)](https://developer.android.com/about/versions/nougat)
 [![License: GPL-3.0](https://img.shields.io/badge/License-GPL--3.0-blue)](LICENSE)
-[![Version 0.1.1](https://img.shields.io/badge/version-0.1.1-C9B8FF)](https://github.com/Yoganataa/zyn-music/releases/latest)
+[![Version 0.1.3](https://img.shields.io/badge/version-0.1.3-C9B8FF)](https://github.com/Yoganataa/zyn-music/releases/latest)
 [![Downloads](https://img.shields.io/github/downloads/Yoganataa/zyn-music/total?label=downloads&color=C9B8FF)](https://github.com/Yoganataa/zyn-music/releases)
 [![Website](https://img.shields.io/badge/website-yoganataa.github.io-C9B8FF)](https://yoganataa.github.io/zyn-music/)
 
@@ -77,7 +77,7 @@ Anonymous playback, no ads, no analytics, and personalization that stays on the 
 | --- | --- |
 | Android | 7.0 (API 24) or newer |
 | Memory | Tuned for 2–3 GB; tested on a 1.8 GB phone |
-| Download | About 2.9 MB |
+| Download | About 3.3 MB |
 | Account | None |
 | Network | Needed for streaming and lyrics; downloaded songs play offline |
 | Languages | Indonesian (default) and English |
