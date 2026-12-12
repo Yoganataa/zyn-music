@@ -12,9 +12,12 @@ import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
 import me.yoganata.zyn.R
 import me.yoganata.zyn.data.backup.BackupJson
+import me.yoganata.zyn.data.backup.BackupPin
 import me.yoganata.zyn.data.backup.BackupPlaylist
 import me.yoganata.zyn.data.backup.BackupSnapshot
 import me.yoganata.zyn.data.local.AppDatabase
+import me.yoganata.zyn.data.local.LibraryPinEntity
+import me.yoganata.zyn.data.local.LibraryPins
 import me.yoganata.zyn.data.local.PlaylistEntity
 import me.yoganata.zyn.data.local.SongStatsEntity
 import me.yoganata.zyn.data.local.orderedSongs
@@ -79,21 +82,35 @@ class BackupController(
         }
     }
 
-    private suspend fun readSnapshot(): BackupSnapshot = BackupSnapshot(
-        favorites = database.favoriteDao().getAll(),
-        history = database.historyDao().getAll(),
-        stats = database.songStatsDao().all(),
-        hidden = database.hiddenRecommendationDao().all(),
-        playlists = database.playlistDao().getAllWithSongs().map { playlist ->
-            BackupPlaylist(
-                name = playlist.playlist.name,
-                createdAt = playlist.playlist.createdAt,
-                songs = playlist.orderedSongs()
-            )
-        },
-        albums = database.libraryDao().getAllAlbums(),
-        artists = database.libraryDao().getAllArtists()
-    )
+    private suspend fun readSnapshot(): BackupSnapshot {
+        val playlists = database.playlistDao().getAllWithSongs()
+        val playlistNamesById = playlists.associate { it.playlist.playlistId to it.playlist.name }
+        val pins = database.libraryDao().getPins().mapNotNull { pin ->
+            val target = when (pin.kind) {
+                LibraryPins.PLAYLIST ->
+                    playlistNamesById[pin.targetId.toLongOrNull()] ?: return@mapNotNull null
+                LibraryPins.ALBUM, LibraryPins.ARTIST -> pin.targetId
+                else -> return@mapNotNull null
+            }
+            BackupPin(kind = pin.kind, target = target, pinnedAt = pin.pinnedAt)
+        }
+        return BackupSnapshot(
+            favorites = database.favoriteDao().getAll(),
+            history = database.historyDao().getAll(),
+            stats = database.songStatsDao().all(),
+            hidden = database.hiddenRecommendationDao().all(),
+            playlists = playlists.map { playlist ->
+                BackupPlaylist(
+                    name = playlist.playlist.name,
+                    createdAt = playlist.playlist.createdAt,
+                    songs = playlist.orderedSongs()
+                )
+            },
+            albums = database.libraryDao().getAllAlbums(),
+            artists = database.libraryDao().getAllArtists(),
+            pins = pins
+        )
+    }
 
     private fun write(uri: Uri, text: String) {
         val stream = context.contentResolver.openOutputStream(uri, "wt")
@@ -140,6 +157,9 @@ class BackupController(
         var newPlaylists = 0
         val playlistDao = database.playlistDao()
         val playlistsByName = playlistDao.getAllWithSongs().associateBy { it.playlist.name }
+        val playlistIdsByName = playlistsByName
+            .mapValues { it.value.playlist.playlistId }
+            .toMutableMap()
         snapshot.playlists.forEach { backup ->
             val existing = playlistsByName[backup.name]
             if (existing == null) {
@@ -149,6 +169,7 @@ class BackupController(
                         createdAt = backup.createdAt.takeIf { it > 0L } ?: System.currentTimeMillis()
                     )
                 )
+                playlistIdsByName[backup.name] = playlistId
                 val songs = backup.songs
                     .distinctBy { it.videoId }
                     .mapIndexed { index, song ->
@@ -178,16 +199,72 @@ class BackupController(
             }
         }
 
-        val libraryDao = database.libraryDao()
-        val albumIds = libraryDao.getAllAlbums().mapTo(HashSet()) { it.browseId }
-        snapshot.albums.filter { it.browseId !in albumIds }.forEach { libraryDao.saveAlbum(it) }
-        val artistIds = libraryDao.getAllArtists().mapTo(HashSet()) { it.browseId }
-        snapshot.artists.filter { it.browseId !in artistIds }.forEach { libraryDao.saveArtist(it) }
+        mergeLibrary(snapshot, playlistIdsByName)
 
         return MergeResult(
             songs = newFavorites.size + newHistory.size + newPlaylistSongs,
             playlists = newPlaylists
         )
+    }
+
+    /** Adds missing saved albums and artists, then the pins that still resolve. */
+    private suspend fun mergeLibrary(
+        snapshot: BackupSnapshot,
+        playlistIdsByName: Map<String, Long>
+    ) {
+        val libraryDao = database.libraryDao()
+        val albumIds = libraryDao.getAllAlbums().mapTo(HashSet()) { it.browseId }
+        snapshot.albums
+            .filter { it.browseId !in albumIds }
+            .forEach { album ->
+                libraryDao.saveAlbum(album)
+                albumIds += album.browseId
+            }
+        val artistIds = libraryDao.getAllArtists().mapTo(HashSet()) { it.browseId }
+        snapshot.artists
+            .filter { it.browseId !in artistIds }
+            .forEach { artist ->
+                libraryDao.saveArtist(artist)
+                artistIds += artist.browseId
+            }
+
+        val pinnedKeys = libraryDao.getPins().mapTo(HashSet(), LibraryPinEntity::pinKey)
+        snapshot.pins.forEach { backup ->
+            val pin = when (backup.kind) {
+                LibraryPins.PLAYLIST -> {
+                    val playlistId = playlistIdsByName[backup.target] ?: return@forEach
+                    LibraryPinEntity(
+                        pinKey = LibraryPins.playlistKey(playlistId),
+                        kind = backup.kind,
+                        targetId = playlistId.toString(),
+                        pinnedAt = backup.pinnedAt
+                    )
+                }
+                LibraryPins.ALBUM -> {
+                    if (backup.target !in albumIds) return@forEach
+                    LibraryPinEntity(
+                        pinKey = LibraryPins.albumKey(backup.target),
+                        kind = backup.kind,
+                        targetId = backup.target,
+                        pinnedAt = backup.pinnedAt
+                    )
+                }
+                LibraryPins.ARTIST -> {
+                    if (backup.target !in artistIds) return@forEach
+                    LibraryPinEntity(
+                        pinKey = LibraryPins.artistKey(backup.target),
+                        kind = backup.kind,
+                        targetId = backup.target,
+                        pinnedAt = backup.pinnedAt
+                    )
+                }
+                else -> return@forEach
+            }
+            if (pin.pinKey !in pinnedKeys) {
+                libraryDao.pin(pin)
+                pinnedKeys += pin.pinKey
+            }
+        }
     }
 
     /** Long-term aggregates merge by maximum so a repeated restore is idempotent. */

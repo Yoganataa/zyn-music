@@ -26,6 +26,7 @@ import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.filled.ArrowBack
 import androidx.compose.material.icons.filled.Bookmark
 import androidx.compose.material.icons.filled.BookmarkBorder
+import androidx.compose.material.icons.filled.PushPin
 import androidx.compose.material.icons.filled.Share
 import androidx.compose.material3.CircularProgressIndicator
 import androidx.compose.material3.Icon
@@ -65,6 +66,7 @@ import me.yoganata.zyn.data.remote.ArtistBrowsePage
 import me.yoganata.zyn.player.QueueSourceKey
 import me.yoganata.zyn.ui.ExploreSearch
 import me.yoganata.zyn.ui.LocalBottomContentPadding
+import me.yoganata.zyn.ui.LocalCollectionPinActions
 import me.yoganata.zyn.ui.MainViewModel
 import me.yoganata.zyn.ui.components.SectionEmptyState
 import me.yoganata.zyn.ui.components.SectionHeader
@@ -103,6 +105,13 @@ internal fun ArtistRemoteDetail(
 ) {
     val page = state.artistPage
     val context = LocalContext.current
+    val pinActions = LocalCollectionPinActions.current
+    val pinned = isSaved && pinActions.isArtistPinned(state.summary.browseId)
+    val togglePin: (() -> Unit)? = if (isSaved) {
+        { pinActions.onToggleArtist(state.summary.browseId) }
+    } else {
+        null
+    }
     val share = {
         shareRemoteCollection(context, state.summary, ExploreSearch.RemoteKind.ARTIST)
     }
@@ -113,7 +122,9 @@ internal fun ArtistRemoteDetail(
                 isSaved = isSaved,
                 onShare = share,
                 onToggleSaved = onToggleSaved,
-                backgroundAlpha = { 1f }
+                backgroundAlpha = { 1f },
+                pinned = pinned,
+                onTogglePin = togglePin
             )
             if (state.isLoading) ArtistLoading() else ArtistFailed(onRetry)
         }
@@ -125,6 +136,8 @@ internal fun ArtistRemoteDetail(
         page = page,
         isPreparing = isPreparing,
         isSaved = isSaved,
+        pinned = pinned,
+        onTogglePin = togglePin,
         currentSongId = currentSongId,
         activeSourceKey = activeSourceKey,
         isPlaying = isPlaying,
@@ -147,7 +160,9 @@ private fun ArtistTopBar(
     isSaved: Boolean,
     onShare: () -> Unit,
     onToggleSaved: () -> Unit,
-    backgroundAlpha: () -> Float
+    backgroundAlpha: () -> Float,
+    pinned: Boolean = false,
+    onTogglePin: (() -> Unit)? = null
 ) {
     val background = MaterialTheme.colorScheme.background
     Row(
@@ -189,6 +204,21 @@ private fun ArtistTopBar(
                     MaterialTheme.colorScheme.onSurfaceVariant
                 }
             )
+        }
+        if (onTogglePin != null) {
+            IconButton(onClick = onTogglePin, modifier = Modifier.size(48.dp)) {
+                Icon(
+                    imageVector = Icons.Default.PushPin,
+                    contentDescription = stringResource(
+                        if (pinned) R.string.collection_unpin else R.string.collection_pin
+                    ),
+                    tint = if (pinned) {
+                        MaterialTheme.colorScheme.primary
+                    } else {
+                        MaterialTheme.colorScheme.onSurfaceVariant
+                    }
+                )
+            }
         }
     }
 }
@@ -235,6 +265,8 @@ private fun ArtistBody(
     page: ArtistBrowsePage,
     isPreparing: Boolean,
     isSaved: Boolean,
+    pinned: Boolean,
+    onTogglePin: (() -> Unit)?,
     currentSongId: String?,
     activeSourceKey: String?,
     isPlaying: Boolean,
@@ -337,7 +369,9 @@ private fun ArtistBody(
                 isSaved = isSaved,
                 onShare = onShare,
                 onToggleSaved = onToggleSaved,
-                backgroundAlpha = { 1f }
+                backgroundAlpha = { 1f },
+                pinned = pinned,
+                onTogglePin = onTogglePin
             )
             LazyColumn(
                 state = listState,
@@ -361,7 +395,9 @@ private fun ArtistBody(
                 isSaved = isSaved,
                 onShare = onShare,
                 onToggleSaved = onToggleSaved,
-                backgroundAlpha = barAlpha
+                backgroundAlpha = barAlpha,
+                pinned = pinned,
+                onTogglePin = onTogglePin
             )
         }
     }

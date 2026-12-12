@@ -183,6 +183,7 @@ fun MainScreen(viewModel: MainViewModel) {
     val offlineIds by viewModel.offlineIds.collectAsState()
     val libraryAlbums by viewModel.libraryCollection.albums.collectAsState()
     val libraryArtists by viewModel.libraryCollection.artists.collectAsState()
+    val libraryPins by viewModel.libraryCollection.pins.collectAsState()
     val savedAlbumIds by viewModel.libraryCollection.albumIds.collectAsState()
     val savedArtistIds by viewModel.libraryCollection.artistIds.collectAsState()
     val downloadProgress by viewModel.downloadProgress.collectAsState()
@@ -364,6 +365,14 @@ fun MainScreen(viewModel: MainViewModel) {
             credits = viewModel::openSongCredits
         )
     }
+    val pinActions = remember(libraryPins, viewModel) {
+        CollectionPinActions(
+            pinnedKeys = libraryPins.mapTo(HashSet()) { it.pinKey },
+            onTogglePlaylist = viewModel.libraryCollection::togglePlaylistPin,
+            onToggleAlbum = viewModel.libraryCollection::toggleAlbumPin,
+            onToggleArtist = viewModel.libraryCollection::toggleArtistPin
+        )
+    }
     LaunchedEffect(selectedTab) {
         if (motion.enabled) tabProgress.animateTo(1f, motion.spec(motion.medium))
         lastTab = selectedTab
@@ -375,7 +384,8 @@ fun MainScreen(viewModel: MainViewModel) {
         LocalMotion provides motion,
         LocalCoverQuality provides playerState.coverQuality,
         LocalBottomContentPadding provides contentBottomPadding,
-        LocalSongActions provides songActions
+        LocalSongActions provides songActions,
+        LocalCollectionPinActions provides pinActions
     ) {
         Box(modifier = Modifier.fillMaxSize()) {
             Scaffold(
@@ -511,6 +521,7 @@ fun MainScreen(viewModel: MainViewModel) {
                                     isScanningLocalLibrary = isScanningLocalLibrary,
                                     albums = libraryAlbums,
                                     artists = libraryArtists,
+                                    pins = libraryPins,
                                     remotePlaylist = remotePlaylist,
                                     isPreparingPlaylist = isPreparingPlaylist,
                                     savedAlbumIds = savedAlbumIds,

@@ -31,6 +31,7 @@ import androidx.compose.material.icons.automirrored.filled.KeyboardArrowRight
 import androidx.compose.material.icons.filled.Bookmark
 import androidx.compose.material.icons.filled.BookmarkBorder
 import androidx.compose.material.icons.filled.Close
+import androidx.compose.material.icons.filled.PushPin
 import androidx.compose.material.icons.filled.Share
 import androidx.compose.material.icons.outlined.Search
 import androidx.compose.material3.CircularProgressIndicator
@@ -69,6 +70,7 @@ import me.yoganata.zyn.data.model.Song
 import me.yoganata.zyn.player.QueueSourceKey
 import me.yoganata.zyn.ui.ExploreSearch
 import me.yoganata.zyn.ui.LocalBottomContentPadding
+import me.yoganata.zyn.ui.LocalCollectionPinActions
 import me.yoganata.zyn.ui.MainViewModel
 import me.yoganata.zyn.ui.UpdateUiState
 import me.yoganata.zyn.ui.components.FilterPill
@@ -816,7 +818,9 @@ private fun RemoteCollectionHeader(
     onBack: () -> Unit,
     onToggleSearch: () -> Unit,
     onShare: () -> Unit,
-    onToggleSaved: (() -> Unit)?
+    onToggleSaved: (() -> Unit)?,
+    pinned: Boolean = false,
+    onTogglePin: (() -> Unit)? = null
 ) {
     val totalSeconds = remember(state.songs) { state.songs.sumOf { it.durationSec } }
     Row(
@@ -864,6 +868,21 @@ private fun RemoteCollectionHeader(
                         if (saved) R.string.library_remove_album else R.string.library_save_album
                     ),
                     tint = if (saved) {
+                        MaterialTheme.colorScheme.primary
+                    } else {
+                        MaterialTheme.colorScheme.onSurfaceVariant
+                    }
+                )
+            }
+        }
+        if (onTogglePin != null) {
+            IconButton(onClick = onTogglePin, modifier = Modifier.size(48.dp)) {
+                Icon(
+                    imageVector = Icons.Default.PushPin,
+                    contentDescription = stringResource(
+                        if (pinned) R.string.collection_unpin else R.string.collection_pin
+                    ),
+                    tint = if (pinned) {
                         MaterialTheme.colorScheme.primary
                     } else {
                         MaterialTheme.colorScheme.onSurfaceVariant
@@ -923,6 +942,9 @@ private fun RemotePlaylistDetail(
 ) {
     val songs = state.songs
     val context = LocalContext.current
+    val pinActions = LocalCollectionPinActions.current
+    val pinTarget = state.kind == ExploreSearch.RemoteKind.ALBUM
+    val pinned = pinTarget && pinActions.isAlbumPinned(state.summary.browseId)
     var searchOpen by rememberSaveable { mutableStateOf(false) }
     var query by rememberSaveable { mutableStateOf("") }
     val sourceKey = when (state.kind) {
@@ -951,7 +973,13 @@ private fun RemotePlaylistDetail(
                     if (!searchOpen) query = ""
                 },
                 onShare = { shareRemoteCollection(context, state.summary, state.kind) },
-                onToggleSaved = onToggleSaved
+                onToggleSaved = onToggleSaved,
+                pinned = pinned,
+                onTogglePin = if (pinTarget && saved) {
+                    { pinActions.onToggleAlbum(state.summary.browseId) }
+                } else {
+                    null
+                }
             )
             if (searchOpen) {
                 InlineSearchField(

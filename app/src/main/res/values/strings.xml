@@ -274,6 +274,9 @@
     <string name="collection_resume">Lanjutkan</string>
     <string name="collection_shuffle">Acak</string>
     <string name="collection_no_playlists">Belum ada playlist lokal</string>
+    <string name="collection_pinned">Disematkan</string>
+    <string name="collection_pin">Sematkan ke Koleksi</string>
+    <string name="collection_unpin">Lepas sematan</string>
     <string name="tab_albums">Album</string>
     <string name="tab_artists">Artis</string>
     <string name="library_save_album">Simpan album</string>

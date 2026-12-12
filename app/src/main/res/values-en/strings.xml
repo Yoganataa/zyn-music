@@ -276,6 +276,9 @@
     <string name="collection_resume">Resume</string>
     <string name="collection_shuffle">Shuffle</string>
     <string name="collection_no_playlists">No local playlists yet</string>
+    <string name="collection_pinned">Pinned</string>
+    <string name="collection_pin">Pin to Library</string>
+    <string name="collection_unpin">Unpin from Library</string>
     <string name="tab_albums">Albums</string>
     <string name="tab_artists">Artists</string>
     <string name="library_save_album">Save album</string>

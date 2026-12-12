@@ -9,6 +9,7 @@ import kotlinx.coroutines.flow.asStateFlow
 import kotlinx.coroutines.launch
 import me.yoganata.zyn.R
 import me.yoganata.zyn.data.local.AppDatabase
+import me.yoganata.zyn.data.local.LibraryPins
 import me.yoganata.zyn.data.local.PlaylistDao
 import me.yoganata.zyn.data.local.PlaylistEntity
 import me.yoganata.zyn.data.local.toPlaylistSongEntity
@@ -121,11 +122,14 @@ class LocalPlaylists(
         _removal.value = null
     }
 
-    /** Deletes the playlist and every membership row. */
+    /** Deletes the playlist, every membership row, and its pinned shortcut. */
     fun delete(playlistId: Long) {
         scope.launch {
-            dao.deletePlaylistSongs(playlistId)
-            dao.deletePlaylist(playlistId)
+            database.withTransaction {
+                dao.deletePlaylistSongs(playlistId)
+                dao.deletePlaylist(playlistId)
+                database.libraryDao().unpin(LibraryPins.playlistKey(playlistId))
+            }
         }
     }
 }

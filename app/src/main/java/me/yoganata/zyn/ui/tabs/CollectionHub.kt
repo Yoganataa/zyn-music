@@ -10,10 +10,12 @@ import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.lazy.LazyColumn
+import androidx.compose.foundation.lazy.LazyListScope
 import androidx.compose.foundation.lazy.LazyRow
 import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.lazy.layout.LazyLayoutCacheWindow
@@ -39,6 +41,8 @@ import androidx.compose.ui.unit.dp
 import me.yoganata.zyn.R
 import me.yoganata.zyn.data.local.LibraryAlbumEntity
 import me.yoganata.zyn.data.local.LibraryArtistEntity
+import me.yoganata.zyn.data.local.LibraryPinEntity
+import me.yoganata.zyn.data.local.LibraryPins
 import me.yoganata.zyn.data.local.PlaylistWithSongs
 import me.yoganata.zyn.data.model.Song
 import me.yoganata.zyn.ui.LocalBottomContentPadding
@@ -59,6 +63,8 @@ private val ArtistGradient = listOf(Color(0xFF2C2438), Color(0xFF493A5C))
 // LocalGradient lives in HomeTab with the other hub gradients.
 private const val HubMosaicSizeDp = 44
 private const val HubMosaicDecodePx = 120
+private val PinnedCardWidth = 120.dp
+private const val PinnedDecodePx = 320
 
 @Composable
 internal fun CollectionHub(
@@ -69,7 +75,9 @@ internal fun CollectionHub(
     history: List<Song>,
     albums: List<LibraryAlbumEntity>,
     artists: List<LibraryArtistEntity>,
+    pins: List<LibraryPinEntity>,
     onOpenSection: (Int) -> Unit,
+    onOpenPin: (LibraryPinEntity) -> Unit,
     onPlayRecent: (Song) -> Unit,
     onOpenSettings: () -> Unit,
     updateVersion: String? = null,
@@ -83,6 +91,12 @@ internal fun CollectionHub(
         offlineSongs = offlineSongs,
         localSongs = localSongs,
         history = history,
+        albums = albums,
+        artists = artists
+    )
+    val pinned = hubPinnedItems(
+        pins = pins,
+        playlists = playlists,
         albums = albums,
         artists = artists
     )
@@ -134,6 +148,7 @@ internal fun CollectionHub(
                 }
             }
         }
+        if (pinned.isNotEmpty()) pinnedShelf(pinned, onOpenPin)
         if (recent.isNotEmpty()) {
             item(key = "collection_recent_header") {
                 SectionHeader(
@@ -170,6 +185,124 @@ internal fun CollectionHub(
                 }
             }
         }
+    }
+}
+
+private data class PinnedItem(
+    val pin: LibraryPinEntity,
+    val title: String,
+    val label: String,
+    val covers: List<String>,
+    val colors: List<Color>
+)
+
+/** Resolves pinned keys against the live lists so a stale pin never shows. */
+@Composable
+private fun hubPinnedItems(
+    pins: List<LibraryPinEntity>,
+    playlists: List<PlaylistWithSongs>,
+    albums: List<LibraryAlbumEntity>,
+    artists: List<LibraryArtistEntity>
+): List<PinnedItem> {
+    val playlistLabel = stringResource(R.string.tab_playlists)
+    val albumLabel = stringResource(R.string.tab_albums)
+    val artistLabel = stringResource(R.string.tab_artists)
+    return remember(pins, playlists, albums, artists, playlistLabel, albumLabel, artistLabel) {
+        val byPlaylist = playlists.associateBy { it.playlist.playlistId }
+        val byAlbum = albums.associateBy { it.browseId }
+        val byArtist = artists.associateBy { it.browseId }
+        LibraryPins.sorted(pins).mapNotNull { pin ->
+            when (pin.kind) {
+                LibraryPins.PLAYLIST -> {
+                    val playlist = byPlaylist[pin.targetId.toLongOrNull()]
+                        ?: return@mapNotNull null
+                    PinnedItem(
+                        pin = pin,
+                        title = playlist.playlist.name,
+                        label = playlistLabel,
+                        covers = playlist.songs.map { it.thumbnailUrl },
+                        colors = PlaylistGradient
+                    )
+                }
+                LibraryPins.ALBUM -> {
+                    val album = byAlbum[pin.targetId] ?: return@mapNotNull null
+                    PinnedItem(
+                        pin = pin,
+                        title = album.title,
+                        label = albumLabel,
+                        covers = listOf(album.thumbnailUrl),
+                        colors = AlbumGradient
+                    )
+                }
+                LibraryPins.ARTIST -> {
+                    val artist = byArtist[pin.targetId] ?: return@mapNotNull null
+                    PinnedItem(
+                        pin = pin,
+                        title = artist.name,
+                        label = artistLabel,
+                        covers = listOf(artist.thumbnailUrl),
+                        colors = ArtistGradient
+                    )
+                }
+                else -> null
+            }
+        }
+    }
+}
+
+/** The pinned shelf leads the hub; each card opens its target's own page. */
+private fun LazyListScope.pinnedShelf(
+    pinned: List<PinnedItem>,
+    onOpenPin: (LibraryPinEntity) -> Unit
+) {
+    item(key = "collection_pinned_header") {
+        SectionHeader(
+            title = stringResource(R.string.collection_pinned),
+            modifier = Modifier.padding(horizontal = 20.dp, vertical = 8.dp)
+        )
+    }
+    item(key = "collection_pinned_row") {
+        LazyRow(
+            contentPadding = PaddingValues(horizontal = 20.dp),
+            horizontalArrangement = Arrangement.spacedBy(14.dp)
+        ) {
+            items(items = pinned, key = { "pin_${it.pin.pinKey}" }) { item ->
+                PinnedCard(
+                    item = item,
+                    onClick = { onOpenPin(item.pin) }
+                )
+            }
+        }
+    }
+}
+
+@Composable
+private fun PinnedCard(item: PinnedItem, onClick: () -> Unit) {    Column(
+        modifier = Modifier
+            .width(PinnedCardWidth)
+            .clickable(onClick = onClick)
+    ) {
+        PlaylistMosaic(
+            thumbnails = item.covers,
+            size = PinnedCardWidth,
+            decodeSizePx = PinnedDecodePx,
+            cornerRadius = 16.dp,
+            fallbackColors = item.colors
+        )
+        Spacer(Modifier.height(8.dp))
+        Text(
+            text = item.title,
+            style = MaterialTheme.typography.bodyMedium,
+            fontWeight = FontWeight.Bold,
+            maxLines = 2,
+            overflow = TextOverflow.Ellipsis
+        )
+        Text(
+            text = item.label,
+            style = MaterialTheme.typography.bodySmall,
+            color = MaterialTheme.colorScheme.onSurfaceVariant,
+            maxLines = 1
+        )
     }
 }
 

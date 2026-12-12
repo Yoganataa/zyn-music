@@ -94,8 +94,13 @@ and versions follow [Semantic Versioning](https://semver.org/).
 - **Settings → Listening recap** shows all-time listening time, plays, songs
   heard, and the ten most played songs and artists, built only from the
   `song_stats` table on the device.
+- **Pin to Library**: a playlist, saved album, or followed artist can be pinned
+  from its row menu or page header, and Collection opens with a Pinned shelf
+  above Recently played. The item stays in its own section; un-saving or
+  deleting it removes the pin. Backup and restore carry pins too.
 - **Settings → Backup** saves favorites, playlists, history, listening stats,
-  hidden recommendations, saved albums, and followed artists to one JSON file,
+  hidden recommendations, saved albums, followed artists, and pins to one JSON
+  file,
   and restores it through the system file picker. Restore merges, so the library
   already on the device is kept and restoring the same file twice adds nothing.
   Offline audio stays out of the file.
@@ -139,9 +144,9 @@ and versions follow [Semantic Versioning](https://semver.org/).
   subtitle in the top bar next to Settings instead of a separate block below.
 - The sleep timer adds −1 and +1-minute steps while running and a custom minute
   field, next to the existing presets and end-of-song mode.
-- Room is version 5: playlist songs carry a saved position, so the order
-  survives sorting, dragging, and adding songs, and the new album and artist
-  tables keep the library on the device.
+- Room is version 6: playlist songs carry a saved position, so the order
+  survives sorting, dragging, and adding songs; the album and artist tables keep
+  the library on the device; and `library_pins` keeps pinned shortcuts.
 - Artist results no longer fall back to a song search for the name; the
   artist's browse page supplies the top songs and every shelf.
 - Tapping a song starts its list from that song and replaces the queue; tapping

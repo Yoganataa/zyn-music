@@ -39,6 +39,7 @@ import androidx.compose.material.icons.filled.LibraryAdd
 import androidx.compose.material.icons.filled.MoreVert
 import androidx.compose.material.icons.filled.Pause
 import androidx.compose.material.icons.filled.PlayArrow
+import androidx.compose.material.icons.filled.PushPin
 import androidx.compose.material.icons.filled.Refresh
 import androidx.compose.material.icons.filled.Search
 import androidx.compose.material.icons.filled.Settings
@@ -89,6 +90,8 @@ import androidx.compose.ui.unit.dp
 import me.yoganata.zyn.R
 import me.yoganata.zyn.data.local.LibraryAlbumEntity
 import me.yoganata.zyn.data.local.LibraryArtistEntity
+import me.yoganata.zyn.data.local.LibraryPinEntity
+import me.yoganata.zyn.data.local.LibraryPins
 import me.yoganata.zyn.data.local.PlaylistSongEntity
 import me.yoganata.zyn.data.local.PlaylistWithSongs
 import me.yoganata.zyn.data.local.orderedSongs
@@ -108,6 +111,7 @@ import me.yoganata.zyn.ui.components.playlistStatsText
 import me.yoganata.zyn.ui.components.rememberCollectionHeroChrome
 import me.yoganata.zyn.ui.theme.LocalMotion
 import me.yoganata.zyn.ui.LocalBottomContentPadding
+import me.yoganata.zyn.ui.LocalCollectionPinActions
 import me.yoganata.zyn.ui.MainViewModel
 import me.yoganata.zyn.ui.UpdateUiState
 import me.yoganata.zyn.ui.ExploreSearch
@@ -146,6 +150,7 @@ internal fun CollectionTab(
     isScanningLocalLibrary: Boolean,
     albums: List<LibraryAlbumEntity>,
     artists: List<LibraryArtistEntity>,
+    pins: List<LibraryPinEntity>,
     remotePlaylist: ExploreSearch.RemotePlaylistState?,
     isPreparingPlaylist: Boolean,
     savedAlbumIds: Set<String>,
@@ -215,6 +220,7 @@ internal fun CollectionTab(
             isScanningLocalLibrary = isScanningLocalLibrary,
             albums = albums,
             artists = artists,
+            pins = pins,
             songListState = songListState,
             activeSourceKey = activeSourceKey,
             isPlaying = isPlaying,
@@ -249,6 +255,7 @@ private fun CollectionSection(
     isScanningLocalLibrary: Boolean,
     albums: List<LibraryAlbumEntity>,
     artists: List<LibraryArtistEntity>,
+    pins: List<LibraryPinEntity>,
     songListState: SongListState,
     activeSourceKey: String?,
     isPlaying: Boolean,
@@ -277,7 +284,19 @@ private fun CollectionSection(
             history = history,
             albums = albums,
             artists = artists,
+            pins = pins,
             onOpenSection = onSectionChange,
+            onOpenPin = { pin ->
+                when (pin.kind) {
+                    LibraryPins.PLAYLIST -> pin.targetId.toLongOrNull()?.let(onSelectPlaylist)
+                    LibraryPins.ALBUM -> albums
+                        .firstOrNull { it.browseId == pin.targetId }
+                        ?.let { onOpenRemoteAlbum(it.toRemoteSummary()) }
+                    LibraryPins.ARTIST -> artists
+                        .firstOrNull { it.browseId == pin.targetId }
+                        ?.let { onOpenRemoteArtist(it.toRemoteSummary()) }
+                }
+            },
             onPlayRecent = { song ->
                 viewModel.playSongFromList(
                     song,
@@ -649,6 +668,7 @@ private fun PlaylistListContent(
     }
     val listState = rememberLazyListState()
     val chrome = rememberCollectionHeroChrome()
+    val pinActions = LocalCollectionPinActions.current
     Box(modifier = Modifier.fillMaxSize()) {
         LazyColumn(
             state = listState,
@@ -679,7 +699,11 @@ private fun PlaylistListContent(
                 ) { playlist ->
                     PlaylistRow(
                         playlist = playlist,
+                        pinned = pinActions.isPlaylistPinned(playlist.playlist.playlistId),
                         onClick = { onOpenPlaylist(playlist.playlist.playlistId) },
+                        onTogglePin = {
+                            pinActions.onTogglePlaylist(playlist.playlist.playlistId)
+                        },
                         onDelete = { pendingDelete = playlist },
                         modifier = Modifier.padding(horizontal = 20.dp, vertical = 4.dp)
                     )
@@ -835,6 +859,7 @@ private fun PlaylistDetailContent(
     } else {
         PlaylistSongPage(
             playlistName = playlist.playlist.name,
+            playlistId = playlist.playlist.playlistId,
             songs = songs,
             visible = visible,
             ordered = ordered,
@@ -934,6 +959,7 @@ private fun PlaylistReorderPage(
 @Composable
 private fun PlaylistSongPage(
     playlistName: String,
+    playlistId: Long,
     songs: List<Song>,
     visible: List<Song>,
     ordered: List<PlaylistSongEntity>,
@@ -965,6 +991,8 @@ private fun PlaylistSongPage(
 ) {
     val listState = rememberLazyListState()
     val chrome = rememberCollectionHeroChrome()
+    val pinActions = LocalCollectionPinActions.current
+    val pinned = pinActions.isPlaylistPinned(playlistId)
     // The search field lives in the hero, so a tap on the bar brings the hero
     // back into view instead of opening a field above the visible rows.
     LaunchedEffect(searchOpen) {
@@ -1015,6 +1043,8 @@ private fun PlaylistSongPage(
             title = playlistName,
             searchOpen = searchOpen,
             reorderMode = false,
+            pinned = pinned,
+            onTogglePin = { pinActions.onTogglePlaylist(playlistId) },
             onBack = onBack,
             onToggleSearch = onToggleSearch,
             onDoneReorder = {},
@@ -1096,7 +1126,9 @@ private fun PlaylistDetailHeader(
     onDelete: () -> Unit,
     modifier: Modifier = Modifier,
     backgroundAlpha: (() -> Float)? = null,
-    titleAlpha: (() -> Float)? = null
+    titleAlpha: (() -> Float)? = null,
+    pinned: Boolean = false,
+    onTogglePin: (() -> Unit)? = null
 ) {
     var showMenu by remember { mutableStateOf(false) }
     val barColor = MaterialTheme.colorScheme.background
@@ -1154,6 +1186,19 @@ private fun PlaylistDetailHeader(
                     expanded = showMenu,
                     onDismissRequest = { showMenu = false }
                 ) {
+                    if (onTogglePin != null) {
+                        PlaylistMenuItem(
+                            label = stringResource(
+                                if (pinned) R.string.collection_unpin
+                                else R.string.collection_pin
+                            ),
+                            icon = Icons.Default.PushPin,
+                            onClick = {
+                                showMenu = false
+                                onTogglePin()
+                            }
+                        )
+                    }
                     PlaylistMenuItem(
                         label = stringResource(R.string.playlist_reorder),
                         icon = Icons.Default.DragHandle,
@@ -1540,7 +1585,9 @@ internal fun PlaylistRow(
     playlist: PlaylistWithSongs,
     onClick: () -> Unit,
     onDelete: (() -> Unit)?,
-    modifier: Modifier = Modifier
+    modifier: Modifier = Modifier,
+    pinned: Boolean = false,
+    onTogglePin: (() -> Unit)? = null
 ) {
     val shape = RoundedCornerShape(16.dp)
     Row(
@@ -1561,12 +1608,27 @@ internal fun PlaylistRow(
         )
         Spacer(Modifier.width(12.dp))
         Column(modifier = Modifier.weight(1f)) {
-            Text(
-                text = playlist.playlist.name,
-                style = MaterialTheme.typography.titleSmall,
-                maxLines = 1,
-                overflow = TextOverflow.Ellipsis
-            )
+            Row(
+                modifier = Modifier.fillMaxWidth(),
+                verticalAlignment = Alignment.CenterVertically
+            ) {
+                Text(
+                    text = playlist.playlist.name,
+                    style = MaterialTheme.typography.titleSmall,
+                    maxLines = 1,
+                    overflow = TextOverflow.Ellipsis,
+                    modifier = Modifier.weight(1f)
+                )
+                if (pinned) {
+                    Spacer(Modifier.width(4.dp))
+                    Icon(
+                        imageVector = Icons.Default.PushPin,
+                        contentDescription = stringResource(R.string.collection_pinned),
+                        tint = MaterialTheme.colorScheme.primary,
+                        modifier = Modifier.size(14.dp)
+                    )
+                }
+            }
             Text(
                 text = pluralStringResource(R.plurals.playlist_song_count, playlist.songs.size, playlist.songs.size),
                 style = MaterialTheme.typography.bodySmall,
@@ -1581,7 +1643,7 @@ internal fun PlaylistRow(
                 .padding(start = 8.dp, end = 2.dp)
                 .size(18.dp)
         )
-        if (onDelete != null) {
+        if (onDelete != null || onTogglePin != null) {
             var showMenu by remember { mutableStateOf(false) }
             Box {
                 IconButton(onClick = { showMenu = true }, modifier = Modifier.size(40.dp)) {
@@ -1596,20 +1658,45 @@ internal fun PlaylistRow(
                     expanded = showMenu,
                     onDismissRequest = { showMenu = false }
                 ) {
-                    DropdownMenuItem(
-                        text = { Text(stringResource(R.string.playlist_delete)) },
-                        leadingIcon = {
-                            Icon(
-                                Icons.Default.DeleteOutline,
-                                contentDescription = null,
-                                modifier = Modifier.size(20.dp)
-                            )
-                        },
-                        onClick = {
-                            showMenu = false
-                            onDelete()
-                        }
-                    )
+                    if (onTogglePin != null) {
+                        DropdownMenuItem(
+                            text = {
+                                Text(
+                                    stringResource(
+                                        if (pinned) R.string.collection_unpin
+                                        else R.string.collection_pin
+                                    )
+                                )
+                            },
+                            leadingIcon = {
+                                Icon(
+                                    Icons.Default.PushPin,
+                                    contentDescription = null,
+                                    modifier = Modifier.size(20.dp)
+                                )
+                            },
+                            onClick = {
+                                showMenu = false
+                                onTogglePin()
+                            }
+                        )
+                    }
+                    if (onDelete != null) {
+                        DropdownMenuItem(
+                            text = { Text(stringResource(R.string.playlist_delete)) },
+                            leadingIcon = {
+                                Icon(
+                                    Icons.Default.DeleteOutline,
+                                    contentDescription = null,
+                                    modifier = Modifier.size(20.dp)
+                                )
+                            },
+                            onClick = {
+                                showMenu = false
+                                onDelete()
+                            }
+                        )
+                    }
                 }
             }
         } else {

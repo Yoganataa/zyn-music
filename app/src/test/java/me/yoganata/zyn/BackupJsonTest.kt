@@ -1,6 +1,7 @@
 package me.yoganata.zyn
 
 import me.yoganata.zyn.data.backup.BackupJson
+import me.yoganata.zyn.data.backup.BackupPin
 import me.yoganata.zyn.data.backup.BackupPlaylist
 import me.yoganata.zyn.data.backup.BackupSnapshot
 import me.yoganata.zyn.data.local.FavoriteEntity
@@ -8,6 +9,7 @@ import me.yoganata.zyn.data.local.HiddenRecommendationEntity
 import me.yoganata.zyn.data.local.HistoryEntity
 import me.yoganata.zyn.data.local.LibraryAlbumEntity
 import me.yoganata.zyn.data.local.LibraryArtistEntity
+import me.yoganata.zyn.data.local.LibraryPins
 import me.yoganata.zyn.data.local.PlaylistSongEntity
 import me.yoganata.zyn.data.local.SongStatsEntity
 import org.junit.Assert.assertEquals
@@ -109,6 +111,11 @@ class BackupJsonTest {
                 thumbnailUrl = "https://x/artist",
                 addedAt = 500L
             )
+        ),
+        pins = listOf(
+            BackupPin(kind = LibraryPins.PLAYLIST, target = "Mix", pinnedAt = 600L),
+            BackupPin(kind = LibraryPins.ALBUM, target = "MPRE1", pinnedAt = 700L),
+            BackupPin(kind = LibraryPins.ARTIST, target = "UC1", pinnedAt = 800L)
         )
     )
 
@@ -138,12 +145,38 @@ class BackupJsonTest {
         assertEquals("MPRE1", decoded.albums.single().browseId)
         assertEquals("UC1", decoded.artists.single().browseId)
         assertEquals(500L, decoded.artists.single().addedAt)
+        assertEquals(
+            listOf(
+                BackupPin(LibraryPins.PLAYLIST, "Mix", 600L),
+                BackupPin(LibraryPins.ALBUM, "MPRE1", 700L),
+                BackupPin(LibraryPins.ARTIST, "UC1", 800L)
+            ),
+            decoded.pins
+        )
     }
 
     @Test
     fun decode_leavesMissingSourceNull() {
         val json = BackupJson.encode(sample()).replace("\"lastSource\":\"home\"", "\"lastSource\":null")
         assertNull(BackupJson.decode(json).stats.single().lastSource)
+    }
+
+    @Test
+    fun decode_skipsPinsWithoutAKnownKindOrTarget() {
+        val json = """
+            {"app":"zyn","format":1,
+             "pins":[
+               {"kind":"song","target":"x","pinnedAt":1},
+               {"kind":"album","target":"","pinnedAt":2},
+               {"kind":"artist","target":"UC1","pinnedAt":3}
+             ]}
+        """.trimIndent()
+        val decoded = BackupJson.decode(json)
+
+        assertEquals(
+            listOf(BackupPin(LibraryPins.ARTIST, "UC1", 3L)),
+            decoded.pins
+        )
     }
 
     @Test

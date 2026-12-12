@@ -21,9 +21,10 @@ import androidx.sqlite.db.SupportSQLiteDatabase
         PlaylistSongEntity::class,
         OfflineSongEntity::class,
         LibraryAlbumEntity::class,
-        LibraryArtistEntity::class
+        LibraryArtistEntity::class,
+        LibraryPinEntity::class
     ],
-    version = 5,
+    version = 6,
     exportSchema = false
 )
 abstract class AppDatabase : RoomDatabase() {
@@ -172,6 +173,26 @@ abstract class AppDatabase : RoomDatabase() {
             }
         }
 
+        /**
+         * Migration 5 → 6: adds the pinned shortcuts shown at the top of the
+         * Collection hub. The target stays in its normal library section.
+         */
+        val MIGRATION_5_6 = object : Migration(5, 6) {
+            override fun migrate(db: SupportSQLiteDatabase) {
+                db.execSQL(
+                    """
+                    CREATE TABLE IF NOT EXISTS `library_pins` (
+                        `pinKey` TEXT NOT NULL,
+                        `kind` TEXT NOT NULL,
+                        `targetId` TEXT NOT NULL,
+                        `pinnedAt` INTEGER NOT NULL,
+                        PRIMARY KEY(`pinKey`)
+                    )
+                    """.trimIndent()
+                )
+            }
+        }
+
         /** Returns the [AppDatabase] singleton in a thread-safe way. */
         fun getInstance(context: Context): AppDatabase {
             return INSTANCE ?: synchronized(this) {
@@ -180,7 +201,13 @@ abstract class AppDatabase : RoomDatabase() {
                     AppDatabase::class.java,
                     "zyn_local.db"
                 )
-                    .addMigrations(MIGRATION_1_2, MIGRATION_2_3, MIGRATION_3_4, MIGRATION_4_5)
+                    .addMigrations(
+                        MIGRATION_1_2,
+                        MIGRATION_2_3,
+                        MIGRATION_3_4,
+                        MIGRATION_4_5,
+                        MIGRATION_5_6
+                    )
                     .build()
                     .also { INSTANCE = it }
             }

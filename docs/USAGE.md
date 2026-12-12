@@ -154,15 +154,16 @@ Playback of downloaded songs does not need a network connection.
 
 **Settings → Backup** saves the library to one JSON file picked with the system
 file picker, and restores from a file the same way. A backup carries favorites,
-playlists, history, listening stats, hidden recommendations, saved albums, and
-followed artists. It does not carry offline audio, so download those again after
-a reinstall. The file is plain text: keep it somewhere you trust.
+playlists, history, listening stats, hidden recommendations, saved albums,
+followed artists, and pinned shortcuts. It does not carry offline audio, so
+download those again after a reinstall. The file is plain text: keep it
+somewhere you trust.
 
 Restore merges instead of replacing. Favorites, history, stats, saved albums,
-artists, and playlists on the device stay; a playlist with the same name only
-gains the songs it is missing, and stats keep the larger counts. Restoring the
-same file twice therefore adds nothing. The snackbar reports how many songs and
-playlists were new.
+artists, playlists, and pins on the device stay; a playlist with the same name
+only gains the songs it is missing, and stats keep the larger counts. Restoring
+the same file twice therefore adds nothing. The snackbar reports how many songs
+and playlists were new.
 
 ## Favorites, playlists, history
 
@@ -185,15 +186,21 @@ playlists were new.
 - The playlists, favorites, albums, and artists lists have a sort icon in the
   header. Switch between **Recently added** and **Name (A–Z)**; the choice
   applies to that list until you leave it.
-- Every collection page opens with the same full-width strip of up to four
-  covers, with the page title and stats below it. The strip scrolls away and
-  the bar above it turns solid; a page without artwork shows a tinted band
-  with the note tile instead.
-- A YouTube playlist, album, or artist page opened from search has **Simpan**,
-  which copies every song into a new local playlist, and a share button. The
-  header search filters the songs already loaded on that page. An album or
-  artist page also has a bookmark: saved albums are listed under
-  **Collection → Album** and followed artists under **Collection → Artis**.
+- Collection opens on a **Pinned** shelf and **Recently played**, followed by
+  full-width section rows. Pin a playlist from its row or page menu, and a
+  saved album or followed artist from its page header; the pin joins the top
+  shelf while the item stays in its own section. Un-saving or deleting the item
+  removes the pin.
+- Every collection page opens on artwork that matches its contents: a
+  full-width strip for two to four covers, a square tile for one cover, and the
+  title alone when there is no cover. The hero scrolls away and the bar above
+  it turns solid with the page title.
+- A YouTube playlist opened from search has **Simpan**, which copies every song
+  into a new local playlist, and a share button. Album and artist pages have a
+  bookmark instead: saved albums are listed under **Collection → Album** and
+  followed artists under **Collection → Artis**, and each saved page also has a
+  pin button for the Collection shelf. The header search filters the songs
+  already loaded on that page.
   Those rows reopen the page and stay usable offline as a list while the songs
   themselves still stream. Album and remote playlist headers take their tint
   from the cover; local playlists and the collection sections use the cover

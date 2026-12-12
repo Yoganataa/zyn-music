@@ -133,6 +133,15 @@ data class LibraryArtistEntity(
     val addedAt: Long = System.currentTimeMillis()
 )
 
+/** A pinned shortcut in the Collection hub; the target stays in its section. */
+@Entity(tableName = "library_pins")
+data class LibraryPinEntity(
+    @PrimaryKey @ColumnInfo(name = "pinKey") val pinKey: String,
+    val kind: String,
+    val targetId: String,
+    val pinnedAt: Long = System.currentTimeMillis()
+)
+
 /** A playlist together with its full song list. */
 @Immutable
 data class PlaylistWithSongs(
@@ -398,4 +407,19 @@ interface LibraryDao {
 
     @Query("DELETE FROM library_artists WHERE browseId = :browseId")
     suspend fun removeArtist(browseId: String)
+
+    @Query("SELECT * FROM library_pins ORDER BY pinnedAt ASC, pinKey ASC")
+    fun observePins(): Flow<List<LibraryPinEntity>>
+
+    @Query("SELECT * FROM library_pins ORDER BY pinnedAt ASC, pinKey ASC")
+    suspend fun getPins(): List<LibraryPinEntity>
+
+    @Query("SELECT EXISTS(SELECT 1 FROM library_pins WHERE pinKey = :pinKey)")
+    suspend fun isPinned(pinKey: String): Boolean
+
+    @Insert(onConflict = OnConflictStrategy.REPLACE)
+    suspend fun pin(entity: LibraryPinEntity)
+
+    @Query("DELETE FROM library_pins WHERE pinKey = :pinKey")
+    suspend fun unpin(pinKey: String)
 }

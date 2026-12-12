@@ -5,6 +5,7 @@ import me.yoganata.zyn.data.local.HiddenRecommendationEntity
 import me.yoganata.zyn.data.local.HistoryEntity
 import me.yoganata.zyn.data.local.LibraryAlbumEntity
 import me.yoganata.zyn.data.local.LibraryArtistEntity
+import me.yoganata.zyn.data.local.LibraryPins
 import me.yoganata.zyn.data.local.PlaylistSongEntity
 import me.yoganata.zyn.data.local.SongJson
 import me.yoganata.zyn.data.local.SongStatsEntity
@@ -19,6 +20,16 @@ internal data class BackupPlaylist(
     val songs: List<PlaylistSongEntity>
 )
 
+/**
+ * One pinned shortcut. Playlist targets are names because local ids change on
+ * restore; albums and artists keep their browse id.
+ */
+internal data class BackupPin(
+    val kind: String,
+    val target: String,
+    val pinnedAt: Long
+)
+
 /** Everything a backup file carries; offline audio stays on the device. */
 internal data class BackupSnapshot(
     val favorites: List<FavoriteEntity>,
@@ -27,7 +38,8 @@ internal data class BackupSnapshot(
     val hidden: List<HiddenRecommendationEntity>,
     val playlists: List<BackupPlaylist>,
     val albums: List<LibraryAlbumEntity>,
-    val artists: List<LibraryArtistEntity>
+    val artists: List<LibraryArtistEntity>,
+    val pins: List<BackupPin> = emptyList()
 )
 
 /**
@@ -102,6 +114,16 @@ internal object BackupJson {
                         .put("subtitle", artist.subtitle)
                         .put("thumbnailUrl", artist.thumbnailUrl)
                         .put("addedAt", artist.addedAt)
+                )
+            }
+        })
+        put("pins", JSONArray().apply {
+            snapshot.pins.forEach { pin ->
+                put(
+                    JSONObject()
+                        .put("kind", pin.kind)
+                        .put("target", pin.target)
+                        .put("pinnedAt", pin.pinnedAt)
                 )
             }
         })
@@ -209,6 +231,7 @@ internal object BackupJson {
                 addedAt = json.optLong("addedAt", 0L)
             )
         }
+        val pins = decodePins(root)
 
         return BackupSnapshot(
             favorites = favorites,
@@ -217,9 +240,24 @@ internal object BackupJson {
             hidden = hidden,
             playlists = playlists,
             albums = albums,
-            artists = artists
+            artists = artists,
+            pins = pins
         )
     }
+
+    /** Unknown kinds and empty targets are skipped, so a newer file still opens. */
+    private fun decodePins(root: JSONObject): List<BackupPin> =
+        root.optJSONArray("pins").mapObjects { json ->
+            val kind = LibraryPins.kindOrNull(json.optString("kind").trim())
+                ?: return@mapObjects null
+            val target = json.optString("target").trim()
+            if (target.isEmpty()) return@mapObjects null
+            BackupPin(
+                kind = kind,
+                target = target,
+                pinnedAt = json.optLong("pinnedAt", 0L)
+            )
+        }
 
     private fun encodeStat(stat: SongStatsEntity): JSONObject =
         SongJson.toJson(stat.toSong()).apply {
