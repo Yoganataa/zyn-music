@@ -43,7 +43,6 @@ import me.yoganata.zyn.ui.components.CollectionEmptyNote
 import me.yoganata.zyn.ui.components.CollectionHero
 import me.yoganata.zyn.ui.components.SongThumbnail
 import me.yoganata.zyn.ui.components.rememberCoverStripBarAlpha
-import me.yoganata.zyn.util.Formatters
 
 @Composable
 internal fun LibraryAlbumList(
@@ -121,15 +120,11 @@ private fun LibraryAlbumTile(
     onClick: () -> Unit,
     modifier: Modifier = Modifier
 ) {
-    val cover = remember(album.thumbnailUrl) {
-        me.yoganata.zyn.util.Formatters.thumbnailUrlFor(album.thumbnailUrl, 226)
-    }
     Column(modifier = modifier.clickable(onClick = onClick)) {
         BoxWithConstraints {
             SongThumbnail(
-                url = cover,
+                url = album.thumbnailUrl,
                 size = maxWidth,
-                decodeSizePx = 226,
                 cornerRadius = 12.dp
             )
         }
@@ -226,18 +221,14 @@ private fun LibraryArtistTile(
     onClick: () -> Unit,
     modifier: Modifier = Modifier
 ) {
-    val cover = remember(artist.thumbnailUrl) {
-        me.yoganata.zyn.util.Formatters.thumbnailUrlFor(artist.thumbnailUrl, 226)
-    }
     Column(
         modifier = modifier.clickable(onClick = onClick),
         horizontalAlignment = Alignment.CenterHorizontally
     ) {
         BoxWithConstraints {
             SongThumbnail(
-                url = cover,
+                url = artist.thumbnailUrl,
                 size = maxWidth,
-                decodeSizePx = 226,
                 cornerRadius = maxWidth / 2
             )
         }

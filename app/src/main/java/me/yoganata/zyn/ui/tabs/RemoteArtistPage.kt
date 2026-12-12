@@ -536,7 +536,6 @@ private fun ArtistCompactHero(
         SongThumbnail(
             url = avatarUrl,
             size = 132.dp,
-            decodeSizePx = 226,
             cornerRadius = 66.dp
         )
         Spacer(Modifier.height(10.dp))
@@ -662,9 +661,6 @@ internal fun CollectionCard(
     onClick: () -> Unit
 ) {
     val size = if (round) 108.dp else 136.dp
-    val cover = remember(collection.thumbnailUrl) {
-        Formatters.thumbnailUrlFor(collection.thumbnailUrl, 226)
-    }
     Column(
         modifier = Modifier
             .width(size)
@@ -673,9 +669,8 @@ internal fun CollectionCard(
             .padding(vertical = 4.dp)
     ) {
         SongThumbnail(
-            url = cover,
+            url = collection.thumbnailUrl,
             size = size,
-            decodeSizePx = 226,
             cornerRadius = if (round) size / 2 else 12.dp
         )
         Spacer(Modifier.height(6.dp))

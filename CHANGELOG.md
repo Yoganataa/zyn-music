@@ -157,6 +157,11 @@ and versions follow [Semantic Versioning](https://semver.org/).
 
 ### Fixed
 
+- Album covers fetch the source at the size they are drawn. Stored song
+  thumbnails were 120 px and album cards pinned 226 px, so a larger decode
+  box never produced a sharper image and Low/Medium/High looked identical.
+  The chosen quality now applies even in Lite mode; lists still decode at
+  their display size.
 - The auto-download switches and **Block AI artists** now follow a tap
   immediately. They read plain preference getters, so the switch kept its old
   state, a second tap repeated the same value, and the blocklist only applied

@@ -56,7 +56,6 @@ import me.yoganata.zyn.ui.components.SongRow
 import me.yoganata.zyn.ui.components.SongThumbnail
 import me.yoganata.zyn.ui.sheets.AppBottomSheet
 import me.yoganata.zyn.ui.sheets.SheetHeader
-import me.yoganata.zyn.util.Formatters
 
 /** Full new-releases page: album/single grid and new music videos. */
 @Composable
@@ -320,15 +319,11 @@ private fun DiscoverAlbumTile(
     onClick: () -> Unit,
     modifier: Modifier = Modifier
 ) {
-    val cover = remember(album.thumbnailUrl) {
-        Formatters.thumbnailUrlFor(album.thumbnailUrl, 226)
-    }
     Column(modifier = modifier.clickable(onClick = onClick)) {
         BoxWithConstraints {
             SongThumbnail(
-                url = cover,
+                url = album.thumbnailUrl,
                 size = maxWidth,
-                decodeSizePx = 226,
                 cornerRadius = 12.dp
             )
         }

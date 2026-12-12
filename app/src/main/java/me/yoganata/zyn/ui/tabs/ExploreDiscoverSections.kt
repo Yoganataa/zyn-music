@@ -21,7 +21,6 @@ import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
-import androidx.compose.runtime.remember
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
@@ -35,7 +34,6 @@ import me.yoganata.zyn.data.model.PlaylistSummary
 import me.yoganata.zyn.ui.ExploreDiscover
 import me.yoganata.zyn.ui.components.SectionHeader
 import me.yoganata.zyn.ui.components.SongThumbnail
-import me.yoganata.zyn.util.Formatters
 
 /** Autocomplete rows under the Explore search field. */
 @Composable
@@ -235,9 +233,6 @@ private fun ArtistShelfRow(
 /** Two-row playlist card; charts and editorial lists both use this shape. */
 @Composable
 private fun PlaylistCard(playlist: PlaylistSummary, onClick: () -> Unit) {
-    val cover = remember(playlist.thumbnailUrl) {
-        Formatters.thumbnailUrlFor(playlist.thumbnailUrl, 226)
-    }
     Column(
         modifier = Modifier
             .width(136.dp)
@@ -246,9 +241,8 @@ private fun PlaylistCard(playlist: PlaylistSummary, onClick: () -> Unit) {
             .padding(vertical = 4.dp)
     ) {
         SongThumbnail(
-            url = cover,
+            url = playlist.thumbnailUrl,
             size = 136.dp,
-            decodeSizePx = 226,
             cornerRadius = 12.dp
         )
         Spacer(Modifier.height(6.dp))

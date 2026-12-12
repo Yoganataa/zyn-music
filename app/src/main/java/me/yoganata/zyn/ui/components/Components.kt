@@ -71,10 +71,8 @@ import coil3.compose.AsyncImage
 import coil3.request.ImageRequest
 import coil3.request.crossfade
 import me.yoganata.zyn.R
-import me.yoganata.zyn.data.local.CoverQuality
 import me.yoganata.zyn.data.model.Song
 import me.yoganata.zyn.ui.theme.LocalCoverQuality
-import me.yoganata.zyn.ui.theme.LocalLiteMode
 import me.yoganata.zyn.ui.theme.LocalMotion
 import me.yoganata.zyn.util.Formatters
 import kotlin.math.roundToInt
@@ -103,9 +101,11 @@ fun BrandLogo(modifier: Modifier = Modifier, size: Dp = 30.dp) {
 /**
  * Thumbnail optimized for low-RAM devices.
  *
- * Decode size follows [LocalCoverQuality] and is capped again when
- * [LocalLiteMode] is active. `crossfade` is always off so scrolling does not
- * trigger extra animations.
+ * The decode target is the measured display size, capped by
+ * [LocalCoverQuality]. The source URL is rewritten to that size as well: the
+ * parser stores 120 px URLs, and only asking for a larger source makes a
+ * higher quality setting visible. `crossfade` is always off so scrolling does
+ * not trigger extra animations.
  */
 @Composable
 fun SongThumbnail(
@@ -115,17 +115,13 @@ fun SongThumbnail(
     cornerRadius: Dp = 10.dp
 ) {
     val coverQuality = LocalCoverQuality.current
-    val liteMode = LocalLiteMode.current
     val targetSizePx = decodeSizePx ?: with(LocalDensity.current) {
-        val requested = size.toPx().roundToInt()
-        val cap = if (liteMode) {
-            minOf(coverQuality.maxDecodePx, CoverQuality.LOW.maxDecodePx)
-        } else {
-            coverQuality.maxDecodePx
-        }
-        requested.coerceIn(64, cap)
+        size.toPx().roundToInt().coerceIn(64, coverQuality.maxDecodePx)
     }
-    val request = coverImageRequest(url, targetSizePx)
+    val sourceUrl = remember(url, targetSizePx) {
+        Formatters.thumbnailUrlFor(url, targetSizePx)
+    }
+    val request = coverImageRequest(sourceUrl, targetSizePx)
     Box(
         modifier = Modifier
             .size(size)

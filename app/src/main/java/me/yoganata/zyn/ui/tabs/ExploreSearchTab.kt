@@ -486,9 +486,6 @@ private fun CollectionSummary.asSummary(): PlaylistSummary = PlaylistSummary(
 @Composable
 private fun CollectionCard(collection: CollectionSummary, onClick: () -> Unit) {
     val artist = collection.kind == CollectionSummary.Kind.ARTIST
-    val cover = remember(collection.thumbnailUrl) {
-        Formatters.thumbnailUrlFor(collection.thumbnailUrl, 226)
-    }
     Column(
         modifier = Modifier
             .width(if (artist) 108.dp else 136.dp)
@@ -497,9 +494,8 @@ private fun CollectionCard(collection: CollectionSummary, onClick: () -> Unit) {
             .padding(vertical = 4.dp)
     ) {
         SongThumbnail(
-            url = cover,
+            url = collection.thumbnailUrl,
             size = if (artist) 108.dp else 136.dp,
-            decodeSizePx = 226,
             cornerRadius = if (artist) 54.dp else 12.dp
         )
         Spacer(Modifier.height(6.dp))
@@ -522,9 +518,6 @@ private fun CollectionCard(collection: CollectionSummary, onClick: () -> Unit) {
 @Composable
 private fun CollectionResultRow(collection: CollectionSummary, onClick: () -> Unit) {
     val artist = collection.kind == CollectionSummary.Kind.ARTIST
-    val cover = remember(collection.thumbnailUrl) {
-        Formatters.thumbnailUrlFor(collection.thumbnailUrl, 226)
-    }
     Row(
         modifier = Modifier
             .fillMaxWidth()
@@ -533,9 +526,8 @@ private fun CollectionResultRow(collection: CollectionSummary, onClick: () -> Un
         verticalAlignment = Alignment.CenterVertically
     ) {
         SongThumbnail(
-            url = cover,
+            url = collection.thumbnailUrl,
             size = 56.dp,
-            decodeSizePx = 226,
             cornerRadius = if (artist) 28.dp else 10.dp
         )
         Spacer(Modifier.width(12.dp))
@@ -691,11 +683,8 @@ private fun PlaylistCard(playlist: PlaylistSummary, onClick: () -> Unit) {
             .clickable(onClick = onClick)
     ) {
         SongThumbnail(
-            url = remember(playlist.thumbnailUrl) {
-                Formatters.thumbnailUrlFor(playlist.thumbnailUrl, 226)
-            },
+            url = playlist.thumbnailUrl,
             size = 136.dp,
-            decodeSizePx = 226,
             cornerRadius = 16.dp
         )
         Spacer(Modifier.height(8.dp))
@@ -892,7 +881,6 @@ private fun RemoteCollectionHeader(
         SongThumbnail(
             url = coverUrl,
             size = 108.dp,
-            decodeSizePx = 226,
             cornerRadius = 16.dp
         )
         Spacer(Modifier.width(16.dp))
