@@ -98,13 +98,14 @@ import me.yoganata.zyn.data.model.PlaylistSummary
 import me.yoganata.zyn.player.QueueSourceKey
 import me.yoganata.zyn.ui.components.CollectionEmptyNote
 import me.yoganata.zyn.ui.components.CollectionHero
+import me.yoganata.zyn.ui.components.CollectionHeroChrome
 import me.yoganata.zyn.ui.components.InlineSearchField
 import me.yoganata.zyn.ui.components.PlaylistMosaic
 import me.yoganata.zyn.ui.components.SongListState
 import me.yoganata.zyn.ui.components.SongRow
 import me.yoganata.zyn.ui.components.SongThumbnail
 import me.yoganata.zyn.ui.components.playlistStatsText
-import me.yoganata.zyn.ui.components.rememberCoverStripBarAlpha
+import me.yoganata.zyn.ui.components.rememberCollectionHeroChrome
 import me.yoganata.zyn.ui.theme.LocalMotion
 import me.yoganata.zyn.ui.LocalBottomContentPadding
 import me.yoganata.zyn.ui.MainViewModel
@@ -272,11 +273,19 @@ private fun CollectionSection(
             playlists = playlists,
             favorites = favorites,
             offlineSongs = offlineSongs,
-            localSongCount = localSongs.size,
+            localSongs = localSongs,
             history = history,
-            albumCount = albums.size,
-            artistCount = artists.size,
+            albums = albums,
+            artists = artists,
             onOpenSection = onSectionChange,
+            onPlayRecent = { song ->
+                viewModel.playSongFromList(
+                    song,
+                    history,
+                    historyLabel,
+                    QueueSourceKey.HISTORY
+                )
+            },
             onOpenSettings = onOpenSettings,
             updateVersion = updateVersion,
             updateState = updateState,
@@ -522,7 +531,6 @@ private fun LocalLibrarySection(
         onPlayNext = viewModel::playNextInQueue,
         onAddToQueue = viewModel::addToQueue,
         sortable = true,
-        coverFallbackColors = LocalGradient,
         headerActions = {
             FlowRow(
                 modifier = Modifier
@@ -640,6 +648,7 @@ private fun PlaylistListContent(
         }
     }
     val listState = rememberLazyListState()
+    val chrome = rememberCollectionHeroChrome()
     Box(modifier = Modifier.fillMaxSize()) {
         LazyColumn(
             state = listState,
@@ -655,7 +664,8 @@ private fun PlaylistListContent(
                         playlists.size,
                         playlists.size
                     ),
-                    covers = covers
+                    covers = covers,
+                    chrome = chrome
                 )
             }
             if (playlists.isEmpty()) {
@@ -677,14 +687,15 @@ private fun PlaylistListContent(
             }
         }
         DetailHeader(
-            title = stringResource(R.string.tab_collection),
+            title = stringResource(R.string.tab_playlists),
             subtitle = "",
             onBack = onBack,
             onAdd = onNewPlaylist,
             sortOrder = sortOrder,
             onSortChange = { sortIndex = it.ordinal },
             modifier = Modifier.align(Alignment.TopCenter),
-            backgroundAlpha = rememberCoverStripBarAlpha(listState)
+            backgroundAlpha = chrome.backgroundAlpha(listState),
+            titleAlpha = chrome.titleAlpha(listState)
         )
     }
     pendingDelete?.let { playlist ->
@@ -953,6 +964,7 @@ private fun PlaylistSongPage(
     onRemoveSong: (Song, Int) -> Unit
 ) {
     val listState = rememberLazyListState()
+    val chrome = rememberCollectionHeroChrome()
     // The search field lives in the hero, so a tap on the bar brings the hero
     // back into view instead of opening a field above the visible rows.
     LaunchedEffect(searchOpen) {
@@ -989,6 +1001,7 @@ private fun PlaylistSongPage(
                         searchOpen = searchOpen,
                         isActiveQueue = isActiveQueue,
                         isPlaying = isPlaying,
+                        chrome = chrome,
                         onQueryChange = onQueryChange,
                         onCloseSearch = onCloseSearch,
                         onPlayAll = onPlayAll,
@@ -999,7 +1012,7 @@ private fun PlaylistSongPage(
             }
         )
         PlaylistDetailHeader(
-            title = stringResource(R.string.tab_playlists),
+            title = playlistName,
             searchOpen = searchOpen,
             reorderMode = false,
             onBack = onBack,
@@ -1011,7 +1024,8 @@ private fun PlaylistSongPage(
             onReorderMode = onReorderMode,
             onDelete = onDelete,
             modifier = Modifier.align(Alignment.TopCenter),
-            backgroundAlpha = rememberCoverStripBarAlpha(listState)
+            backgroundAlpha = chrome.backgroundAlpha(listState),
+            titleAlpha = chrome.titleAlpha(listState)
         )
     }
 }
@@ -1027,6 +1041,7 @@ private fun PlaylistHero(
     searchOpen: Boolean,
     isActiveQueue: Boolean,
     isPlaying: Boolean,
+    chrome: CollectionHeroChrome,
     onQueryChange: (String) -> Unit,
     onCloseSearch: () -> Unit,
     onPlayAll: () -> Unit,
@@ -1041,7 +1056,8 @@ private fun PlaylistHero(
         } else {
             pluralStringResource(R.plurals.playlist_search_count, visibleCount, visibleCount)
         },
-        covers = covers
+        covers = covers,
+        chrome = chrome
     ) {
         if (searchOpen) {
             InlineSearchField(
@@ -1051,14 +1067,16 @@ private fun PlaylistHero(
                 onClose = onCloseSearch
             )
         }
-        DetailActionRow(
-            playEnabled = songs.isNotEmpty(),
-            isActiveQueue = isActiveQueue,
-            isPlaying = isPlaying,
-            onPlayAll = onPlayAll,
-            onShuffleAll = onShuffleAll,
-            onDownloadAll = if (songs.isNotEmpty()) onDownloadAll else null
-        )
+        if (songs.isNotEmpty()) {
+            DetailActionRow(
+                playEnabled = true,
+                isActiveQueue = isActiveQueue,
+                isPlaying = isPlaying,
+                onPlayAll = onPlayAll,
+                onShuffleAll = onShuffleAll,
+                onDownloadAll = onDownloadAll
+            )
+        }
     }
 }
 
@@ -1077,7 +1095,8 @@ private fun PlaylistDetailHeader(
     onReorderMode: () -> Unit,
     onDelete: () -> Unit,
     modifier: Modifier = Modifier,
-    backgroundAlpha: (() -> Float)? = null
+    backgroundAlpha: (() -> Float)? = null,
+    titleAlpha: (() -> Float)? = null
 ) {
     var showMenu by remember { mutableStateOf(false) }
     val barColor = MaterialTheme.colorScheme.background
@@ -1107,7 +1126,9 @@ private fun PlaylistDetailHeader(
             style = MaterialTheme.typography.titleMedium,
             maxLines = 1,
             overflow = TextOverflow.Ellipsis,
-            modifier = Modifier.weight(1f)
+            modifier = Modifier
+                .weight(1f)
+                .graphicsLayer { alpha = titleAlpha?.invoke() ?: 1f }
         )
         if (reorderMode) {
             TextButton(onClick = onDoneReorder) {
@@ -1423,8 +1444,7 @@ private fun SongCollectionDetail(
     onAddToQueue: (Song) -> Unit,
     onManage: (() -> Unit)? = null,
     sortable: Boolean = false,
-    headerActions: (@Composable () -> Unit)? = null,
-    coverFallbackColors: List<Color>? = null
+    headerActions: (@Composable () -> Unit)? = null
 ) {
     var sortIndex by rememberSaveable { mutableIntStateOf(0) }
     val visibleSongs = remember(songs, sortIndex) {
@@ -1436,6 +1456,7 @@ private fun SongCollectionDetail(
     val totalSeconds = remember(visibleSongs) { visibleSongs.sumOf { it.durationSec } }
     val covers = remember(visibleSongs) { visibleSongs.map { it.thumbnailUrl } }
     val listState = rememberLazyListState()
+    val chrome = rememberCollectionHeroChrome()
     val bottomPadding = LocalBottomContentPadding.current
 
     Box(modifier = Modifier.fillMaxSize()) {
@@ -1451,21 +1472,23 @@ private fun SongCollectionDetail(
                     title = title,
                     subtitle = playlistStatsText(visibleSongs.size, totalSeconds),
                     covers = covers,
-                    fallbackColors = coverFallbackColors
+                    chrome = chrome
                 ) {
                     if (headerActions != null) headerActions()
-                    DetailActionRow(
-                        playEnabled = visibleSongs.isNotEmpty(),
-                        isActiveQueue = isActiveQueue,
-                        isPlaying = isPlaying,
-                        onPlayAll = { onPlayAll(visibleSongs) },
-                        onShuffleAll = { onPlayAllShuffled(visibleSongs) },
-                        onDownloadAll = if (showDownload && visibleSongs.isNotEmpty()) {
-                            { onDownloadAll?.invoke(visibleSongs) }
-                        } else {
-                            null
-                        }
-                    )
+                    if (visibleSongs.isNotEmpty()) {
+                        DetailActionRow(
+                            playEnabled = true,
+                            isActiveQueue = isActiveQueue,
+                            isPlaying = isPlaying,
+                            onPlayAll = { onPlayAll(visibleSongs) },
+                            onShuffleAll = { onPlayAllShuffled(visibleSongs) },
+                            onDownloadAll = if (showDownload) {
+                                { onDownloadAll?.invoke(visibleSongs) }
+                            } else {
+                                null
+                            }
+                        )
+                    }
                 }
             }
             if (visibleSongs.isEmpty()) {
@@ -1488,10 +1511,10 @@ private fun SongCollectionDetail(
                 }
             }
         }
-        // The bar names the tab only; the hero carries the section title and
-        // stats, so the two never repeat each other.
+        // The bar names the page and keeps its title hidden while the hero
+        // title is visible; the two hand over as the hero scrolls away.
         DetailHeader(
-            title = stringResource(R.string.tab_collection),
+            title = title,
             subtitle = "",
             onBack = onBack,
             onManage = onManage,
@@ -1502,7 +1525,8 @@ private fun SongCollectionDetail(
                 null
             },
             modifier = Modifier.align(Alignment.TopCenter),
-            backgroundAlpha = rememberCoverStripBarAlpha(listState)
+            backgroundAlpha = chrome.backgroundAlpha(listState),
+            titleAlpha = chrome.titleAlpha(listState)
         )
     }
 }
@@ -1604,7 +1628,8 @@ internal fun DetailHeader(
     sortOrder: CollectionSortOrder? = null,
     onSortChange: ((CollectionSortOrder) -> Unit)? = null,
     modifier: Modifier = Modifier,
-    backgroundAlpha: (() -> Float)? = null
+    backgroundAlpha: (() -> Float)? = null,
+    titleAlpha: (() -> Float)? = null
 ) {
     val barColor = MaterialTheme.colorScheme.background
     Row(
@@ -1628,11 +1653,15 @@ internal fun DetailHeader(
                 contentDescription = stringResource(R.string.content_back)
             )
         }
-        Column(modifier = Modifier.weight(1f)) {
+        Column(
+            modifier = Modifier
+                .weight(1f)
+                .graphicsLayer { alpha = titleAlpha?.invoke() ?: 1f }
+        ) {
             Text(
                 text = title,
                 style = MaterialTheme.typography.titleLarge,
-                maxLines = 2,
+                maxLines = 1,
                 overflow = TextOverflow.Ellipsis
             )
             if (subtitle.isNotBlank()) {

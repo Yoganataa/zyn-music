@@ -77,7 +77,6 @@ import me.yoganata.zyn.ui.components.FilterPill
 import me.yoganata.zyn.ui.components.SectionHeader
 import me.yoganata.zyn.ui.components.SongThumbnail
 import me.yoganata.zyn.ui.theme.LocalMotion
-import me.yoganata.zyn.ui.theme.AppColors
 import me.yoganata.zyn.ui.LocalBottomContentPadding
 import me.yoganata.zyn.ui.MainViewModel
 import me.yoganata.zyn.ui.UpdateUiState
@@ -514,7 +513,7 @@ internal fun HomeTab(
 private val CardTopClip = RoundedCornerShape(topStart = 16.dp, topEnd = 16.dp)
 
 @Composable
-private fun RecentSongCard(song: Song, onClick: () -> Unit) {
+internal fun RecentSongCard(song: Song, onClick: () -> Unit) {
     Column(
         modifier = Modifier
             .width(136.dp)
@@ -671,55 +670,5 @@ private fun QuickAccessCard(
                 .weight(1f)
                 .padding(start = 8.dp, end = 4.dp)
         )
-    }
-}
-
-@Composable
-internal fun CollectionCard(
-    title: String,
-    countText: String,
-    icon: ImageVector,
-    colors: List<Color>,
-    onClick: () -> Unit,
-    modifier: Modifier = Modifier
-) {
-    Column(
-        modifier = modifier
-            .height(108.dp)
-            .clip(RoundedCornerShape(20.dp))
-            .background(Brush.linearGradient(colors))
-            .clickable(onClick = onClick)
-            .padding(16.dp),
-        verticalArrangement = Arrangement.SpaceBetween
-    ) {
-        Box(
-            modifier = Modifier
-                .size(40.dp)
-                .clip(RoundedCornerShape(12.dp))
-                .background(Color.White.copy(alpha = 0.12f)),
-            contentAlignment = Alignment.Center
-        ) {
-            Icon(
-                imageVector = icon,
-                contentDescription = null,
-                tint = MaterialTheme.colorScheme.primary,
-                modifier = Modifier.size(22.dp)
-            )
-        }
-        Column {
-            Text(
-                text = title,
-                style = MaterialTheme.typography.titleSmall,
-                fontWeight = FontWeight.Bold,
-                maxLines = 1,
-                overflow = TextOverflow.Ellipsis
-            )
-            Text(
-                text = countText,
-                style = MaterialTheme.typography.bodySmall,
-                color = AppColors.OnBackground.copy(alpha = 0.7f),
-                maxLines = 1
-            )
-        }
     }
 }

@@ -121,13 +121,16 @@ and versions follow [Semantic Versioning](https://semver.org/).
   bar; the recap header uses the top song's cover. The wash reuses the player's
   32 px color extractor, so it adds only a tiny bitmap instead of a second
   full-size image.
-- Every collection page now opens on a full-bleed 4:1 strip of up to four
-  covers: Favorites, Offline, Local, History, Playlists, Albums, Artists, and
-  each local playlist. The title and stats sit below the strip instead of in a
-  fixed header, the strip scrolls away with the list, and the top bar floats
-  over it and turns solid as it leaves. A page without artwork keeps the strip
-  as a tinted band with the note tile; remote albums and playlists keep their
-  cover wash.
+- Collection pages now open on artwork that matches their contents: two to
+  four covers keep the full-bleed 4:1 strip, one cover becomes a square tile
+  over its own colour wash instead of a 4:1 crop, and a page without covers
+  starts on its title with a single empty note. The floating bar names the
+  page (or the playlist) and keeps that title hidden until the hero title
+  scrolls behind it, so child pages no longer say "Collection" above their own
+  name. Empty sections also drop the disabled Play and Shuffle row.
+- Collection's hub is now content-first: a Recently played shelf of up to five
+  songs, then seven full-width rows with a 2x2 cover mosaic, name, count, and
+  chevron. The large gradient card grid and its dangling seventh card are gone.
 - Status messages now draw above full-screen overlays, so a saved backup, a
   restored library, and a download result stay visible while Settings is open.
 - Explore is now a full-screen search page: the brand header, page title, and

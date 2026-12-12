@@ -42,7 +42,7 @@ import me.yoganata.zyn.ui.sortArtists
 import me.yoganata.zyn.ui.components.CollectionEmptyNote
 import me.yoganata.zyn.ui.components.CollectionHero
 import me.yoganata.zyn.ui.components.SongThumbnail
-import me.yoganata.zyn.ui.components.rememberCoverStripBarAlpha
+import me.yoganata.zyn.ui.components.rememberCollectionHeroChrome
 
 @Composable
 internal fun LibraryAlbumList(
@@ -57,6 +57,7 @@ internal fun LibraryAlbumList(
     }
     val covers = remember(sortedAlbums) { sortedAlbums.map { it.thumbnailUrl } }
     val listState = rememberLazyListState()
+    val chrome = rememberCollectionHeroChrome()
     Box(modifier = Modifier.fillMaxSize()) {
         LazyColumn(
             state = listState,
@@ -72,7 +73,8 @@ internal fun LibraryAlbumList(
                         albums.size,
                         albums.size
                     ),
-                    covers = covers
+                    covers = covers,
+                    chrome = chrome
                 )
             }
             if (sortedAlbums.isEmpty()) {
@@ -103,13 +105,14 @@ internal fun LibraryAlbumList(
             }
         }
         DetailHeader(
-            title = stringResource(R.string.tab_collection),
+            title = stringResource(R.string.tab_albums),
             subtitle = "",
             onBack = onBack,
             sortOrder = CollectionSortOrder.entries[sortIndex],
             onSortChange = { sortIndex = it.ordinal },
             modifier = Modifier.align(Alignment.TopCenter),
-            backgroundAlpha = rememberCoverStripBarAlpha(listState)
+            backgroundAlpha = chrome.backgroundAlpha(listState),
+            titleAlpha = chrome.titleAlpha(listState)
         )
     }
 }
@@ -158,6 +161,7 @@ internal fun LibraryArtistList(
     }
     val covers = remember(sortedArtists) { sortedArtists.map { it.thumbnailUrl } }
     val listState = rememberLazyListState()
+    val chrome = rememberCollectionHeroChrome()
     Box(modifier = Modifier.fillMaxSize()) {
         LazyColumn(
             state = listState,
@@ -173,7 +177,8 @@ internal fun LibraryArtistList(
                         artists.size,
                         artists.size
                     ),
-                    covers = covers
+                    covers = covers,
+                    chrome = chrome
                 )
             }
             if (sortedArtists.isEmpty()) {
@@ -204,13 +209,14 @@ internal fun LibraryArtistList(
             }
         }
         DetailHeader(
-            title = stringResource(R.string.tab_collection),
+            title = stringResource(R.string.tab_artists),
             subtitle = "",
             onBack = onBack,
             sortOrder = CollectionSortOrder.entries[sortIndex],
             onSortChange = { sortIndex = it.ordinal },
             modifier = Modifier.align(Alignment.TopCenter),
-            backgroundAlpha = rememberCoverStripBarAlpha(listState)
+            backgroundAlpha = chrome.backgroundAlpha(listState),
+            titleAlpha = chrome.titleAlpha(listState)
         )
     }
 }
