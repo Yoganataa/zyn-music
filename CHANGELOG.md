@@ -157,6 +157,10 @@ and versions follow [Semantic Versioning](https://semver.org/).
 
 ### Fixed
 
+- The auto-download switches and **Block AI artists** now follow a tap
+  immediately. They read plain preference getters, so the switch kept its old
+  state, a second tap repeated the same value, and the blocklist only applied
+  after Settings was reopened.
 - Lyrics keep the whole panel: the language menu moved to the player header,
   so no control covers the words at 320 dp or font scale 1.3, and both edges
   fade the lines into the page instead of slicing a glyph at the panel border.

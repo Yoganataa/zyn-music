@@ -4,6 +4,9 @@ import android.app.Application
 import android.net.Uri
 import android.util.Log
 import androidx.compose.runtime.Immutable
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.setValue
 import androidx.lifecycle.AndroidViewModel
 import androidx.lifecycle.viewModelScope
 import androidx.media3.session.MediaController
@@ -1496,21 +1499,32 @@ class MainViewModel(application: Application) : AndroidViewModel(application) {
         playback.setExplicitFilter(filter)
     }
 
-    /** Saved auto-download switches for Settings. */
-    val autoDownloadOnLike: Boolean get() = prefs.autoDownloadOnLike
-    val autoDownloadSavedCollections: Boolean get() = prefs.autoDownloadSavedCollections
-    val blockAiArtists: Boolean get() = prefs.blockAiArtists
+    // These three switches are plain preferences, so they also need Compose
+    // state: without it the switch kept its old value after a tap, and the
+    // block-AI filter did not apply until the settings screen was reopened.
+    private var autoDownloadOnLikeState by mutableStateOf(prefs.autoDownloadOnLike)
+    val autoDownloadOnLike: Boolean get() = autoDownloadOnLikeState
+
+    private var autoDownloadSavedCollectionsState by
+        mutableStateOf(prefs.autoDownloadSavedCollections)
+    val autoDownloadSavedCollections: Boolean get() = autoDownloadSavedCollectionsState
+
+    private var blockAiArtistsState by mutableStateOf(prefs.blockAiArtists)
+    val blockAiArtists: Boolean get() = blockAiArtistsState
 
     fun setAutoDownloadOnLike(enabled: Boolean) {
         prefs.autoDownloadOnLike = enabled
+        autoDownloadOnLikeState = enabled
     }
 
     fun setAutoDownloadSavedCollections(enabled: Boolean) {
         prefs.autoDownloadSavedCollections = enabled
+        autoDownloadSavedCollectionsState = enabled
     }
 
     fun setBlockAiArtists(enabled: Boolean) {
         prefs.blockAiArtists = enabled
+        blockAiArtistsState = enabled
         if (enabled) refreshAiBlocklist()
     }
 
